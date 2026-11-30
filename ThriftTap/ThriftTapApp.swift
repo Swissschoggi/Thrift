@@ -8,7 +8,7 @@ struct ThriftTapApp: App {
         WindowGroup {
             RootTabView()
                 .environmentObject(store)
-                .tint(Color("AccentBrown")) // add this color in Assets, or swap for .brown
+                .tint(Color("AccentBrown"))
         }
     }
 }

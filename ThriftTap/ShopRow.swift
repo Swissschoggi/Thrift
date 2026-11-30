@@ -4,37 +4,56 @@ struct ShopRow: View {
     @EnvironmentObject var store: ShopStore
     let shop: Shop
 
+    private var distanceText: String {
+        store.distanceText(for: shop)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                Text(shop.name)
-                    .font(.headline)
-                Spacer()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(shop.name)
+                        .font(.headline)
+                    if !shop.address.isEmpty {
+                        Text(shop.address)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 8)
                 Button {
                     withAnimation(.snappy) { store.toggleSaved(shop) }
                 } label: {
                     Image(systemName: store.isSaved(shop) ? "heart.fill" : "heart")
+                        .font(.title3)
                         .foregroundStyle(.brown)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(store.isSaved(shop) ? "Remove from saved" : "Save shop")
             }
 
-            Text("\(shop.category.rawValue) · \(shop.priceString) · \(shop.distanceText) · Rating \(shop.rating, specifier: "%.1f")")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(shop.tags, id: \.self) { tag in
-                        Text(tag)
-                            .font(.caption2)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(.brown.opacity(0.12), in: Capsule())
-                            .foregroundStyle(.secondary)
-                    }
+            HStack(spacing: 14) {
+                if !distanceText.isEmpty {
+                    Label(distanceText, systemImage: "location")
+                }
+                if shop.phoneNumber != nil {
+                    Label("Phone", systemImage: "phone")
+                }
+                if shop.websiteURLString != nil {
+                    Label("Website", systemImage: "globe")
+                }
+                if store.isCheckedIn(shop) {
+                    Label("Checked in", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.brown)
+                }
+                if store.isCustomShop(shop) {
+                    Label("Added by you", systemImage: "person.crop.circle")
+                        .foregroundStyle(.brown)
                 }
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(14)
         .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

@@ -1,20 +1,18 @@
 import SwiftUI
 import MapKit
 
-// Requires iOS 17+ for the modern Map(position:) API.
-// For iOS 16 support, wrap MKMapView in a UIViewRepresentable instead.
 struct MapScreen: View {
     @EnvironmentObject var store: ShopStore
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedShop: Shop?
+    @State private var showingAddShop = false
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
                 Map(position: $cameraPosition, selection: $selectedShop) {
-                    ForEach(store.filteredShops) { shop in
-                        Marker(shop.name, systemImage: iconName(for: shop.category),
-                               coordinate: shop.coordinate.clLocation)
+                    ForEach(store.visibleShops) { shop in
+                        Marker(shop.name, systemImage: "bag", coordinate: shop.coordinate)
                             .tint(.brown)
                             .tag(shop)
                     }
@@ -26,10 +24,34 @@ struct MapScreen: View {
                 }
                 .ignoresSafeArea(edges: .bottom)
 
-                CategoryChipRow(selected: $store.selectedCategory)
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                    .background(.ultraThinMaterial)
+                VStack(spacing: 6) {
+                    CategoryChipRow(selected: $store.selectedCategory)
+                    if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
+                        Text("Enable location access in Settings to find nearby shops.")
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(.thinMaterial, in: Capsule())
+                    }
+                }
+                .padding(8)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.horizontal)
+                .padding(.top, 8)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Button {
+                    showingAddShop = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 54, height: 54)
+                        .background(.brown, in: Circle())
+                        .shadow(radius: 6, y: 2)
+                }
+                .padding(20)
+                .accessibilityLabel("Add shop")
             }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
@@ -37,25 +59,29 @@ struct MapScreen: View {
                 ShopDetailView(shop: shop)
                     .presentationDetents([.medium, .large])
             }
-            .onAppear {
-                if let first = store.shops.first {
+            .sheet(isPresented: $showingAddShop) {
+                AddShopView(onSaved: { shop in
+                    store.searchText = ""
+                    withAnimation(.easeInOut) {
+                        cameraPosition = .region(
+                            MKCoordinateRegion(center: shop.coordinate,
+                                               latitudinalMeters: 800,
+                                               longitudinalMeters: 800)
+                        )
+                    }
+                })
+            }
+            .task { store.start() }
+            .onChange(of: store.locationVersion) { _, _ in
+                guard let location = store.userLocation else { return }
+                withAnimation(.easeInOut) {
                     cameraPosition = .region(
-                        MKCoordinateRegion(center: first.coordinate.clLocation,
-                                           span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03))
+                        MKCoordinateRegion(center: location.coordinate,
+                                           latitudinalMeters: 12_000,
+                                           longitudinalMeters: 12_000)
                     )
                 }
             }
-        }
-    }
-
-    private func iconName(for category: ShopCategory) -> String {
-        switch category {
-        case .clothing: return "tshirt"
-        case .furniture: return "lamp.table"
-        case .records: return "opticaldisc"
-        case .books: return "book"
-        case .mixedFlea: return "shippingbox"
-        case .all: return "bag"
         }
     }
 }
