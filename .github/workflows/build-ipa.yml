@@ -1,0 +1,66 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ThriftTap.ipa
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    env:
+      PROJECT: ThriftTap.xcodeproj
+      SCHEME: ThriftTap
+      CONFIGURATION: Release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIGURATION" \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            VALIDATE_PRODUCT=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          APP_PATH="build/Build/Products/${CONFIGURATION}-iphoneos/ThriftTap.app"
+          test -d "$APP_PATH" || { echo "App bundle not found at $APP_PATH"; exit 1; }
+          rm -rf Payload ThriftTap.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry ThriftTap.ipa Payload
+          ls -lh ThriftTap.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThriftTap-ipa-${{ github.sha }}
+          path: ThriftTap.ipa
+          if-no-files-found: error
+          retention-days: 14
