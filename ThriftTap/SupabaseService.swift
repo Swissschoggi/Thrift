@@ -750,7 +750,9 @@ final class SupabaseService: @unchecked Sendable {
                          shopID: String?,
                          targetPrice: Double?,
                          currency: String,
-                         photoPath: String?) async throws -> RemoteWishlistItem {
+                         photoPath: String?,
+                         referenceURL: String?,
+                         referencePageURL: String?) async throws -> RemoteWishlistItem {
         let token = try await authorizedToken()
         var request = try makeRequest(path: "rest/v1/wishlist_items",
                                       queryItems: [],
@@ -765,7 +767,9 @@ final class SupabaseService: @unchecked Sendable {
                             shopID: shopID,
                             targetPrice: targetPrice,
                             currency: currency,
-                            photoPath: photoPath)
+                            photoPath: photoPath,
+                            referenceURL: referenceURL,
+                            referencePageURL: referencePageURL)
         )
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -961,9 +965,35 @@ final class SupabaseService: @unchecked Sendable {
     }
 
     func updateWishlistPhoto(id: String, photoPath: String?) async throws {
-        try await patchRows(path: "rest/v1/wishlist_items",
-                            id: id,
-                            body: ["photo_path": photoPath ?? NSNull()])
+        try await patchRows(
+            path: "rest/v1/wishlist_items",
+            id: id,
+            body: [
+                "photo_path": photoPath ?? NSNull(),
+                "reference_url": NSNull(),
+                "reference_page_url": NSNull()
+            ]
+        )
+    }
+
+    func updateWishlistReference(id: String,
+                                 imageURL: String,
+                                 pageURL: String?) async throws {
+        try await patchRows(
+            path: "rest/v1/wishlist_items",
+            id: id,
+            body: [
+                "photo_path": NSNull(),
+                "reference_url": imageURL,
+                "reference_page_url": pageURL ?? NSNull()
+            ]
+        )
+    }
+
+    func deleteWishlistPhoto(path: String) async {
+        let token = try? await authorizedToken()
+        guard let token else { return }
+        try? await deleteStorageObject(path: path, token: token)
     }
 
     func recordShoppingSpend(id: String,
@@ -1307,6 +1337,8 @@ struct RemoteWishlistItem: Codable, Identifiable, Sendable {
     let currency: String?
     let isFulfilled: Bool?
     let photoPath: String?
+    let referenceURL: String?
+    let referencePageURL: String?
     let createdAt: String?
     let updatedAt: String?
 
@@ -1318,6 +1350,8 @@ struct RemoteWishlistItem: Codable, Identifiable, Sendable {
         case targetPrice = "target_price"
         case isFulfilled = "is_fulfilled"
         case photoPath = "photo_path"
+        case referenceURL = "reference_url"
+        case referencePageURL = "reference_page_url"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -1336,6 +1370,8 @@ extension WishlistItem {
             currency: remote.currency ?? "USD",
             isFulfilled: remote.isFulfilled ?? false,
             photoPath: remote.photoPath,
+            referenceURL: remote.referenceURL,
+            referencePageURL: remote.referencePageURL,
             createdAt: SupabaseTimestamp.parse(remote.createdAt),
             updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
         )
@@ -1442,6 +1478,8 @@ private struct NewWishlistItem: Encodable {
     let targetPrice: Double?
     let currency: String
     let photoPath: String?
+    let referenceURL: String?
+    let referencePageURL: String?
 
     enum CodingKeys: String, CodingKey {
         case title, note, currency
@@ -1449,6 +1487,8 @@ private struct NewWishlistItem: Encodable {
         case shopID = "shop_id"
         case targetPrice = "target_price"
         case photoPath = "photo_path"
+        case referenceURL = "reference_url"
+        case referencePageURL = "reference_page_url"
     }
 }
 

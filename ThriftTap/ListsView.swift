@@ -422,6 +422,81 @@ struct ListsView: View {
     }
 }
 
+private enum WishlistReferenceError: LocalizedError {
+    case invalidURL
+    case notAnImage
+    case pinterestFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "Enter a valid http or https link."
+        case .notAnImage:
+            return "That link isn’t a Pinterest pin or direct image."
+        case .pinterestFailed:
+            return "Pinterest couldn’t resolve that link."
+        }
+    }
+}
+
+private enum WishlistReferenceResolver {
+    private struct OEmbed: Decodable {
+        let thumbnail_url: String?
+        let url: String?
+    }
+
+    static func resolve(_ input: String) async throws -> (imageURL: String, pageURL: String?) {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            throw WishlistReferenceError.invalidURL
+        }
+
+        let host = url.host?.lowercased() ?? ""
+        let ext = url.pathExtension.lowercased()
+        let directExtensions = ["jpg", "jpeg", "png", "webp", "heic", "gif"]
+
+        if directExtensions.contains(ext) || host.contains("pinimg.com") {
+            return (trimmed, nil)
+        }
+
+        if host.contains("pinterest.") || host == "pin.it" {
+            var components = URLComponents(string: "https://www.pinterest.com/oembed.json")
+            components?.queryItems = [URLQueryItem(name: "url", value: trimmed)]
+            guard let oembedURL = components?.url else {
+                throw WishlistReferenceError.invalidURL
+            }
+
+            var request = URLRequest(url: oembedURL)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw WishlistReferenceError.pinterestFailed
+            }
+
+            let oembed = try JSONDecoder().decode(OEmbed.self, from: data)
+            guard let image = oembed.thumbnail_url, !image.isEmpty else {
+                throw WishlistReferenceError.notAnImage
+            }
+            return (image, oembed.url ?? trimmed)
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        let (_, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse,
+           let contentType = http.value(forHTTPHeaderField: "Content-Type"),
+           contentType.lowercased().hasPrefix("image/") {
+            return (trimmed, nil)
+        }
+
+        throw WishlistReferenceError.notAnImage
+    }
+}
+
 private struct WishlistThumbnail: View {
     let item: WishlistItem
     let onTap: () -> Void
@@ -429,7 +504,7 @@ private struct WishlistThumbnail: View {
     var body: some View {
         Button(action: onTap) {
             Group {
-                if let url = item.photoURL {
+                if let url = item.referenceImageURL {
                     AsyncImage(url: url) { image in
                         image
                             .resizable()
@@ -451,9 +526,19 @@ private struct WishlistThumbnail: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(TTTheme.stroke, lineWidth: 1)
             )
+            .overlay(alignment: .bottomTrailing) {
+                if item.isPinterestReference {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(TTTheme.accent, in: Circle())
+                        .padding(3)
+                }
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(item.photoPath == nil ? "Add photo" : "Change photo")
+        .accessibilityLabel(item.referenceImageURL == nil ? "Add reference" : "Change reference")
     }
 }
 
@@ -465,8 +550,14 @@ private struct WishlistPhotoSheet: View {
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
+    @State private var referenceLink: String
     @State private var isSaving = false
     @State private var errorMessage: String?
+
+    init(item: WishlistItem) {
+        self.item = item
+        _referenceLink = State(initialValue: item.referencePageURL ?? item.referenceURL ?? "")
+    }
 
     var body: some View {
         NavigationStack {
@@ -492,7 +583,7 @@ private struct WishlistPhotoSheet: View {
                                     .frame(maxHeight: 300)
                                     .frame(maxWidth: .infinity)
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            } else if let url = item.photoURL {
+                            } else if let url = item.referenceImageURL {
                                 AsyncImage(url: url) { loaded in
                                     loaded
                                         .resizable()
@@ -503,6 +594,26 @@ private struct WishlistPhotoSheet: View {
                                 .frame(maxHeight: 300)
                                 .frame(maxWidth: .infinity)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                        }
+                    }
+
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TTSectionHeader(title: "Pinterest or image link",
+                                            subtitle: "Paste a pin URL or direct image URL")
+
+                            TextField("https://www.pinterest.com/pin/…", text: $referenceLink)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(12)
+                                .background(TTTheme.canvas.opacity(0.65),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                            if let page = item.referencePageURL, let url = URL(string: page) {
+                                Link("Open current source link", destination: url)
+                                    .font(.caption.weight(.semibold))
                             }
                         }
                     }
@@ -520,16 +631,16 @@ private struct WishlistPhotoSheet: View {
                             if isSaving {
                                 ProgressView().tint(.white)
                             }
-                            Text("Save Photo")
+                            Text("Save Reference")
                         }
                     }
                     .buttonStyle(TTPrimaryButtonStyle())
-                    .disabled(image == nil || isSaving)
+                    .disabled((image == nil && referenceLink.trimmed.isEmpty) || isSaving)
                 }
                 .padding(18)
             }
             .background(TTBackground())
-            .navigationTitle("Wishlist Photo")
+            .navigationTitle("Wishlist Reference")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -551,15 +662,43 @@ private struct WishlistPhotoSheet: View {
     }
 
     private func save() async {
-        guard let image else { return }
         isSaving = true
-        let success = await store.setWishlistPhoto(item, image: image)
-        isSaving = false
 
-        if success {
-            dismiss()
-        } else {
-            errorMessage = store.listsError ?? "Couldn't save that photo."
+        if let image {
+            let success = await store.setWishlistPhoto(item, image: image)
+            isSaving = false
+            if success {
+                dismiss()
+            } else {
+                errorMessage = store.listsError ?? "Couldn't save that photo."
+            }
+            return
+        }
+
+        let trimmed = referenceLink.trimmed
+        guard !trimmed.isEmpty else {
+            isSaving = false
+            errorMessage = "Choose a photo or paste a link."
+            return
+        }
+
+        do {
+            let resolved = try await WishlistReferenceResolver.resolve(trimmed)
+            let success = await store.setWishlistReference(
+                item,
+                imageURL: resolved.imageURL,
+                pageURL: resolved.pageURL
+            )
+            isSaving = false
+
+            if success {
+                dismiss()
+            } else {
+                errorMessage = store.listsError ?? "Couldn't save that link."
+            }
+        } catch {
+            isSaving = false
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -659,6 +798,7 @@ private struct AddWishlistItemView: View {
     @State private var categoryID: String?
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
+    @State private var referenceLink = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -714,6 +854,18 @@ private struct AddWishlistItemView: View {
                             )
                     }
 
+                    TextField("Pinterest pin or image link (optional)", text: $referenceLink)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    Text("Add a custom photo above, or paste a Pinterest pin / direct image link.")
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+
                     categoryPicker
                 }
             }
@@ -760,11 +912,24 @@ private struct AddWishlistItemView: View {
         isSaving = true
 
         var photoPath: String?
+        var referenceURL: String?
+        var referencePageURL: String?
+
         if let image {
             photoPath = await store.uploadWishlistPhoto(image)
             if photoPath == nil {
                 isSaving = false
                 errorMessage = store.listsError ?? "Couldn't upload that photo."
+                return
+            }
+        } else if !referenceLink.trimmed.isEmpty {
+            do {
+                let resolved = try await WishlistReferenceResolver.resolve(referenceLink)
+                referenceURL = resolved.imageURL
+                referencePageURL = resolved.pageURL
+            } catch {
+                isSaving = false
+                errorMessage = error.localizedDescription
                 return
             }
         }
@@ -777,7 +942,9 @@ private struct AddWishlistItemView: View {
             shopID: nil,
             targetPrice: price,
             currency: Locale.current.currency?.identifier ?? "USD",
-            photoPath: photoPath
+            photoPath: photoPath,
+            referenceURL: referenceURL,
+            referencePageURL: referencePageURL
         )
         isSaving = false
 

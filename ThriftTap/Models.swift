@@ -448,8 +448,19 @@ struct WishlistItem: Identifiable, Hashable, Sendable {
     var currency: String
     var isFulfilled: Bool
     var photoPath: String?
+    var referenceURL: String?
+    var referencePageURL: String?
     let createdAt: Date
     var updatedAt: Date
+
+    var referenceImageURL: URL? {
+        photoURL ?? referenceURL.flatMap(URL.init(string:))
+    }
+
+    var isPinterestReference: Bool {
+        referencePageURL?.lowercased().contains("pinterest.") == true
+            || referenceURL?.lowercased().contains("pinimg.com") == true
+    }
 
     var photoURL: URL? {
         guard let photoPath, !photoPath.isEmpty else { return nil }

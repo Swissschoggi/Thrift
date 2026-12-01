@@ -1476,7 +1476,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                          shopID: String?,
                          targetPrice: Double?,
                          currency: String = "USD",
-                         photoPath: String? = nil) async -> Bool {
+                         photoPath: String? = nil,
+                         referenceURL: String? = nil,
+                         referencePageURL: String? = nil) async -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             listsError = "Give the wishlist item a title."
@@ -1491,7 +1493,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 shopID: shopID,
                 targetPrice: targetPrice,
                 currency: currency,
-                photoPath: photoPath
+                photoPath: photoPath,
+                referenceURL: referenceURL,
+                referencePageURL: referencePageURL
             )
             wishlist.insert(WishlistItem(remote: remote), at: 0)
             listsError = nil
@@ -1525,9 +1529,42 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         do {
             try await SupabaseService.shared.updateWishlistPhoto(id: item.id, photoPath: path)
+            if let oldPath = item.photoPath, oldPath != path {
+                await SupabaseService.shared.deleteWishlistPhoto(path: oldPath)
+            }
             if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
                 wishlist[index].photoPath = path
+                wishlist[index].referenceURL = nil
+                wishlist[index].referencePageURL = nil
             }
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func setWishlistReference(_ item: WishlistItem,
+                              imageURL: String,
+                              pageURL: String?) async -> Bool {
+        do {
+            try await SupabaseService.shared.updateWishlistReference(
+                id: item.id,
+                imageURL: imageURL,
+                pageURL: pageURL
+            )
+
+            if let oldPath = item.photoPath {
+                await SupabaseService.shared.deleteWishlistPhoto(path: oldPath)
+            }
+
+            if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
+                wishlist[index].photoPath = nil
+                wishlist[index].referenceURL = imageURL
+                wishlist[index].referencePageURL = pageURL
+            }
+            listsError = nil
             return true
         } catch {
             listsError = error.localizedDescription
