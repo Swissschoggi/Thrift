@@ -6,8 +6,8 @@ Deno.serve(async (req: Request) => {
   const state = requestURL.searchParams.get("state");
   const oauthError = requestURL.searchParams.get("error");
 
-  if (oauthError) return htmlPage("Pinterest cancelled", "You can return to Thrift.", 400);
-  if (!code || !state) return htmlPage("Missing code", "Pinterest did not return a code.", 400);
+  if (oauthError) return redirectToApp("error", "Pinterest cancelled. You can try again from Thrift.");
+  if (!code || !state) return redirectToApp("error", "Pinterest did not return a code.");
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
   const redirectURI = Deno.env.get("PINTEREST_REDIRECT_URI");
 
   if (!url || !serviceRoleKey || !clientId || !clientSecret || !redirectURI) {
-    return htmlPage("Pinterest is not configured", "Add the Pinterest secrets first.", 500);
+    return redirectToApp("error", "Pinterest is not configured yet.");
   }
 
   const admin = createClient(url, serviceRoleKey, {
@@ -30,11 +30,11 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (stateError || !stateRow) {
-    return htmlPage("Link expired", "Start the Pinterest connection again from Thrift.", 400);
+    return redirectToApp("error", "That Pinterest link expired. Start the connection again from Thrift.");
   }
   if (new Date(stateRow.expires_at).getTime() < Date.now()) {
     await admin.from("pinterest_oauth_states").delete().eq("state", state);
-    return htmlPage("Link expired", "Start the Pinterest connection again from Thrift.", 400);
+    return redirectToApp("error", "That Pinterest link expired. Start the connection again from Thrift.");
   }
 
   const basic = btoa(`${clientId}:${clientSecret}`);
@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
   if (!tokenResponse.ok) {
     const text = await tokenResponse.text();
-    return htmlPage("Pinterest connection failed", text, 502);
+    return redirectToApp("error", `Pinterest connection failed: ${text}`);
   }
 
   const token = await tokenResponse.json();
@@ -71,42 +71,23 @@ Deno.serve(async (req: Request) => {
 
   await admin.from("pinterest_oauth_states").delete().eq("state", state);
 
-  if (saveError) return htmlPage("Could not save Pinterest", saveError.message, 500);
+  if (saveError) return redirectToApp("error", `Could not save Pinterest: ${saveError.message}`);
 
-  return htmlPage("Pinterest connected", "Returning to Thrift…", 200, true);
+  return redirectToApp("success");
 });
 
-function escapeHTML(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => {
-    switch (character) {
-      case "&": return "&amp;";
-      case "<": return "&lt;";
-      case ">": return "&gt;";
-      case '"': return "&quot;";
-      default: return "&#39;";
-    }
-  });
-}
+function redirectToApp(status: "success" | "error", message?: string): Response {
+  const url = new URL("https://thriftapp.info/pinterest-connected.html");
+  url.searchParams.set("status", status);
+  if (message) {
+    url.searchParams.set("message", message);
+  }
 
-function htmlPage(title: string, message: string, status: number, connected = false): Response {
-  const safeTitle = escapeHTML(title);
-  const safeMessage = escapeHTML(message);
-  const redirect = connected
-    ? '<meta http-equiv="refresh" content="0;url=thrift://pinterest/connected">'
-    : "";
-  const link = connected
-    ? '<p><a href="thrift://pinterest/connected">Open Thrift</a></p>'
-    : "";
-
-  return new Response(
-    `<!doctype html><html><head><meta charset="utf-8">${redirect}<title>${safeTitle}</title></head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f6f1e9;color:#3a2a1f;padding:48px;text-align:center;">
-<div style="max-width:520px;margin:0 auto;background:#fffdf9;border:1px solid #e6dccd;border-radius:20px;padding:32px;">
-<div style="font-size:24px;font-weight:800;color:#8a5636;margin-bottom:16px;">Thrift</div>
-<h1 style="font-size:20px;">${safeTitle}</h1><p style="color:#5d4a3c;">${safeMessage}</p>${link}</div></body></html>`,
-    {
-      status,
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: url.toString(),
+      "Cache-Control": "no-store",
     },
-  );
+  });
 }

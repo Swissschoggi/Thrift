@@ -1,10 +1,12 @@
 import SwiftUI
 import MapKit
 import CoreLocation
+import UIKit
 
 struct MapScreen: View {
     @EnvironmentObject var store: ShopStore
     @EnvironmentObject var session: UserSession
+    @Environment(\.openURL) private var openURL
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedShop: Shop?
     @State private var showingAddShop = false
@@ -16,6 +18,8 @@ struct MapScreen: View {
     @State private var showingLists = false
     @State private var showingLogin = false
     @State private var showingAccount = false
+    @State private var showingQuickFilters = false
+    @State private var pendingLocate = false
     @State private var visibleRegion: MKCoordinateRegion?
 
     var body: some View {
@@ -30,7 +34,6 @@ struct MapScreen: View {
                     UserAnnotation()
                 }
                 .mapControls {
-                    MapUserLocationButton()
                     MapCompass()
                 }
                 .onMapCameraChange(frequency: .onEnd) { context in
@@ -38,52 +41,31 @@ struct MapScreen: View {
                 }
                 .ignoresSafeArea(edges: .bottom)
 
-                VStack(spacing: 6) {
-                    CustomCategoryChipRow(onOpenFilters: { showingFilters = true })
-                    if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
-                        Text("Enable location access in Settings to find nearby shops.")
-                            .font(.caption)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(.thinMaterial, in: Capsule())
-                    }
+                if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
+                    Text("Enable location access in Settings to find nearby shops.")
+                        .font(.caption)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.thinMaterial, in: Capsule())
+                        .overlay(Capsule(style: .continuous).strokeBorder(TTTheme.stroke, lineWidth: 1))
+                        .padding(.top, 8)
                 }
-                .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
-                .padding(.horizontal)
-                // Leave room for MapKit's top-trailing locate/compass controls.
-                .padding(.top, 56)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if showingQuickFilters {
+                    quickFiltersPanel
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 136)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                filterButton
+                    .padding(.leading, 18)
+                    .padding(.bottom, 18)
             }
             .overlay(alignment: .bottomTrailing) {
-                Button {
-                    if session.isLoggedIn {
-                        showingAddShop = true
-                    } else {
-                        showingLogin = true
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 54, height: 54)
-                        .background(
-                            LinearGradient(colors: [TTTheme.accent, TTTheme.accentDeep],
-                                           startPoint: .topLeading,
-                                           endPoint: .bottomTrailing),
-                            in: Circle()
-                        )
-                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
-                        .shadow(color: TTTheme.accent.opacity(0.35), radius: 12, y: 6)
-                        .scaleEffect(1)
-                }
-                .buttonStyle(TTPressableStyle(scale: 0.9))
-                .padding(20)
-                .accessibilityLabel("Add shop")
+                mapActionButtons
             }
             .overlay(alignment: .bottom) {
                 if let region = visibleRegion {
@@ -210,8 +192,14 @@ struct MapScreen: View {
                 }
             }
             .onChange(of: store.locationVersion) { _, _ in
-                guard store.searchCenter == nil, let location = store.userLocation else { return }
-                centerCamera(on: location.coordinate, meters: 12_000)
+                guard let location = store.userLocation else { return }
+
+                if pendingLocate {
+                    pendingLocate = false
+                    centerCamera(on: location.coordinate, meters: 12_000)
+                } else if store.searchCenter == nil {
+                    centerCamera(on: location.coordinate, meters: 12_000)
+                }
             }
             .onChange(of: store.searchCenterVersion) { _, _ in
                 if let center = store.searchCenter {
@@ -220,6 +208,139 @@ struct MapScreen: View {
                     centerCamera(on: location.coordinate, meters: 12_000)
                 }
             }
+        }
+    }
+
+    private var quickFiltersPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Quick filters")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(TTTheme.subtleInk)
+
+                Spacer(minLength: 12)
+
+                Button("All filters") {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
+                        showingQuickFilters = false
+                    }
+                    showingFilters = true
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.accent)
+            }
+            .padding(.horizontal, 14)
+
+            CustomCategoryChipRow(onOpenFilters: {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
+                    showingQuickFilters = false
+                }
+                showingFilters = true
+            })
+        }
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+    }
+
+    private var filterButton: some View {
+        Button {
+            Haptics.tap()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                showingQuickFilters.toggle()
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: showingQuickFilters ? "xmark" : "line.3.horizontal.decrease")
+                    .font(.caption.weight(.bold))
+
+                if store.activeFilterCount > 0 {
+                    Text("\(store.activeFilterCount)")
+                        .font(.caption.weight(.bold))
+                }
+            }
+            .foregroundStyle(TTTheme.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.regularMaterial, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
+        }
+        .buttonStyle(TTPressableStyle(scale: 0.94))
+        .accessibilityLabel("Filters")
+    }
+
+    private var mapActionButtons: some View {
+        VStack(spacing: 10) {
+            Button {
+                if session.isLoggedIn {
+                    showingAddShop = true
+                } else {
+                    showingLogin = true
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 54, height: 54)
+                    .background(
+                        LinearGradient(colors: [TTTheme.accent, TTTheme.accentDeep],
+                                       startPoint: .topLeading,
+                                       endPoint: .bottomTrailing),
+                        in: Circle()
+                    )
+                    .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                    .shadow(color: TTTheme.accent.opacity(0.35), radius: 12, y: 6)
+            }
+            .buttonStyle(TTPressableStyle(scale: 0.9))
+            .accessibilityLabel("Add shop")
+
+            Button {
+                locateMe()
+            } label: {
+                Image(systemName: "location.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(TTTheme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(.regularMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(TTTheme.stroke, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
+            }
+            .buttonStyle(TTPressableStyle(scale: 0.9))
+            .accessibilityLabel("Locate me")
+        }
+        .padding(.trailing, 18)
+        .padding(.bottom, 18)
+    }
+
+    private func locateMe() {
+        Haptics.tap()
+
+        switch store.authorizationStatus {
+        case .denied, .restricted:
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                openURL(url)
+            }
+        case .notDetermined:
+            pendingLocate = true
+            store.start()
+        case .authorizedWhenInUse, .authorizedAlways:
+            pendingLocate = true
+            store.start()
+
+            if let location = store.userLocation {
+                pendingLocate = false
+                centerCamera(on: location.coordinate, meters: 12_000)
+            }
+        @unknown default:
+            break
         }
     }
 
