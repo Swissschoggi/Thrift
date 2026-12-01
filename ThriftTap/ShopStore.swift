@@ -3,18 +3,48 @@ import CoreLocation
 import MapKit
 import Combine
 
+private struct StoredSettings: Codable {
+    var searchRadiusKm = 25
+    var filterMaxDistanceKm = 0
+    var filterRequirePhone = false
+    var filterRequireWebsite = false
+    var filterOnlyCustom = false
+    var sortOption: ShopSort = .distance
+    var searchCenterLatitude: Double?
+    var searchCenterLongitude: Double?
+    var searchCenterLabel: String?
+}
+
 final class ShopStore: NSObject, ObservableObject {
     @Published var searchText = ""
     @Published var selectedCategory: ShopCategory = .all
+    @Published var selectedTagID: String?
 
     @Published private(set) var shops: [Shop] = []
+
     @Published private(set) var savedShops: [Shop] = []
-    @Published private(set) var checkedInShops: [Shop] = []
+    @Published private(set) var visits: [Visit] = []
     @Published private(set) var customShops: [Shop] = []
+    @Published private(set) var taggedShops: [Shop] = []
+    @Published private(set) var customCategories: [ShopTag] = []
+    @Published private(set) var shopTags: [String: [String]] = [:]
+    @Published private(set) var shopNotes: [String: String] = [:]
+    @Published private(set) var tripShopIDs: [String] = []
+
+    @Published private(set) var filterMaxDistanceKm = 0
+    @Published private(set) var filterRequirePhone = false
+    @Published private(set) var filterRequireWebsite = false
+    @Published private(set) var filterOnlyCustom = false
+    @Published private(set) var sortOption: ShopSort = .distance
+    @Published private(set) var searchRadiusKm = 25
 
     @Published private(set) var userLocation: CLLocation?
     @Published private(set) var locationVersion = 0
     @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published private(set) var searchCenter: CLLocationCoordinate2D?
+    @Published private(set) var searchCenterLabel: String?
+    @Published private(set) var searchCenterVersion = 0
+
     @Published private(set) var isLoading = false
     @Published private(set) var hasSearched = false
     @Published private(set) var errorMessage: String?
@@ -22,11 +52,25 @@ final class ShopStore: NSObject, ObservableObject {
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
     private var currentSearchID = UUID()
-    private let searchRadius: CLLocationDistance = 24_000
 
-    private let savedKey = "thrifttap.saved.shops.v2"
-    private let checkinsKey = "thrifttap.checkins.shops.v2"
-    private let customKey = "thrifttap.custom.shops.v1"
+    private let savedKey = "thrifttap.v3.saved"
+    private let visitsKey = "thrifttap.v3.visits"
+    private let customKey = "thrifttap.v3.customShops"
+    private let categoriesKey = "thrifttap.v3.categories"
+    private let tagsKey = "thrifttap.v3.shopTags"
+    private let taggedKey = "thrifttap.v3.taggedShops"
+    private let notesKey = "thrifttap.v3.shopNotes"
+    private let tripKey = "thrifttap.v3.trip"
+    private let settingsKey = "thrifttap.v3.settings"
+    private let checkinsLegacyKey = "thrifttap.v3.checkins"
+
+    private let legacyKeys = [
+        "thrifttap.saved",
+        "thrifttap.checkins",
+        "thrifttap.saved.shops.v2",
+        "thrifttap.checkins.shops.v2",
+        "thrifttap.custom.shops.v1"
+    ]
 
     private let distanceFormatter: MKDistanceFormatter = {
         let formatter = MKDistanceFormatter()
@@ -36,6 +80,7 @@ final class ShopStore: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        legacyKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         loadPersistedState()
 
         authorizationStatus = locationManager.authorizationStatus
@@ -56,6 +101,8 @@ final class ShopStore: NSObject, ObservableObject {
             .store(in: &cancellables)
     }
 
+    // MARK: - Location & search
+
     func start() {
         switch locationManager.authorizationStatus {
         case .notDetermined:
@@ -67,8 +114,45 @@ final class ShopStore: NSObject, ObservableObject {
         }
     }
 
+    var searchOrigin: CLLocation? {
+        if let searchCenter {
+            return CLLocation(latitude: searchCenter.latitude, longitude: searchCenter.longitude)
+        }
+        return userLocation
+    }
+
+    var searchOriginLabel: String {
+        let label = searchCenterLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return label.isEmpty ? "your location" : label
+    }
+
+    var searchRadiusMeters: CLLocationDistance {
+        CLLocationDistance(searchRadiusKm) * 1000
+    }
+
+    func setSearchCenter(coordinate: CLLocationCoordinate2D?, label: String?) {
+        searchCenter = coordinate
+        searchCenterLabel = coordinate == nil ? nil : label
+        searchCenterVersion += 1
+        persistSettings()
+        searchNearby()
+        Haptics.tap()
+    }
+
+    func clearSearchCenter() {
+        setSearchCenter(coordinate: nil, label: nil)
+    }
+
+    func updateSearchRadius(km: Int) {
+        let clamped = min(max(km, 1), 200)
+        guard clamped != searchRadiusKm else { return }
+        searchRadiusKm = clamped
+        persistSettings()
+        searchNearby()
+    }
+
     func searchNearby() {
-        guard let location = userLocation else { return }
+        guard let origin = searchOrigin else { return }
 
         let queries = resolvedQueries
         guard !queries.isEmpty else { return }
@@ -78,9 +162,9 @@ final class ShopStore: NSObject, ObservableObject {
         isLoading = true
         errorMessage = nil
 
-        let region = MKCoordinateRegion(center: location.coordinate,
-                                        latitudinalMeters: searchRadius * 2,
-                                        longitudinalMeters: searchRadius * 2)
+        let region = MKCoordinateRegion(center: origin.coordinate,
+                                        latitudinalMeters: searchRadiusMeters * 2,
+                                        longitudinalMeters: searchRadiusMeters * 2)
         let group = DispatchGroup()
         let lock = NSLock()
         var collected: [Shop] = []
@@ -113,10 +197,9 @@ final class ShopStore: NSObject, ObservableObject {
 
             var seen = Set<String>()
             let unique = collected.filter { seen.insert($0.id).inserted }
-            let sorted = unique.sorted { $0.distance(from: location) < $1.distance(from: location) }
-            self.shops = sorted
+            self.shops = unique.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
 
-            if sorted.isEmpty {
+            if unique.isEmpty {
                 self.errorMessage = failures.isEmpty
                     ? "No thrift shops matched nearby."
                     : "Couldn't reach the maps service. Check your connection and try again."
@@ -130,9 +213,52 @@ final class ShopStore: NSObject, ObservableObject {
     }
 
     func distanceText(for shop: Shop) -> String {
-        guard let location = userLocation else { return "" }
-        return distanceFormatter.string(fromDistance: shop.distance(from: location))
+        guard let origin = searchOrigin else { return "" }
+        return distanceFormatter.string(fromDistance: shop.distance(from: origin))
     }
+
+    // MARK: - Filters
+
+    var hasActiveFilters: Bool {
+        filterMaxDistanceKm > 0
+            || filterRequirePhone
+            || filterRequireWebsite
+            || filterOnlyCustom
+            || sortOption != .distance
+    }
+
+    var activeFilterCount: Int {
+        var count = 0
+        if filterMaxDistanceKm > 0 { count += 1 }
+        if filterRequirePhone { count += 1 }
+        if filterRequireWebsite { count += 1 }
+        if filterOnlyCustom { count += 1 }
+        if sortOption != .distance { count += 1 }
+        return count
+    }
+
+    func applyFilters(maxDistanceKm: Int,
+                      requirePhone: Bool,
+                      requireWebsite: Bool,
+                      onlyCustom: Bool,
+                      sort: ShopSort) {
+        filterMaxDistanceKm = max(0, maxDistanceKm)
+        filterRequirePhone = requirePhone
+        filterRequireWebsite = requireWebsite
+        filterOnlyCustom = onlyCustom
+        sortOption = sort
+        persistSettings()
+    }
+
+    func resetFilters() {
+        applyFilters(maxDistanceKm: 0,
+                     requirePhone: false,
+                     requireWebsite: false,
+                     onlyCustom: false,
+                     sort: .distance)
+    }
+
+    // MARK: - Visible results
 
     var visibleShops: [Shop] {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -142,29 +268,69 @@ final class ShopStore: NSObject, ObservableObject {
                 || shop.address.localizedCaseInsensitiveContains(text)
         }
 
+        let pool = selectedTagID == nil
+            ? matchingCustom + shops
+            : matchingCustom + shops + taggedShops
+
         var seen = Set<String>()
-        let merged = (matchingCustom + shops).filter { seen.insert($0.id).inserted }
-        guard let location = userLocation else { return merged }
-        return merged.sorted { $0.distance(from: location) < $1.distance(from: location) }
+        var merged = pool.filter { seen.insert($0.id).inserted }
+
+        if let selectedTagID,
+           customCategories.contains(where: { $0.id == selectedTagID }) {
+            merged = merged.filter { (shopTags[$0.id] ?? []).contains(selectedTagID) }
+        }
+
+        if filterMaxDistanceKm > 0, let origin = searchOrigin {
+            let limit = CLLocationDistance(filterMaxDistanceKm) * 1000
+            merged = merged.filter { $0.distance(from: origin) <= limit }
+        }
+        if filterRequirePhone {
+            merged = merged.filter { $0.phoneNumber?.isEmpty == false }
+        }
+        if filterRequireWebsite {
+            merged = merged.filter { $0.websiteURLString?.isEmpty == false }
+        }
+        if filterOnlyCustom {
+            let customIDs = Set(customShops.map(\.id))
+            merged = merged.filter { customIDs.contains($0.id) }
+        }
+
+        switch sortOption {
+        case .distance:
+            guard let origin = searchOrigin else { return merged }
+            return merged.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
+        case .name:
+            return merged.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+        case .lastVisited:
+            return merged.sorted {
+                (lastVisit(for: $0)?.date ?? .distantPast) > (lastVisit(for: $1)?.date ?? .distantPast)
+            }
+        }
     }
 
     func shop(withID id: String) -> Shop? {
         if let shop = customShops.first(where: { $0.id == id }) { return shop }
         if let shop = shops.first(where: { $0.id == id }) { return shop }
+        if let shop = taggedShops.first(where: { $0.id == id }) { return shop }
         if let shop = savedShops.first(where: { $0.id == id }) { return shop }
-        return checkedInShops.first(where: { $0.id == id })
+        return visits.first(where: { $0.shop.id == id })?.shop
     }
 
     func nearbyShop(near coordinate: CLLocationCoordinate2D,
                     excludingID: String? = nil,
                     radius: CLLocationDistance = 120) -> Shop? {
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        return (customShops + shops).first { shop in
+        let candidates = customShops + shops + taggedShops + savedShops
+        return candidates.first { shop in
             shop.id != excludingID
                 && CLLocation(latitude: shop.latitude, longitude: shop.longitude)
                     .distance(from: target) <= radius
         }
     }
+
+    // MARK: - Custom shops
 
     func isCustomShop(_ shop: Shop) -> Bool {
         customShops.contains { $0.id == shop.id }
@@ -188,6 +354,7 @@ final class ShopStore: NSObject, ObservableObject {
         customShops.removeAll { $0.id == shop.id }
         customShops.insert(shop, at: 0)
         persistCustomShops()
+        Haptics.success()
         return shop
     }
 
@@ -214,16 +381,25 @@ final class ShopStore: NSObject, ObservableObject {
         }
         replaceShopReferences(id: original.id, with: updated)
         persistCustomShops()
+        Haptics.success()
         return updated
     }
 
     func deleteCustomShop(_ shop: Shop) {
         customShops.removeAll { $0.id == shop.id }
         savedShops.removeAll { $0.id == shop.id }
-        checkedInShops.removeAll { $0.id == shop.id }
+        taggedShops.removeAll { $0.id == shop.id }
+        visits.removeAll { $0.shop.id == shop.id }
+        tripShopIDs.removeAll { $0 == shop.id }
+        shopTags[shop.id] = nil
+        shopNotes[shop.id] = nil
         persistCustomShops()
         persistSavedShops()
-        persistCheckedInShops()
+        persistTaggedShops()
+        persistVisits()
+        persistTrip()
+        persistShopTags()
+        persistNotes()
     }
 
     private func replaceShopReferences(id: String, with shop: Shop) {
@@ -231,11 +407,96 @@ final class ShopStore: NSObject, ObservableObject {
             savedShops[index] = shop
             persistSavedShops()
         }
-        if let index = checkedInShops.firstIndex(where: { $0.id == id }) {
-            checkedInShops[index] = shop
-            persistCheckedInShops()
+        if let index = taggedShops.firstIndex(where: { $0.id == id }) {
+            taggedShops[index] = shop
+            persistTaggedShops()
+        }
+        var changedVisits = false
+        for index in visits.indices where visits[index].shop.id == id {
+            visits[index].shop = shop
+            changedVisits = true
+        }
+        if changedVisits {
+            persistVisits()
         }
     }
+
+    // MARK: - Categories
+
+    @discardableResult
+    func addCategory(named name: String) -> ShopTag? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        if let existing = customCategories.first(where: {
+            $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }) {
+            return existing
+        }
+
+        let category = ShopTag(id: UUID().uuidString, name: trimmed)
+        customCategories.append(category)
+        persistCategories()
+        return category
+    }
+
+    func deleteCategory(_ category: ShopTag) {
+        customCategories.removeAll { $0.id == category.id }
+
+        for key in Array(shopTags.keys) {
+            shopTags[key]?.removeAll { $0 == category.id }
+            if shopTags[key]?.isEmpty == true {
+                shopTags[key] = nil
+            }
+        }
+
+        if selectedTagID == category.id {
+            selectedTagID = nil
+        }
+
+        taggedShops.removeAll { (shopTags[$0.id] ?? []).isEmpty }
+
+        persistCategories()
+        persistShopTags()
+        persistTaggedShops()
+    }
+
+    func categories(for shop: Shop) -> [ShopTag] {
+        let ids = Set(shopTags[shop.id] ?? [])
+        return customCategories.filter { ids.contains($0.id) }
+    }
+
+    func isTagged(_ shop: Shop, with category: ShopTag) -> Bool {
+        shopTags[shop.id]?.contains(category.id) ?? false
+    }
+
+    func toggleTag(_ category: ShopTag, for shop: Shop) {
+        var ids = shopTags[shop.id] ?? []
+        if let index = ids.firstIndex(of: category.id) {
+            ids.remove(at: index)
+        } else {
+            ids.append(category.id)
+        }
+
+        if ids.isEmpty {
+            shopTags[shop.id] = nil
+            taggedShops.removeAll { $0.id == shop.id }
+        } else {
+            shopTags[shop.id] = ids
+            taggedShops.removeAll { $0.id == shop.id }
+            taggedShops.insert(shop, at: 0)
+        }
+
+        persistShopTags()
+        persistTaggedShops()
+        Haptics.tap()
+    }
+
+    func shopCount(for category: ShopTag) -> Int {
+        shopTags.values.filter { $0.contains(category.id) }.count
+    }
+
+    // MARK: - Saved
 
     func isSaved(_ shop: Shop) -> Bool {
         savedShops.contains { $0.id == shop.id }
@@ -248,37 +509,295 @@ final class ShopStore: NSObject, ObservableObject {
             savedShops.insert(shop, at: 0)
         }
         persistSavedShops()
+        Haptics.tap()
+    }
+
+    // MARK: - Visits
+
+    var checkedInShops: [Shop] {
+        var seen = Set<String>()
+        return visits.compactMap { visit in
+            seen.insert(visit.shop.id).inserted ? visit.shop : nil
+        }
     }
 
     func isCheckedIn(_ shop: Shop) -> Bool {
-        checkedInShops.contains { $0.id == shop.id }
+        visits.contains { $0.shop.id == shop.id }
     }
 
-    func checkIn(_ shop: Shop) {
-        guard !isCheckedIn(shop) else { return }
-        checkedInShops.insert(shop, at: 0)
-        persistCheckedInShops()
+    func lastVisit(for shop: Shop) -> Visit? {
+        visits.first { $0.shop.id == shop.id }
     }
 
-    func removeCheckIn(_ shop: Shop) {
-        checkedInShops.removeAll { $0.id == shop.id }
-        persistCheckedInShops()
+    func visits(for shop: Shop) -> [Visit] {
+        visits.filter { $0.shop.id == shop.id }
     }
+
+    func checkIn(_ shop: Shop, note: String? = nil) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visit = Visit(id: UUID().uuidString,
+                          shop: shop,
+                          date: Date(),
+                          note: (trimmed?.isEmpty ?? true) ? nil : trimmed)
+        visits.insert(visit, at: 0)
+        persistVisits()
+        Haptics.success()
+    }
+
+    func removeVisit(_ visit: Visit) {
+        visits.removeAll { $0.id == visit.id }
+        persistVisits()
+    }
+
+    func updateVisitNote(_ visit: Visit, note: String?) {
+        guard let index = visits.firstIndex(where: { $0.id == visit.id }) else { return }
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        visits[index].note = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        persistVisits()
+    }
+
+    // MARK: - Notes
+
+    func note(for shop: Shop) -> String {
+        shopNotes[shop.id] ?? ""
+    }
+
+    func setNote(_ note: String, for shop: Shop) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            shopNotes[shop.id] = nil
+        } else {
+            shopNotes[shop.id] = note
+        }
+        persistNotes()
+    }
+
+    // MARK: - Trip
+
+    var tripShops: [Shop] {
+        tripShopIDs.compactMap { shop(withID: $0) }
+    }
+
+    func isInTrip(_ shop: Shop) -> Bool {
+        tripShopIDs.contains(shop.id)
+    }
+
+    func toggleTrip(_ shop: Shop) {
+        if let index = tripShopIDs.firstIndex(of: shop.id) {
+            tripShopIDs.remove(at: index)
+        } else {
+            tripShopIDs.append(shop.id)
+        }
+        persistTrip()
+        Haptics.tap()
+    }
+
+    func removeFromTrip(_ shop: Shop) {
+        tripShopIDs.removeAll { $0 == shop.id }
+        persistTrip()
+    }
+
+    func moveTrip(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let items = tripShopIDs
+        let moving = source.map { items[$0] }
+        var remaining = items.enumerated()
+            .filter { !source.contains($0.offset) }
+            .map { $0.element }
+        let removedBefore = source.filter { $0 < destination }.count
+        let insertion = max(0, min(remaining.count, destination - removedBefore))
+        remaining.insert(contentsOf: moving, at: insertion)
+        tripShopIDs = remaining
+        persistTrip()
+    }
+
+    func clearTrip() {
+        tripShopIDs = []
+        persistTrip()
+    }
+
+    // MARK: - Backup
+
+    func makeBackup() -> AppBackup {
+        var backup = AppBackup()
+        backup.savedShops = savedShops
+        backup.visits = visits
+        backup.customShops = customShops
+        backup.taggedShops = taggedShops
+        backup.customCategories = customCategories
+        backup.shopTags = shopTags
+        backup.shopNotes = shopNotes
+        backup.tripShopIDs = tripShopIDs
+        backup.searchRadiusKm = searchRadiusKm
+        backup.filterMaxDistanceKm = filterMaxDistanceKm
+        backup.filterRequirePhone = filterRequirePhone
+        backup.filterRequireWebsite = filterRequireWebsite
+        backup.filterOnlyCustom = filterOnlyCustom
+        backup.sortOption = sortOption
+        backup.searchCenterLatitude = searchCenter?.latitude
+        backup.searchCenterLongitude = searchCenter?.longitude
+        backup.searchCenterLabel = searchCenterLabel
+        return backup
+    }
+
+    func exportBackupFileURL() -> URL? {
+        do {
+            let data = try JSONEncoder().encode(makeBackup())
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ThriftTap-Backup.json")
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    func importBackup(from url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+
+        let data = try Data(contentsOf: url)
+        let backup = try JSONDecoder().decode(AppBackup.self, from: data)
+
+        savedShops = backup.savedShops
+        visits = backup.visits
+        customShops = backup.customShops
+        taggedShops = backup.taggedShops
+        customCategories = backup.customCategories
+        shopTags = backup.shopTags
+        shopNotes = backup.shopNotes
+        tripShopIDs = backup.tripShopIDs
+        searchRadiusKm = min(max(backup.searchRadiusKm, 1), 200)
+        filterMaxDistanceKm = max(0, backup.filterMaxDistanceKm)
+        filterRequirePhone = backup.filterRequirePhone
+        filterRequireWebsite = backup.filterRequireWebsite
+        filterOnlyCustom = backup.filterOnlyCustom
+        sortOption = backup.sortOption
+
+        if let latitude = backup.searchCenterLatitude,
+           let longitude = backup.searchCenterLongitude {
+            searchCenter = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            searchCenterLabel = backup.searchCenterLabel
+        } else {
+            searchCenter = nil
+            searchCenterLabel = nil
+        }
+
+        searchCenterVersion += 1
+        persistAll()
+        searchNearby()
+    }
+
+    func resetAllData() {
+        savedShops = []
+        visits = []
+        customShops = []
+        taggedShops = []
+        customCategories = []
+        shopTags = [:]
+        shopNotes = [:]
+        tripShopIDs = []
+        selectedTagID = nil
+        selectedCategory = .all
+        searchText = ""
+        shops = []
+        hasSearched = false
+        errorMessage = nil
+        searchCenter = nil
+        searchCenterLabel = nil
+        searchCenterVersion += 1
+        searchRadiusKm = 25
+        filterMaxDistanceKm = 0
+        filterRequirePhone = false
+        filterRequireWebsite = false
+        filterOnlyCustom = false
+        sortOption = .distance
+
+        allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        searchNearby()
+    }
+
+    private var allKeys: [String] {
+        [
+            savedKey, visitsKey, customKey, categoriesKey, tagsKey, taggedKey,
+            notesKey, tripKey, settingsKey, checkinsLegacyKey
+        ] + legacyKeys
+    }
+
+    // MARK: - Persistence
 
     private func loadPersistedState() {
         let decoder = JSONDecoder()
+
         if let data = UserDefaults.standard.data(forKey: savedKey),
            let stored = try? decoder.decode([Shop].self, from: data) {
             savedShops = stored
         }
-        if let data = UserDefaults.standard.data(forKey: checkinsKey),
-           let stored = try? decoder.decode([Shop].self, from: data) {
-            checkedInShops = stored
+        if let data = UserDefaults.standard.data(forKey: visitsKey),
+           let stored = try? decoder.decode([Visit].self, from: data) {
+            visits = stored
         }
         if let data = UserDefaults.standard.data(forKey: customKey),
            let stored = try? decoder.decode([Shop].self, from: data) {
             customShops = stored
         }
+        if let data = UserDefaults.standard.data(forKey: categoriesKey),
+           let stored = try? decoder.decode([ShopTag].self, from: data) {
+            customCategories = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: tagsKey),
+           let stored = try? decoder.decode([String: [String]].self, from: data) {
+            shopTags = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: taggedKey),
+           let stored = try? decoder.decode([Shop].self, from: data) {
+            taggedShops = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: notesKey),
+           let stored = try? decoder.decode([String: String].self, from: data) {
+            shopNotes = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: tripKey),
+           let stored = try? decoder.decode([String].self, from: data) {
+            tripShopIDs = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: settingsKey),
+           let stored = try? decoder.decode(StoredSettings.self, from: data) {
+            searchRadiusKm = min(max(stored.searchRadiusKm, 1), 200)
+            filterMaxDistanceKm = max(0, stored.filterMaxDistanceKm)
+            filterRequirePhone = stored.filterRequirePhone
+            filterRequireWebsite = stored.filterRequireWebsite
+            filterOnlyCustom = stored.filterOnlyCustom
+            sortOption = stored.sortOption
+            if let latitude = stored.searchCenterLatitude,
+               let longitude = stored.searchCenterLongitude {
+                searchCenter = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+                searchCenterLabel = stored.searchCenterLabel
+            }
+        }
+
+        if visits.isEmpty,
+           let data = UserDefaults.standard.data(forKey: checkinsLegacyKey),
+           let stored = try? decoder.decode([Shop].self, from: data) {
+            visits = stored.map {
+                Visit(id: UUID().uuidString, shop: $0, date: Date(), note: nil)
+            }
+            UserDefaults.standard.removeObject(forKey: checkinsLegacyKey)
+            persistVisits()
+        }
+    }
+
+    private func persistAll() {
+        persistSavedShops()
+        persistVisits()
+        persistCustomShops()
+        persistCategories()
+        persistShopTags()
+        persistTaggedShops()
+        persistNotes()
+        persistTrip()
+        persistSettings()
     }
 
     private func persistSavedShops() {
@@ -286,14 +805,54 @@ final class ShopStore: NSObject, ObservableObject {
         UserDefaults.standard.set(data, forKey: savedKey)
     }
 
-    private func persistCheckedInShops() {
-        guard let data = try? JSONEncoder().encode(checkedInShops) else { return }
-        UserDefaults.standard.set(data, forKey: checkinsKey)
+    private func persistVisits() {
+        guard let data = try? JSONEncoder().encode(visits) else { return }
+        UserDefaults.standard.set(data, forKey: visitsKey)
     }
 
     private func persistCustomShops() {
         guard let data = try? JSONEncoder().encode(customShops) else { return }
         UserDefaults.standard.set(data, forKey: customKey)
+    }
+
+    private func persistCategories() {
+        guard let data = try? JSONEncoder().encode(customCategories) else { return }
+        UserDefaults.standard.set(data, forKey: categoriesKey)
+    }
+
+    private func persistShopTags() {
+        guard let data = try? JSONEncoder().encode(shopTags) else { return }
+        UserDefaults.standard.set(data, forKey: tagsKey)
+    }
+
+    private func persistTaggedShops() {
+        guard let data = try? JSONEncoder().encode(taggedShops) else { return }
+        UserDefaults.standard.set(data, forKey: taggedKey)
+    }
+
+    private func persistNotes() {
+        guard let data = try? JSONEncoder().encode(shopNotes) else { return }
+        UserDefaults.standard.set(data, forKey: notesKey)
+    }
+
+    private func persistTrip() {
+        guard let data = try? JSONEncoder().encode(tripShopIDs) else { return }
+        UserDefaults.standard.set(data, forKey: tripKey)
+    }
+
+    private func persistSettings() {
+        var settings = StoredSettings()
+        settings.searchRadiusKm = searchRadiusKm
+        settings.filterMaxDistanceKm = filterMaxDistanceKm
+        settings.filterRequirePhone = filterRequirePhone
+        settings.filterRequireWebsite = filterRequireWebsite
+        settings.filterOnlyCustom = filterOnlyCustom
+        settings.sortOption = sortOption
+        settings.searchCenterLatitude = searchCenter?.latitude
+        settings.searchCenterLongitude = searchCenter?.longitude
+        settings.searchCenterLabel = searchCenterLabel
+        guard let data = try? JSONEncoder().encode(settings) else { return }
+        UserDefaults.standard.set(data, forKey: settingsKey)
     }
 }
 
@@ -312,11 +871,13 @@ extension ShopStore: CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         userLocation = location
         locationVersion += 1
-        searchNearby()
+        if searchCenter == nil {
+            searchNearby()
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if userLocation == nil {
+        if userLocation == nil && searchCenter == nil {
             errorMessage = error.localizedDescription
         }
     }

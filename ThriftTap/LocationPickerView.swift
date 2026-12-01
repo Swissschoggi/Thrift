@@ -6,6 +6,7 @@ struct LocationPickerView: View {
     @Binding var coordinate: CLLocationCoordinate2D?
     @Binding var address: String
     var initialCoordinate: CLLocationCoordinate2D?
+    var onSelect: ((CLLocationCoordinate2D, String) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
 
@@ -91,12 +92,14 @@ struct LocationPickerView: View {
         CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
             DispatchQueue.main.async {
                 isGeocoding = false
+                var label = ""
                 if let placemark = placemarks?.first {
-                    let formatted = formattedAddress(from: placemark)
-                    if !formatted.isEmpty {
-                        address = formatted
+                    label = formattedAddress(from: placemark)
+                    if !label.isEmpty {
+                        address = label
                     }
                 }
+                onSelect?(coordinate, label.isEmpty ? "Pinned location" : label)
                 dismiss()
             }
         }

@@ -1,11 +1,14 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 
 struct MapScreen: View {
     @EnvironmentObject var store: ShopStore
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedShop: Shop?
     @State private var showingAddShop = false
+    @State private var showingFilters = false
+    @State private var showingTrip = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +29,7 @@ struct MapScreen: View {
 
                 VStack(spacing: 6) {
                     CategoryChipRow(selected: $store.selectedCategory)
+                    CustomCategoryChipRow()
                     if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
                         Text("Enable location access in Settings to find nearby shops.")
                             .font(.caption)
@@ -55,6 +59,26 @@ struct MapScreen: View {
             }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingFilters = true
+                        } label: {
+                            Label(store.activeFilterCount > 0 ? "Filters (\(store.activeFilterCount))" : "Filters",
+                                  systemImage: "line.3.horizontal.decrease.circle")
+                        }
+                        Button {
+                            showingTrip = true
+                        } label: {
+                            Label(store.tripShopIDs.isEmpty ? "My Trip" : "My Trip (\(store.tripShopIDs.count))",
+                                  systemImage: "map")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
             .sheet(item: $selectedShop) { shop in
                 ShopDetailView(shop: shop)
                     .presentationDetents([.medium, .large])
@@ -62,26 +86,44 @@ struct MapScreen: View {
             .sheet(isPresented: $showingAddShop) {
                 AddShopView(onSaved: { shop in
                     store.searchText = ""
-                    withAnimation(.easeInOut) {
-                        cameraPosition = .region(
-                            MKCoordinateRegion(center: shop.coordinate,
-                                               latitudinalMeters: 800,
-                                               longitudinalMeters: 800)
-                        )
-                    }
+                    center(on: shop.coordinate, meters: 800)
                 })
             }
+            .sheet(isPresented: $showingFilters) {
+                FiltersView()
+            }
+            .sheet(isPresented: $showingTrip) {
+                TripView()
+            }
             .task { store.start() }
-            .onChange(of: store.locationVersion) { _, _ in
-                guard let location = store.userLocation else { return }
-                withAnimation(.easeInOut) {
-                    cameraPosition = .region(
-                        MKCoordinateRegion(center: location.coordinate,
-                                           latitudinalMeters: 12_000,
-                                           longitudinalMeters: 12_000)
-                    )
+            .onAppear {
+                if let center = store.searchCenter {
+                    center(on: center, meters: 12_000)
+                } else if let location = store.userLocation {
+                    center(on: location.coordinate, meters: 12_000)
                 }
             }
+            .onChange(of: store.locationVersion) { _, _ in
+                guard store.searchCenter == nil, let location = store.userLocation else { return }
+                center(on: location.coordinate, meters: 12_000)
+            }
+            .onChange(of: store.searchCenterVersion) { _, _ in
+                if let center = store.searchCenter {
+                    center(on: center, meters: 12_000)
+                } else if let location = store.userLocation {
+                    center(on: location.coordinate, meters: 12_000)
+                }
+            }
+        }
+    }
+
+    private func center(on coordinate: CLLocationCoordinate2D, meters: CLLocationDistance) {
+        withAnimation(.easeInOut) {
+            cameraPosition = .region(
+                MKCoordinateRegion(center: coordinate,
+                                   latitudinalMeters: meters,
+                                   longitudinalMeters: meters)
+            )
         }
     }
 }

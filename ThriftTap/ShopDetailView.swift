@@ -9,9 +9,16 @@ struct ShopDetailView: View {
 
     @State private var showingEdit = false
     @State private var showingDeleteConfirmation = false
+    @State private var showingManageCategories = false
+    @State private var showingCheckIn = false
+    @State private var checkInNote = ""
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
+    }
+
+    private var shopVisits: [Visit] {
+        store.visits(for: current)
     }
 
     private var distanceText: String {
@@ -35,6 +42,24 @@ struct ShopDetailView: View {
         return host.replacingOccurrences(of: "www.", with: "")
     }
 
+    private var noteBinding: Binding<String> {
+        Binding(
+            get: { store.note(for: current) },
+            set: { store.setNote($0, for: current) }
+        )
+    }
+
+    private var shareText: String {
+        let query = current.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? current.name
+        let maps = "https://maps.apple.com/?ll=\(current.latitude),\(current.longitude)&q=\(query)"
+        var lines = [current.name]
+        if !current.address.isEmpty {
+            lines.append(current.address)
+        }
+        lines.append(maps)
+        return lines.joined(separator: "\n")
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -42,6 +67,12 @@ struct ShopDetailView: View {
                     header
                     Divider()
                     info
+                    Divider()
+                    categories
+                    Divider()
+                    notes
+                    Divider()
+                    visitsSection
                     Divider()
                     actions
                 }
@@ -54,6 +85,19 @@ struct ShopDetailView: View {
             }
             .sheet(isPresented: $showingEdit) {
                 AddShopView(shopToEdit: current)
+            }
+            .sheet(isPresented: $showingManageCategories) {
+                ManageCategoriesView()
+            }
+            .alert("Check In", isPresented: $showingCheckIn) {
+                TextField("Note (optional)", text: $checkInNote)
+                Button("Check In") {
+                    store.checkIn(current, note: checkInNote)
+                    checkInNote = ""
+                }
+                Button("Cancel", role: .cancel) { checkInNote = "" }
+            } message: {
+                Text("Log a visit to \(current.name).")
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -73,10 +117,17 @@ struct ShopDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(current.name)
                 .font(.title2.bold())
-            if !distanceText.isEmpty {
-                Text(distanceText)
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                if !distanceText.isEmpty {
+                    Text(distanceText)
+                }
+                if !shopVisits.isEmpty {
+                    Label("\(shopVisits.count) visit\(shopVisits.count == 1 ? "" : "s")",
+                          systemImage: "checkmark.seal")
+                }
             }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -91,9 +142,9 @@ struct ShopDetailView: View {
             if let host = websiteHost {
                 Label(host, systemImage: "globe")
             }
-            if store.isCheckedIn(current) {
-                Label("You checked in here", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(.brown)
+            if let last = shopVisits.first {
+                Label("Last visit \(last.date.formatted(date: .abbreviated, time: .shortened))",
+                      systemImage: "clock")
             }
             if store.isCustomShop(current) {
                 Label("Added by you", systemImage: "person.crop.circle")
@@ -103,10 +154,134 @@ struct ShopDetailView: View {
         .font(.subheadline)
     }
 
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Categories")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showingManageCategories = true
+                } label: {
+                    Label("Manage", systemImage: "slider.horizontal.3")
+                        .font(.caption)
+                }
+            }
+
+            if store.customCategories.isEmpty {
+                Button {
+                    showingManageCategories = true
+                } label: {
+                    Label("Create a category", systemImage: "plus.circle")
+                        .font(.subheadline)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(store.customCategories) { category in
+                            let selected = store.isTagged(current, with: category)
+                            Button {
+                                store.toggleTag(category, for: current)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    Text(category.name)
+                                }
+                                .font(.subheadline)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
+                                            in: Capsule())
+                                .foregroundStyle(selected ? Color.brown : Color.primary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("My Notes")
+                .font(.headline)
+
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: noteBinding)
+                    .frame(minHeight: 90)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(Color.secondary.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                if store.note(for: current).isEmpty {
+                    Text("Add a note for your next visit…")
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 16)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+    }
+
+    private var visitsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Visits")
+                    .font(.headline)
+                Spacer()
+                if !shopVisits.isEmpty {
+                    Text("\(shopVisits.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if shopVisits.isEmpty {
+                Text("No visits yet. Check in when you stop by.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(shopVisits.prefix(3))) { visit in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "mappin.circle.fill")
+                            .foregroundStyle(.brown)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(visit.date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.subheadline)
+                            if let note = visit.note, !note.isEmpty {
+                                Text(note)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                    }
+                }
+            }
+        }
+    }
+
     private var actions: some View {
         VStack(spacing: 12) {
-            Button {
-                openDirections()
+            Menu {
+                Button {
+                    openDirections(mode: MKLaunchOptionsDirectionsModeWalking)
+                } label: {
+                    Label("Walking", systemImage: "figure.walk")
+                }
+                Button {
+                    openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
+                } label: {
+                    Label("Driving", systemImage: "car")
+                }
+                Button {
+                    openDirections(mode: MKLaunchOptionsDirectionsModeTransit)
+                } label: {
+                    Label("Transit", systemImage: "bus")
+                }
             } label: {
                 Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                     .frame(maxWidth: .infinity)
@@ -125,14 +300,14 @@ struct ShopDetailView: View {
                 .buttonStyle(.bordered)
 
                 Button {
-                    store.checkIn(current)
+                    checkInNote = ""
+                    showingCheckIn = true
                 } label: {
-                    Label(store.isCheckedIn(current) ? "Checked in" : "Check In",
-                          systemImage: store.isCheckedIn(current) ? "checkmark.circle.fill" : "mappin.circle")
+                    Label(store.isCheckedIn(current) ? "Check In Again" : "Check In",
+                          systemImage: "mappin.circle")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .disabled(store.isCheckedIn(current))
             }
 
             HStack(spacing: 10) {
@@ -153,6 +328,23 @@ struct ShopDetailView: View {
                     }
                     .buttonStyle(.bordered)
                 }
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    store.toggleTrip(current)
+                } label: {
+                    Label(store.isInTrip(current) ? "In Trip" : "Add to Trip",
+                          systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+
+                ShareLink(item: shareText) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
             }
 
             if store.isCustomShop(current) {
@@ -177,12 +369,12 @@ struct ShopDetailView: View {
         }
     }
 
-    private func openDirections() {
+    private func openDirections(mode: String) {
         let placemark = MKPlacemark(coordinate: current.coordinate)
         let item = MKMapItem(placemark: placemark)
         item.name = current.name
         _ = item.openInMaps(launchOptions: [
-            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
+            MKLaunchOptionsDirectionsModeKey: mode
         ])
     }
 }

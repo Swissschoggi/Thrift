@@ -37,6 +37,97 @@ enum ShopCategory: String, CaseIterable, Identifiable {
     }
 }
 
+struct ShopTag: Identifiable, Codable, Hashable {
+    let id: String
+    var name: String
+}
+
+struct Visit: Identifiable, Codable, Hashable {
+    let id: String
+    var shop: Shop
+    let date: Date
+    var note: String?
+}
+
+enum ShopSort: String, CaseIterable, Identifiable, Codable {
+    case distance = "Distance"
+    case name = "Name"
+    case lastVisited = "Last Visited"
+
+    var id: String { rawValue }
+}
+
+struct AppBackup: Codable {
+    var savedShops: [Shop] = []
+    var visits: [Visit] = []
+    var customShops: [Shop] = []
+    var taggedShops: [Shop] = []
+    var customCategories: [ShopTag] = []
+    var shopTags: [String: [String]] = [:]
+    var shopNotes: [String: String] = [:]
+    var tripShopIDs: [String] = []
+    var searchRadiusKm: Int = 25
+    var filterMaxDistanceKm: Int = 0
+    var filterRequirePhone: Bool = false
+    var filterRequireWebsite: Bool = false
+    var filterOnlyCustom: Bool = false
+    var sortOption: ShopSort = .distance
+    var searchCenterLatitude: Double?
+    var searchCenterLongitude: Double?
+    var searchCenterLabel: String?
+
+    enum CodingKeys: String, CodingKey {
+        case savedShops, visits, customShops, taggedShops, customCategories, shopTags, shopNotes
+        case tripShopIDs, searchRadiusKm, filterMaxDistanceKm
+        case filterRequirePhone, filterRequireWebsite, filterOnlyCustom, sortOption
+        case searchCenterLatitude, searchCenterLongitude, searchCenterLabel
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        savedShops = try container.decodeIfPresent([Shop].self, forKey: .savedShops) ?? []
+        visits = try container.decodeIfPresent([Visit].self, forKey: .visits) ?? []
+        customShops = try container.decodeIfPresent([Shop].self, forKey: .customShops) ?? []
+        taggedShops = try container.decodeIfPresent([Shop].self, forKey: .taggedShops) ?? []
+        customCategories = try container.decodeIfPresent([ShopTag].self, forKey: .customCategories) ?? []
+        shopTags = try container.decodeIfPresent([String: [String]].self, forKey: .shopTags) ?? [:]
+        shopNotes = try container.decodeIfPresent([String: String].self, forKey: .shopNotes) ?? [:]
+        tripShopIDs = try container.decodeIfPresent([String].self, forKey: .tripShopIDs) ?? []
+        searchRadiusKm = try container.decodeIfPresent(Int.self, forKey: .searchRadiusKm) ?? 25
+        filterMaxDistanceKm = try container.decodeIfPresent(Int.self, forKey: .filterMaxDistanceKm) ?? 0
+        filterRequirePhone = try container.decodeIfPresent(Bool.self, forKey: .filterRequirePhone) ?? false
+        filterRequireWebsite = try container.decodeIfPresent(Bool.self, forKey: .filterRequireWebsite) ?? false
+        filterOnlyCustom = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyCustom) ?? false
+        sortOption = try container.decodeIfPresent(ShopSort.self, forKey: .sortOption) ?? .distance
+        searchCenterLatitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLatitude)
+        searchCenterLongitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLongitude)
+        searchCenterLabel = try container.decodeIfPresent(String.self, forKey: .searchCenterLabel)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(savedShops, forKey: .savedShops)
+        try container.encode(visits, forKey: .visits)
+        try container.encode(customShops, forKey: .customShops)
+        try container.encode(taggedShops, forKey: .taggedShops)
+        try container.encode(customCategories, forKey: .customCategories)
+        try container.encode(shopTags, forKey: .shopTags)
+        try container.encode(shopNotes, forKey: .shopNotes)
+        try container.encode(tripShopIDs, forKey: .tripShopIDs)
+        try container.encode(searchRadiusKm, forKey: .searchRadiusKm)
+        try container.encode(filterMaxDistanceKm, forKey: .filterMaxDistanceKm)
+        try container.encode(filterRequirePhone, forKey: .filterRequirePhone)
+        try container.encode(filterRequireWebsite, forKey: .filterRequireWebsite)
+        try container.encode(filterOnlyCustom, forKey: .filterOnlyCustom)
+        try container.encode(sortOption, forKey: .sortOption)
+        try container.encodeIfPresent(searchCenterLatitude, forKey: .searchCenterLatitude)
+        try container.encodeIfPresent(searchCenterLongitude, forKey: .searchCenterLongitude)
+        try container.encodeIfPresent(searchCenterLabel, forKey: .searchCenterLabel)
+    }
+}
+
 struct Shop: Identifiable, Codable, Hashable {
     let id: String
     let name: String

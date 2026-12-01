@@ -1,0 +1,102 @@
+import SwiftUI
+import MapKit
+import Foundation
+
+struct TripView: View {
+    @EnvironmentObject var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showingMapError = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if store.tripShops.isEmpty {
+                    ContentUnavailableView {
+                        Label("No stops yet", systemImage: "map")
+                    } description: {
+                        Text("Add shops to your trip from any shop's detail screen or long-press menu.")
+                    }
+                } else {
+                    List {
+                        ForEach(store.tripShops) { shop in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(shop.name)
+                                    .font(.headline)
+                                if !shop.address.isEmpty {
+                                    Text(shop.address)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(store.distanceText(for: shop))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .onMove(perform: store.moveTrip)
+                        .onDelete(perform: delete)
+                    }
+                }
+            }
+            .navigationTitle("My Trip")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                        .disabled(store.tripShops.isEmpty)
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    if !store.tripShops.isEmpty {
+                        HStack {
+                            ShareLink(item: shareText) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                            Spacer()
+                            Button {
+                                openInMaps()
+                            } label: {
+                                Label("Open in Maps", systemImage: "map")
+                            }
+                        }
+                    }
+                }
+            }
+            .alert("Couldn't open Maps", isPresented: $showingMapError) {
+                Button("OK", role: .cancel) { }
+            }
+        }
+    }
+
+    private var shareText: String {
+        let lines = store.tripShops.enumerated().map { index, shop in
+            "\(index + 1). \(shop.name) — \(shop.address)"
+        }
+        return "Thrift trip:\n" + lines.joined(separator: "\n")
+    }
+
+    private func delete(at offsets: IndexSet) {
+        let shops = store.tripShops
+        for index in offsets {
+            guard shops.indices.contains(index) else { continue }
+            store.removeFromTrip(shops[index])
+        }
+    }
+
+    private func openInMaps() {
+        let items = store.tripShops.map { shop -> MKMapItem in
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: shop.coordinate))
+            item.name = shop.name
+            return item
+        }
+        guard !items.isEmpty else { return }
+        let opened = MKMapItem.openInMaps(with: items, launchOptions: [
+            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
+        ])
+        if !opened {
+            showingMapError = true
+        }
+    }
+}
