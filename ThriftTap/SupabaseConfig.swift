@@ -1,8 +1,8 @@
 import Foundation
 
 enum SupabaseConfig {
-    static let projectURL = "https://YOUR-PROJECT-REF.supabase.co"
-    static let anonKey = "YOUR-ANON-KEY"
+    static let projectURL = "https://kpxjcwyhqemmgershtyj.supabase.co"
+    static let anonKey = "sb_publishable_68P85ScB-19_iZ0mHnQF2Q_xZTR_BJK"
 
     static var isConfigured: Bool {
         !projectURL.contains("YOUR-PROJECT-REF")
