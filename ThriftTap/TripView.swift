@@ -92,7 +92,7 @@ struct TripView: View {
             return item
         }
         guard !items.isEmpty else { return }
-        let opened = MKMapItem.openInMaps(with: items, launchOptions: [
+        let opened = MKMapItem.openMaps(with: items, launchOptions: [
             MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
         ])
         if !opened {
