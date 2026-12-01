@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		16F62CA2278CF6CBFBCC3837 /* PassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0671FA8276A576A682C358 /* PassportView.swift */; };
 		1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */; };
 		1C0F32F7054448F25933D971 /* SavedAndCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */; };
 		4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6217D1B355C01AA88B843010 /* PlaceSearchService.swift */; };
@@ -23,7 +24,6 @@
 		BFD48E329F00A12A3A91F7DD /* ThriftTapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB252E1BF648D650DC51996F /* ThriftTapApp.swift */; };
 		DAA75C7D65FDF04B43E5F159 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E60C823E368AB1C1295504 /* DiscoverView.swift */; };
 		DCF03F39B3CFD77E6A4D5978 /* ShopDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29310F0D2601D489682CF204 /* ShopDetailView.swift */; };
-		DF9B2EDB88C3B08ACA13EA94 /* ManageCategoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 444A74EC63E8CED6E16B00C1 /* ManageCategoriesView.swift */; };
 		E1113067FCDEFA43F0837E36 /* AddShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2077414EE2D6361D8E2DAB4B /* AddShopView.swift */; };
 		F96D24D7E8B5D41416A8DAB7 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789E76B55C4B39F44945FEED /* Haptics.swift */; };
 		FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */; };
@@ -39,7 +39,6 @@
 		2C4E3F33D8DBB783D916B93A /* ThriftTap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ThriftTap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopRow.swift; sourceTree = "<group>"; };
 		394DC10800C2940079F1FDD1 /* TripView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripView.swift; sourceTree = "<group>"; };
-		444A74EC63E8CED6E16B00C1 /* ManageCategoriesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManageCategoriesView.swift; sourceTree = "<group>"; };
 		52E60C823E368AB1C1295504 /* DiscoverView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
 		5476931E302957F531528C7A /* SupabaseConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
 		5CBC6214BFC68BAE1DA3C731 /* MapScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
@@ -47,6 +46,7 @@
 		63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SavedAndCheckIns.swift; sourceTree = "<group>"; };
 		676831B5670B8D77AFF7E926 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		789E76B55C4B39F44945FEED /* Haptics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		9B0671FA8276A576A682C358 /* PassportView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PassportView.swift; sourceTree = "<group>"; };
 		AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService.swift; sourceTree = "<group>"; };
 		C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationPickerView.swift; sourceTree = "<group>"; };
 		C9198F8F56BAE20B1BE9E7E0 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
@@ -104,7 +104,6 @@
 				6217D1B355C01AA88B843010 /* PlaceSearchService.swift */,
 				C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */,
 				2077414EE2D6361D8E2DAB4B /* AddShopView.swift */,
-				444A74EC63E8CED6E16B00C1 /* ManageCategoriesView.swift */,
 				789E76B55C4B39F44945FEED /* Haptics.swift */,
 				2B9E9DF39642635BA2A3F656 /* FiltersView.swift */,
 				394DC10800C2940079F1FDD1 /* TripView.swift */,
@@ -112,6 +111,7 @@
 				053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */,
 				5476931E302957F531528C7A /* SupabaseConfig.swift */,
 				AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */,
+				9B0671FA8276A576A682C358 /* PassportView.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -199,7 +199,6 @@
 				4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */,
 				9DAC9CC927AE59E0693870CF /* LocationPickerView.swift in Sources */,
 				E1113067FCDEFA43F0837E36 /* AddShopView.swift in Sources */,
-				DF9B2EDB88C3B08ACA13EA94 /* ManageCategoriesView.swift in Sources */,
 				F96D24D7E8B5D41416A8DAB7 /* Haptics.swift in Sources */,
 				79CBF1D3881177A2449ACD48 /* FiltersView.swift in Sources */,
 				B6D710A6F9DB9D5B8EFE8D51 /* TripView.swift in Sources */,
@@ -207,6 +206,7 @@
 				FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */,
 				65A1CCF26E7678D82F96B974 /* SupabaseConfig.swift in Sources */,
 				771F9B73AB261A3F99E42063 /* SupabaseService.swift in Sources */,
+				16F62CA2278CF6CBFBCC3837 /* PassportView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

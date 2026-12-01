@@ -47,6 +47,14 @@ struct ShopRow: View {
                 if !distanceText.isEmpty {
                     Label(distanceText, systemImage: "location")
                 }
+                if let rating = store.rating(for: shop) {
+                    Label("\(rating)/5", systemImage: "star.fill")
+                        .foregroundStyle(.brown)
+                }
+                if let tier = store.priceTier(for: shop) {
+                    Text(tier.symbol)
+                        .fontWeight(.semibold)
+                }
                 if shop.phoneNumber != nil {
                     Label("Phone", systemImage: "phone")
                 }

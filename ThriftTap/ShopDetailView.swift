@@ -10,7 +10,6 @@ struct ShopDetailView: View {
 
     @State private var showingEdit = false
     @State private var showingDeleteConfirmation = false
-    @State private var showingManageCategories = false
     @State private var showingCheckIn = false
     @State private var checkInNote = ""
 
@@ -71,6 +70,12 @@ struct ShopDetailView: View {
                     Divider()
                     categories
                     Divider()
+                    ratingSection
+                    Divider()
+                    amenitiesSection
+                    Divider()
+                    priceTierSection
+                    Divider()
                     notes
                     Divider()
                     visitsSection
@@ -86,9 +91,6 @@ struct ShopDetailView: View {
             }
             .sheet(isPresented: $showingEdit) {
                 AddShopView(shopToEdit: current)
-            }
-            .sheet(isPresented: $showingManageCategories) {
-                ManageCategoriesView()
             }
             .alert("Check In", isPresented: $showingCheckIn) {
                 TextField("Note (optional)", text: $checkInNote)
@@ -160,47 +162,115 @@ struct ShopDetailView: View {
 
     private var categories: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text("Categories")
+                .font(.headline)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(store.availableCategories) { category in
+                        let selected = store.isTagged(current, with: category)
+                        Button {
+                            store.toggleTag(category, for: current)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                Text(category.name)
+                            }
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
+                                        in: Capsule())
+                            .foregroundStyle(selected ? Color.brown : Color.primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var ratingSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Categories")
+                Text("Your Rating")
                     .font(.headline)
                 Spacer()
-                Button {
-                    showingManageCategories = true
-                } label: {
-                    Label("Manage", systemImage: "slider.horizontal.3")
-                        .font(.caption)
+                if let rating = store.rating(for: current) {
+                    Text("\(rating)/5")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
 
-            if store.customCategories.isEmpty {
-                Button {
-                    showingManageCategories = true
-                } label: {
-                    Label("Create a category", systemImage: "plus.circle")
-                        .font(.subheadline)
+            HStack(spacing: 10) {
+                ForEach(1...5, id: \.self) { value in
+                    Button {
+                        let currentRating = store.rating(for: current) ?? 0
+                        store.setRating(currentRating == value ? 0 : value, for: current)
+                    } label: {
+                        Image(systemName: value <= (store.rating(for: current) ?? 0) ? "star.fill" : "star")
+                            .font(.title2)
+                            .foregroundStyle(.brown)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(value) star\(value == 1 ? "" : "s")")
                 }
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(store.customCategories) { category in
-                            let selected = store.isTagged(current, with: category)
-                            Button {
-                                store.toggleTag(category, for: current)
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    Text(category.name)
-                                }
+            }
+        }
+    }
+
+    private var amenitiesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Amenities")
+                .font(.headline)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ShopAmenity.presets) { amenity in
+                        let selected = store.hasAmenity(amenity, for: current)
+                        Button {
+                            store.toggleAmenity(amenity, for: current)
+                        } label: {
+                            Label(amenity.name, systemImage: amenity.icon)
                                 .font(.subheadline)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
                                             in: Capsule())
                                 .foregroundStyle(selected ? Color.brown : Color.primary)
-                            }
-                            .buttonStyle(.plain)
                         }
+                        .buttonStyle(.plain)
                     }
+                }
+            }
+        }
+    }
+
+    private var priceTierSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Price Range")
+                .font(.headline)
+
+            HStack(spacing: 8) {
+                ForEach(ShopPriceTier.allCases) { tier in
+                    let selected = store.priceTier(for: current) == tier
+                    Button {
+                        store.setPriceTier(selected ? nil : tier, for: current)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(tier.symbol)
+                                .fontWeight(.bold)
+                            Text(tier.rawValue)
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
+                                    in: Capsule())
+                        .foregroundStyle(selected ? Color.brown : Color.primary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }

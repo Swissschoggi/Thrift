@@ -22,6 +22,9 @@ struct RootTabView: View {
             MapScreen()
                 .tabItem { Label("Map", systemImage: "map") }
 
+            PassportView()
+                .tabItem { Label("Passport", systemImage: "rosette") }
+
             SavedView()
                 .tabItem { Label("Saved", systemImage: "heart") }
 

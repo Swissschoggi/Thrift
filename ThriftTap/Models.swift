@@ -7,6 +7,24 @@ struct ShopTag: Identifiable, Codable, Hashable {
     var name: String
 }
 
+extension ShopTag {
+    static let presets: [ShopTag] = [
+        ShopTag(id: "clothing", name: "Clothing"),
+        ShopTag(id: "vintage", name: "Vintage"),
+        ShopTag(id: "furniture", name: "Furniture"),
+        ShopTag(id: "home", name: "Home & Decor"),
+        ShopTag(id: "records", name: "Records"),
+        ShopTag(id: "books", name: "Books"),
+        ShopTag(id: "electronics", name: "Electronics"),
+        ShopTag(id: "kids", name: "Kids"),
+        ShopTag(id: "accessories", name: "Accessories"),
+        ShopTag(id: "shoes", name: "Shoes"),
+        ShopTag(id: "flea", name: "Flea Market"),
+        ShopTag(id: "consignment", name: "Consignment"),
+        ShopTag(id: "charity", name: "Charity")
+    ]
+}
+
 struct Visit: Identifiable, Codable, Hashable {
     let id: String
     var shop: Shop
@@ -22,12 +40,142 @@ enum ShopSort: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
+enum ShopPriceTier: String, CaseIterable, Identifiable, Codable {
+    case budget = "Budget"
+    case mid = "Mid-range"
+    case premium = "Premium"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .budget: return "$"
+        case .mid: return "$$"
+        case .premium: return "$$$"
+        }
+    }
+}
+
+struct ShopAmenity: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let icon: String
+
+    static let presets: [ShopAmenity] = [
+        ShopAmenity(id: "parking", name: "Parking", icon: "parkingsign"),
+        ShopAmenity(id: "accessible", name: "Accessible", icon: "figure.roll"),
+        ShopAmenity(id: "cash_only", name: "Cash Only", icon: "banknote"),
+        ShopAmenity(id: "donations", name: "Donations", icon: "heart"),
+        ShopAmenity(id: "fitting_rooms", name: "Fitting Rooms", icon: "tshirt"),
+        ShopAmenity(id: "delivery", name: "Delivery", icon: "shippingbox"),
+        ShopAmenity(id: "open_late", name: "Open Late", icon: "moon.stars")
+    ]
+}
+
+enum ActivityKind: String, Codable, CaseIterable, Hashable {
+    case saved
+    case unsaved
+    case visited
+    case added
+    case updated
+    case rated
+    case tagged
+    case trip
+
+    var icon: String {
+        switch self {
+        case .saved: return "heart.fill"
+        case .unsaved: return "heart.slash"
+        case .visited: return "mappin.circle.fill"
+        case .added: return "plus.circle.fill"
+        case .updated: return "pencil.circle.fill"
+        case .rated: return "star.fill"
+        case .tagged: return "tag.fill"
+        case .trip: return "map.fill"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .saved: return "Saved a shop"
+        case .unsaved: return "Removed a saved shop"
+        case .visited: return "Checked in"
+        case .added: return "Added a shop"
+        case .updated: return "Updated a shop"
+        case .rated: return "Rated a shop"
+        case .tagged: return "Tagged a shop"
+        case .trip: return "Changed trip"
+        }
+    }
+}
+
+struct ActivityItem: Identifiable, Codable, Hashable {
+    let id: String
+    let kind: ActivityKind
+    let shopID: String?
+    let shopName: String
+    let detail: String?
+    let date: Date
+}
+
+struct ShopStats {
+    var distinctVisited = 0
+    var totalVisits = 0
+    var saved = 0
+    var added = 0
+    var rated = 0
+    var tagged = 0
+    var tripStops = 0
+    var points = 0
+
+    static let levelThresholds = [0, 50, 150, 300, 600, 1000]
+    static let levelNames = ["Newcomer", "Regular", "Explorer", "Curator", "Expert", "Legend"]
+
+    var levelIndex: Int {
+        var result = 0
+        for (index, threshold) in Self.levelThresholds.enumerated() where points >= threshold {
+            result = index
+        }
+        return result
+    }
+
+    var levelName: String {
+        Self.levelNames[min(levelIndex, Self.levelNames.count - 1)]
+    }
+
+    var nextLevelThreshold: Int? {
+        Self.levelThresholds.first { $0 > points }
+    }
+
+    var currentLevelThreshold: Int {
+        Self.levelThresholds[levelIndex]
+    }
+
+    var progressToNextLevel: Double {
+        guard let next = nextLevelThreshold else { return 1 }
+        let span = Double(next - currentLevelThreshold)
+        guard span > 0 else { return 1 }
+        return min(max(Double(points - currentLevelThreshold) / span, 0), 1)
+    }
+}
+
+struct Achievement: Identifiable {
+    let id: String
+    let name: String
+    let detail: String
+    let icon: String
+    let current: Int
+    let target: Int
+
+    var isEarned: Bool { current >= target }
+    var progress: Double { min(1, Double(current) / Double(max(target, 1))) }
+}
+
 struct AppBackup: Codable {
     var savedShops: [Shop] = []
     var visits: [Visit] = []
     var customShops: [Shop] = []
     var taggedShops: [Shop] = []
-    var customCategories: [ShopTag] = []
     var shopTags: [String: [String]] = [:]
     var shopNotes: [String: String] = [:]
     var tripShopIDs: [String] = []
@@ -41,16 +189,22 @@ struct AppBackup: Codable {
     var filterOnlyTrip: Bool = false
     var sortOption: ShopSort = .distance
     var recentSearches: [String] = []
+    var shopRatings: [String: Int] = [:]
+    var shopAmenities: [String: [String]] = [:]
+    var shopPriceTiers: [String: ShopPriceTier] = [:]
+    var activity: [ActivityItem] = []
+    var displayName: String = ""
     var searchCenterLatitude: Double?
     var searchCenterLongitude: Double?
     var searchCenterLabel: String?
 
     enum CodingKeys: String, CodingKey {
-        case savedShops, visits, customShops, taggedShops, customCategories, shopTags, shopNotes
+        case savedShops, visits, customShops, taggedShops, shopTags, shopNotes
         case tripShopIDs, searchRadiusKm, filterMaxDistanceKm
         case filterRequirePhone, filterRequireWebsite, filterOnlyCustom
         case filterOnlySaved, filterOnlyVisited, filterOnlyTrip
         case sortOption, recentSearches
+        case shopRatings, shopAmenities, shopPriceTiers, activity, displayName
         case searchCenterLatitude, searchCenterLongitude, searchCenterLabel
     }
 
@@ -62,7 +216,6 @@ struct AppBackup: Codable {
         visits = try container.decodeIfPresent([Visit].self, forKey: .visits) ?? []
         customShops = try container.decodeIfPresent([Shop].self, forKey: .customShops) ?? []
         taggedShops = try container.decodeIfPresent([Shop].self, forKey: .taggedShops) ?? []
-        customCategories = try container.decodeIfPresent([ShopTag].self, forKey: .customCategories) ?? []
         shopTags = try container.decodeIfPresent([String: [String]].self, forKey: .shopTags) ?? [:]
         shopNotes = try container.decodeIfPresent([String: String].self, forKey: .shopNotes) ?? [:]
         tripShopIDs = try container.decodeIfPresent([String].self, forKey: .tripShopIDs) ?? []
@@ -76,6 +229,11 @@ struct AppBackup: Codable {
         filterOnlyTrip = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyTrip) ?? false
         sortOption = try container.decodeIfPresent(ShopSort.self, forKey: .sortOption) ?? .distance
         recentSearches = try container.decodeIfPresent([String].self, forKey: .recentSearches) ?? []
+        shopRatings = try container.decodeIfPresent([String: Int].self, forKey: .shopRatings) ?? [:]
+        shopAmenities = try container.decodeIfPresent([String: [String]].self, forKey: .shopAmenities) ?? [:]
+        shopPriceTiers = try container.decodeIfPresent([String: ShopPriceTier].self, forKey: .shopPriceTiers) ?? [:]
+        activity = try container.decodeIfPresent([ActivityItem].self, forKey: .activity) ?? []
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName) ?? ""
         searchCenterLatitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLatitude)
         searchCenterLongitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLongitude)
         searchCenterLabel = try container.decodeIfPresent(String.self, forKey: .searchCenterLabel)
@@ -87,7 +245,6 @@ struct AppBackup: Codable {
         try container.encode(visits, forKey: .visits)
         try container.encode(customShops, forKey: .customShops)
         try container.encode(taggedShops, forKey: .taggedShops)
-        try container.encode(customCategories, forKey: .customCategories)
         try container.encode(shopTags, forKey: .shopTags)
         try container.encode(shopNotes, forKey: .shopNotes)
         try container.encode(tripShopIDs, forKey: .tripShopIDs)
@@ -101,6 +258,11 @@ struct AppBackup: Codable {
         try container.encode(filterOnlyTrip, forKey: .filterOnlyTrip)
         try container.encode(sortOption, forKey: .sortOption)
         try container.encode(recentSearches, forKey: .recentSearches)
+        try container.encode(shopRatings, forKey: .shopRatings)
+        try container.encode(shopAmenities, forKey: .shopAmenities)
+        try container.encode(shopPriceTiers, forKey: .shopPriceTiers)
+        try container.encode(activity, forKey: .activity)
+        try container.encode(displayName, forKey: .displayName)
         try container.encodeIfPresent(searchCenterLatitude, forKey: .searchCenterLatitude)
         try container.encodeIfPresent(searchCenterLongitude, forKey: .searchCenterLongitude)
         try container.encodeIfPresent(searchCenterLabel, forKey: .searchCenterLabel)

@@ -28,7 +28,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var visits: [Visit] = []
     @Published private(set) var customShops: [Shop] = []
     @Published private(set) var taggedShops: [Shop] = []
-    @Published private(set) var customCategories: [ShopTag] = []
     @Published private(set) var shopTags: [String: [String]] = [:]
     @Published private(set) var shopNotes: [String: String] = [:]
     @Published private(set) var tripShopIDs: [String] = []
@@ -48,6 +47,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var sortOption: ShopSort = .distance
     @Published private(set) var searchRadiusKm = 25
     @Published private(set) var recentSearches: [String] = []
+    @Published private(set) var shopRatings: [String: Int] = [:]
+    @Published private(set) var shopAmenities: [String: [String]] = [:]
+    @Published private(set) var shopPriceTiers: [String: ShopPriceTier] = [:]
+    @Published private(set) var activity: [ActivityItem] = []
+    @Published private(set) var displayName: String = ""
 
     @Published private(set) var userLocation: CLLocation?
     @Published private(set) var locationVersion = 0
@@ -67,13 +71,17 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private let savedKey = "thrifttap.v4.saved"
     private let visitsKey = "thrifttap.v4.visits"
     private let customKey = "thrifttap.v4.customShops"
-    private let categoriesKey = "thrifttap.v4.categories"
     private let tagsKey = "thrifttap.v4.shopTags"
     private let taggedKey = "thrifttap.v4.taggedShops"
     private let notesKey = "thrifttap.v4.shopNotes"
     private let tripKey = "thrifttap.v4.trip"
     private let settingsKey = "thrifttap.v4.settings"
     private let recentSearchesKey = "thrifttap.v4.recentSearches"
+    private let ratingsKey = "thrifttap.v4.ratings"
+    private let amenitiesKey = "thrifttap.v4.amenities"
+    private let priceTiersKey = "thrifttap.v4.priceTiers"
+    private let activityKey = "thrifttap.v4.activity"
+    private let profileKey = "thrifttap.v4.profile"
 
     private let legacyKeys = [
         "thrifttap.saved",
@@ -91,7 +99,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         "thrifttap.v3.trip",
         "thrifttap.v3.settings",
         "thrifttap.v3.recentSearches",
-        "thrifttap.v3.checkins"
+        "thrifttap.v3.checkins",
+        "thrifttap.v4.categories"
     ]
 
     private let distanceFormatter: MKDistanceFormatter = {
@@ -338,7 +347,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         var merged = pool.filter { seen.insert($0.id).inserted }
 
         if let selectedTagID,
-           customCategories.contains(where: { $0.id == selectedTagID }) {
+           availableCategories.contains(where: { $0.id == selectedTagID }) {
             merged = merged.filter { (shopTags[$0.id] ?? []).contains(selectedTagID) }
         }
 
@@ -424,13 +433,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         Task { [weak self] in
             do {
-                async let remoteCategories = SupabaseService.shared.fetchCategories()
-                async let remoteShops = SupabaseService.shared.fetchShops()
-                let (categories, shops) = try await (remoteCategories, remoteShops)
+                let shops = try await SupabaseService.shared.fetchShops()
 
                 await MainActor.run {
                     guard let self else { return }
-                    self.applyCommunity(categories: categories, shops: shops)
+                    self.communityShops = shops.map { Shop(remote: $0) }
                     self.isSyncing = false
                     self.lastSyncedAt = Date()
                 }
@@ -441,38 +448,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                     self.syncError = error.localizedDescription
                 }
             }
-        }
-    }
-
-    private func applyCommunity(categories: [RemoteCategory], shops: [RemoteShop]) {
-        communityShops = shops.map { Shop(remote: $0) }
-
-        var changed = false
-        for remote in categories {
-            let exists = customCategories.contains {
-                $0.id == remote.id || $0.name.caseInsensitiveCompare(remote.name) == .orderedSame
-            }
-            if !exists {
-                customCategories.append(ShopTag(id: remote.id, name: remote.name))
-                changed = true
-            }
-        }
-        if changed {
-            persistCategories()
-        }
-    }
-
-    private func pushShopToCommunity(_ shop: Shop) {
-        guard SupabaseService.shared.isConfigured else { return }
-        Task {
-            try? await SupabaseService.shared.upsertShop(shop)
-        }
-    }
-
-    private func pushCategoryToCommunity(_ category: ShopTag) {
-        guard SupabaseService.shared.isConfigured else { return }
-        Task {
-            try? await SupabaseService.shared.createCategory(category)
         }
     }
 
@@ -494,7 +469,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         customShops.removeAll { $0.id == shop.id }
         customShops.insert(shop, at: 0)
         persistCustomShops()
-        pushShopToCommunity(shop)
+        recordActivity(.added, shop: shop, detail: nil)
         Haptics.success()
         return shop
     }
@@ -522,7 +497,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         replaceShopReferences(id: original.id, with: updated)
         persistCustomShops()
-        pushShopToCommunity(updated)
+        recordActivity(.updated, shop: updated, detail: nil)
         Haptics.success()
         return updated
     }
@@ -535,6 +510,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         tripShopIDs.removeAll { $0 == shop.id }
         shopTags[shop.id] = nil
         shopNotes[shop.id] = nil
+        shopRatings[shop.id] = nil
+        shopAmenities[shop.id] = nil
+        shopPriceTiers[shop.id] = nil
         persistCustomShops()
         persistSavedShops()
         persistTaggedShops()
@@ -542,6 +520,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistTrip()
         persistShopTags()
         persistNotes()
+        persistRatings()
+        persistAmenities()
+        persistPriceTiers()
     }
 
     private func replaceShopReferences(id: String, with shop: Shop) {
@@ -565,48 +546,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     // MARK: - Categories
 
-    @discardableResult
-    func addCategory(named name: String) -> ShopTag? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        if let existing = customCategories.first(where: {
-            $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
-        }) {
-            return existing
-        }
-
-        let category = ShopTag(id: UUID().uuidString, name: trimmed)
-        customCategories.append(category)
-        persistCategories()
-        pushCategoryToCommunity(category)
-        return category
-    }
-
-    func deleteCategory(_ category: ShopTag) {
-        customCategories.removeAll { $0.id == category.id }
-
-        for key in Array(shopTags.keys) {
-            shopTags[key]?.removeAll { $0 == category.id }
-            if shopTags[key]?.isEmpty == true {
-                shopTags[key] = nil
-            }
-        }
-
-        if selectedTagID == category.id {
-            selectedTagID = nil
-        }
-
-        taggedShops.removeAll { (shopTags[$0.id] ?? []).isEmpty }
-
-        persistCategories()
-        persistShopTags()
-        persistTaggedShops()
+    var availableCategories: [ShopTag] {
+        ShopTag.presets
     }
 
     func categories(for shop: Shop) -> [ShopTag] {
         let ids = Set(shopTags[shop.id] ?? [])
-        return customCategories.filter { ids.contains($0.id) }
+        return availableCategories.filter { ids.contains($0.id) }
     }
 
     func isTagged(_ shop: Shop, with category: ShopTag) -> Bool {
@@ -624,10 +570,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if ids.isEmpty {
             shopTags[shop.id] = nil
             taggedShops.removeAll { $0.id == shop.id }
+            recordActivity(.tagged, shop: shop, detail: "Removed \(category.name)")
         } else {
             shopTags[shop.id] = ids
             taggedShops.removeAll { $0.id == shop.id }
             taggedShops.insert(shop, at: 0)
+            recordActivity(.tagged, shop: shop, detail: category.name)
         }
 
         persistShopTags()
@@ -639,6 +587,124 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         shopTags.values.filter { $0.contains(category.id) }.count
     }
 
+    // MARK: - Ratings & attributes
+
+    func rating(for shop: Shop) -> Int? {
+        shopRatings[shop.id]
+    }
+
+    func setRating(_ rating: Int, for shop: Shop) {
+        let clamped = min(max(rating, 0), 5)
+        if clamped == 0 {
+            shopRatings[shop.id] = nil
+            recordActivity(.rated, shop: shop, detail: "Cleared rating")
+        } else {
+            shopRatings[shop.id] = clamped
+            recordActivity(.rated, shop: shop, detail: "\(clamped) star\(clamped == 1 ? "" : "s")")
+        }
+        persistRatings()
+        Haptics.tap()
+    }
+
+    func amenities(for shop: Shop) -> [ShopAmenity] {
+        let ids = Set(shopAmenities[shop.id] ?? [])
+        return ShopAmenity.presets.filter { ids.contains($0.id) }
+    }
+
+    func hasAmenity(_ amenity: ShopAmenity, for shop: Shop) -> Bool {
+        shopAmenities[shop.id]?.contains(amenity.id) ?? false
+    }
+
+    func toggleAmenity(_ amenity: ShopAmenity, for shop: Shop) {
+        var ids = shopAmenities[shop.id] ?? []
+        if let index = ids.firstIndex(of: amenity.id) {
+            ids.remove(at: index)
+            recordActivity(.tagged, shop: shop, detail: "Removed \(amenity.name)")
+        } else {
+            ids.append(amenity.id)
+            recordActivity(.tagged, shop: shop, detail: amenity.name)
+        }
+
+        if ids.isEmpty {
+            shopAmenities[shop.id] = nil
+        } else {
+            shopAmenities[shop.id] = ids
+        }
+        persistAmenities()
+        Haptics.tap()
+    }
+
+    func priceTier(for shop: Shop) -> ShopPriceTier? {
+        shopPriceTiers[shop.id]
+    }
+
+    func setPriceTier(_ tier: ShopPriceTier?, for shop: Shop) {
+        if let tier {
+            shopPriceTiers[shop.id] = tier
+            recordActivity(.tagged, shop: shop, detail: tier.rawValue)
+        } else {
+            shopPriceTiers[shop.id] = nil
+        }
+        persistPriceTiers()
+        Haptics.tap()
+    }
+
+    // MARK: - Progress
+
+    var stats: ShopStats {
+        var result = ShopStats()
+        result.distinctVisited = Set(visits.map(\.shop.id)).count
+        result.totalVisits = visits.count
+        result.saved = savedShops.count
+        result.added = customShops.count
+        result.rated = shopRatings.count
+        result.tagged = shopTags.values.reduce(0) { $0 + $1.count }
+        result.tripStops = tripShopIDs.count
+        result.points = result.totalVisits * 10
+            + result.saved * 5
+            + result.added * 25
+            + result.rated * 5
+            + result.tagged * 3
+            + result.tripStops * 5
+        return result
+    }
+
+    var achievements: [Achievement] {
+        let s = stats
+        return [
+            Achievement(id: "first_save", name: "First Save", detail: "Save your first shop", icon: "heart.fill", current: s.saved, target: 1),
+            Achievement(id: "collector", name: "Collector", detail: "Save 10 shops", icon: "heart.circle.fill", current: s.saved, target: 10),
+            Achievement(id: "first_visit", name: "First Visit", detail: "Check in at a shop", icon: "mappin.circle.fill", current: s.totalVisits, target: 1),
+            Achievement(id: "regular", name: "Regular", detail: "Check in 10 times", icon: "clock.fill", current: s.totalVisits, target: 10),
+            Achievement(id: "scout", name: "Scout", detail: "Add a shop", icon: "plus.circle.fill", current: s.added, target: 1),
+            Achievement(id: "cartographer", name: "Cartographer", detail: "Add 5 shops", icon: "map.fill", current: s.added, target: 5),
+            Achievement(id: "critic", name: "Critic", detail: "Rate a shop", icon: "star.fill", current: s.rated, target: 1),
+            Achievement(id: "critic_pro", name: "Critic Pro", detail: "Rate 10 shops", icon: "star.circle.fill", current: s.rated, target: 10),
+            Achievement(id: "organizer", name: "Organizer", detail: "Tag a shop", icon: "tag.fill", current: s.tagged, target: 1),
+            Achievement(id: "planner", name: "Planner", detail: "Add a trip stop", icon: "map", current: s.tripStops, target: 1),
+            Achievement(id: "explorer", name: "Explorer", detail: "Visit 25 shops", icon: "binoculars.fill", current: s.distinctVisited, target: 25)
+        ]
+    }
+
+    func setDisplayName(_ name: String) {
+        displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        persistProfile()
+    }
+
+    private func recordActivity(_ kind: ActivityKind, shop: Shop, detail: String?) {
+        let item = ActivityItem(id: UUID().uuidString,
+                                kind: kind,
+                                shopID: shop.id,
+                                shopName: shop.name,
+                                detail: detail,
+                                date: Date())
+        activity.insert(item, at: 0)
+        if activity.count > 100 {
+            activity = Array(activity.prefix(100))
+        }
+        persistActivity()
+    }
+
     // MARK: - Saved
 
     func isSaved(_ shop: Shop) -> Bool {
@@ -648,8 +714,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     func toggleSaved(_ shop: Shop) {
         if let index = savedShops.firstIndex(where: { $0.id == shop.id }) {
             savedShops.remove(at: index)
+            recordActivity(.unsaved, shop: shop, detail: nil)
         } else {
             savedShops.insert(shop, at: 0)
+            recordActivity(.saved, shop: shop, detail: nil)
         }
         persistSavedShops()
         Haptics.tap()
@@ -684,6 +752,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                           note: (trimmed?.isEmpty ?? true) ? nil : trimmed)
         visits.insert(visit, at: 0)
         persistVisits()
+        recordActivity(.visited, shop: shop, detail: visit.note)
         Haptics.success()
     }
 
@@ -728,8 +797,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     func toggleTrip(_ shop: Shop) {
         if let index = tripShopIDs.firstIndex(of: shop.id) {
             tripShopIDs.remove(at: index)
+            recordActivity(.trip, shop: shop, detail: "Removed from trip")
         } else {
             tripShopIDs.append(shop.id)
+            recordActivity(.trip, shop: shop, detail: "Added to trip")
         }
         persistTrip()
         Haptics.tap()
@@ -766,7 +837,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.visits = visits
         backup.customShops = customShops
         backup.taggedShops = taggedShops
-        backup.customCategories = customCategories
         backup.shopTags = shopTags
         backup.shopNotes = shopNotes
         backup.tripShopIDs = tripShopIDs
@@ -780,6 +850,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.filterOnlyTrip = filterOnlyTrip
         backup.sortOption = sortOption
         backup.recentSearches = recentSearches
+        backup.shopRatings = shopRatings
+        backup.shopAmenities = shopAmenities
+        backup.shopPriceTiers = shopPriceTiers
+        backup.activity = activity
+        backup.displayName = displayName
         backup.searchCenterLatitude = searchCenter?.latitude
         backup.searchCenterLongitude = searchCenter?.longitude
         backup.searchCenterLabel = searchCenterLabel
@@ -811,7 +886,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         visits = backup.visits
         customShops = backup.customShops
         taggedShops = backup.taggedShops
-        customCategories = backup.customCategories
         shopTags = backup.shopTags
         shopNotes = backup.shopNotes
         tripShopIDs = backup.tripShopIDs
@@ -825,6 +899,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlyTrip = backup.filterOnlyTrip
         sortOption = backup.sortOption
         recentSearches = backup.recentSearches
+        shopRatings = backup.shopRatings
+        shopAmenities = backup.shopAmenities
+        shopPriceTiers = backup.shopPriceTiers
+        activity = backup.activity
+        displayName = backup.displayName
 
         if let latitude = backup.searchCenterLatitude,
            let longitude = backup.searchCenterLongitude {
@@ -845,7 +924,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         visits = []
         customShops = []
         taggedShops = []
-        customCategories = []
         shopTags = [:]
         shopNotes = [:]
         tripShopIDs = []
@@ -871,6 +949,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlyTrip = false
         sortOption = .distance
         recentSearches = []
+        shopRatings = [:]
+        shopAmenities = [:]
+        shopPriceTiers = [:]
+        activity = []
+        displayName = ""
 
         allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         searchNearby()
@@ -878,8 +961,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     private var allKeys: [String] {
         [
-            savedKey, visitsKey, customKey, categoriesKey, tagsKey, taggedKey,
-            notesKey, tripKey, settingsKey, recentSearchesKey
+            savedKey, visitsKey, customKey, tagsKey, taggedKey,
+            notesKey, tripKey, settingsKey, recentSearchesKey,
+            ratingsKey, amenitiesKey, priceTiersKey, activityKey, profileKey
         ] + legacyKeys
     }
 
@@ -900,10 +984,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
            let stored = try? decoder.decode([Shop].self, from: data) {
             customShops = stored
         }
-        if let data = UserDefaults.standard.data(forKey: categoriesKey),
-           let stored = try? decoder.decode([ShopTag].self, from: data) {
-            customCategories = stored
-        }
         if let data = UserDefaults.standard.data(forKey: tagsKey),
            let stored = try? decoder.decode([String: [String]].self, from: data) {
             shopTags = stored
@@ -923,6 +1003,26 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if let data = UserDefaults.standard.data(forKey: recentSearchesKey),
            let stored = try? decoder.decode([String].self, from: data) {
             recentSearches = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: ratingsKey),
+           let stored = try? decoder.decode([String: Int].self, from: data) {
+            shopRatings = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: amenitiesKey),
+           let stored = try? decoder.decode([String: [String]].self, from: data) {
+            shopAmenities = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: priceTiersKey),
+           let stored = try? decoder.decode([String: ShopPriceTier].self, from: data) {
+            shopPriceTiers = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: activityKey),
+           let stored = try? decoder.decode([ActivityItem].self, from: data) {
+            activity = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: profileKey),
+           let stored = try? decoder.decode(String.self, from: data) {
+            displayName = stored
         }
         if let data = UserDefaults.standard.data(forKey: settingsKey),
            let stored = try? decoder.decode(StoredSettings.self, from: data) {
@@ -948,11 +1048,15 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistSavedShops()
         persistVisits()
         persistCustomShops()
-        persistCategories()
         persistShopTags()
         persistTaggedShops()
         persistNotes()
         persistTrip()
+        persistRatings()
+        persistAmenities()
+        persistPriceTiers()
+        persistActivity()
+        persistProfile()
         persistSettings()
     }
 
@@ -969,11 +1073,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private func persistCustomShops() {
         guard let data = try? JSONEncoder().encode(customShops) else { return }
         UserDefaults.standard.set(data, forKey: customKey)
-    }
-
-    private func persistCategories() {
-        guard let data = try? JSONEncoder().encode(customCategories) else { return }
-        UserDefaults.standard.set(data, forKey: categoriesKey)
     }
 
     private func persistShopTags() {
@@ -999,6 +1098,31 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private func persistRecentSearches() {
         guard let data = try? JSONEncoder().encode(recentSearches) else { return }
         UserDefaults.standard.set(data, forKey: recentSearchesKey)
+    }
+
+    private func persistRatings() {
+        guard let data = try? JSONEncoder().encode(shopRatings) else { return }
+        UserDefaults.standard.set(data, forKey: ratingsKey)
+    }
+
+    private func persistAmenities() {
+        guard let data = try? JSONEncoder().encode(shopAmenities) else { return }
+        UserDefaults.standard.set(data, forKey: amenitiesKey)
+    }
+
+    private func persistPriceTiers() {
+        guard let data = try? JSONEncoder().encode(shopPriceTiers) else { return }
+        UserDefaults.standard.set(data, forKey: priceTiersKey)
+    }
+
+    private func persistActivity() {
+        guard let data = try? JSONEncoder().encode(activity) else { return }
+        UserDefaults.standard.set(data, forKey: activityKey)
+    }
+
+    private func persistProfile() {
+        guard let data = try? JSONEncoder().encode(displayName) else { return }
+        UserDefaults.standard.set(data, forKey: profileKey)
     }
 
     private func persistSettings() {

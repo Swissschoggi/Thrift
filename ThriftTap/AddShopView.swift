@@ -16,12 +16,13 @@ struct AddShopView: View {
     @State private var phoneNumber: String
     @State private var website: String
     @State private var coordinate: CLLocationCoordinate2D?
+    @State private var selectedTagIDs: Set<String> = []
 
-    @State private var showingLocationPicker = false
     @State private var isResolving = false
     @State private var duplicate: Shop?
     @State private var showingDuplicateAlert = false
     @State private var errorMessage: String?
+    @State private var didLoadInitialTags = false
 
     init(shopToEdit: Shop? = nil, onSaved: ((Shop) -> Void)? = nil) {
         self.shopToEdit = shopToEdit
@@ -49,28 +50,21 @@ struct AddShopView: View {
                 } else if !searchService.results.isEmpty {
                     resultsList
                 } else if coordinate == nil {
-                    emptyState
+                    choosePrompt
                 } else {
-                    form
+                    selectedContent
                 }
             }
-            .navigationTitle(shopToEdit == nil ? "Add a Shop" : "Edit Shop")
+            .navigationTitle(shopToEdit == nil ? "Add a Shop" : "Change Shop")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button(shopToEdit == nil ? "Add" : "Save") { save() }
                         .disabled(!canSave)
                 }
-            }
-            .sheet(isPresented: $showingLocationPicker) {
-                LocationPickerView(
-                    coordinate: $coordinate,
-                    address: $address,
-                    initialCoordinate: coordinate ?? store.userLocation?.coordinate
-                )
             }
             .alert("Shop may already exist", isPresented: $showingDuplicateAlert) {
                 Button("Add Anyway") { }
@@ -79,6 +73,13 @@ struct AddShopView: View {
                 Text(duplicateMessage)
             }
             .onAppear {
+                if !didLoadInitialTags {
+                    didLoadInitialTags = true
+                    if let shopToEdit {
+                        selectedTagIDs = Set(store.categories(for: shopToEdit).map(\.id))
+                    }
+                }
+
                 if let location = store.userLocation {
                     searchService.setRegion(
                         MKCoordinateRegion(center: location.coordinate,
@@ -95,7 +96,7 @@ struct AddShopView: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.brown)
 
-            TextField("Search for a shop or place", text: Binding(
+            TextField("Search for an existing place", text: Binding(
                 get: { searchService.query },
                 set: { searchService.updateQuery($0) }
             ))
@@ -154,18 +155,18 @@ struct AddShopView: View {
         }
     }
 
-    private var emptyState: some View {
+    private var choosePrompt: some View {
         VStack(spacing: 14) {
             Spacer()
 
-            Image(systemName: "building.2")
+            Image(systemName: "mappin.and.ellipse")
                 .font(.system(size: 44))
                 .foregroundStyle(.brown)
 
-            Text("Find a shop")
+            Text("Choose a shop")
                 .font(.headline)
 
-            Text("Search for a thrift shop, or add one manually at your current location.")
+            Text("Only places that already exist in Maps can be added. Search for a shop and select it from the results.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -179,64 +180,84 @@ struct AddShopView: View {
                     .padding(.horizontal, 32)
             }
 
-            if let location = store.userLocation {
-                Button {
-                    coordinate = location.coordinate
-                    address = ""
-                    reverseGeocode(location.coordinate)
-                } label: {
-                    Label("Use my current location", systemImage: "location.fill")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.brown)
-            }
-
-            Button {
-                showingLocationPicker = true
-            } label: {
-                Label("Pick location on map", systemImage: "mappin.and.ellipse")
-            }
-            .buttonStyle(.bordered)
-
             Spacer()
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var form: some View {
-        Form {
-            Section("Shop") {
-                TextField("Name", text: $name)
-                    .textInputAutocapitalization(.words)
-                TextField("Address", text: $address)
-                    .textInputAutocapitalization(.words)
-            }
+    private var selectedContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(name)
+                        .font(.title3.bold())
 
-            Section("Contact (optional)") {
-                TextField("Phone", text: $phoneNumber)
-                    .keyboardType(.phonePad)
-                TextField("Website", text: $website)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
+                    if !address.isEmpty {
+                        Label(address, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !phoneNumber.isEmpty {
+                        Label(phoneNumber, systemImage: "phone")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !website.isEmpty {
+                        Label(website, systemImage: "globe")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.separator.opacity(0.4))
+                )
 
-            Section("Location") {
                 Button {
-                    showingLocationPicker = true
+                    clearSelection()
                 } label: {
-                    HStack {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundStyle(.brown)
-                        Text(coordinate == nil ? "Pick location" : "Adjust location")
-                        Spacer()
-                        if coordinate != nil {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.brown)
+                    Label("Choose a Different Place", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.bordered)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Categories")
+                        .font(.headline)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(store.availableCategories) { tag in
+                                let isSelected = selectedTagIDs.contains(tag.id)
+                                Button {
+                                    if isSelected {
+                                        selectedTagIDs.remove(tag.id)
+                                    } else {
+                                        selectedTagIDs.insert(tag.id)
+                                    }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        Text(tag.name)
+                                    }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(isSelected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
+                                                in: Capsule())
+                                    .foregroundStyle(isSelected ? Color.brown : Color.primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
             }
+            .padding()
         }
     }
 
@@ -279,23 +300,6 @@ struct AddShopView: View {
         let newCoordinate = item.placemark.coordinate
         coordinate = newCoordinate
         checkDuplicate(for: newCoordinate)
-    }
-
-    private func reverseGeocode(_ coordinate: CLLocationCoordinate2D) {
-        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
-            guard let placemark = placemarks?.first else { return }
-            DispatchQueue.main.async {
-                let formatted = formattedAddress(from: placemark)
-                if !formatted.isEmpty {
-                    address = formatted
-                }
-                if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    name = placemark.name ?? ""
-                }
-                checkDuplicate(for: coordinate)
-            }
-        }
     }
 
     private func checkDuplicate(for coordinate: CLLocationCoordinate2D) {
@@ -356,6 +360,14 @@ struct AddShopView: View {
                                         coordinate: coordinate,
                                         phoneNumber: trimmedPhone.isEmpty ? nil : trimmedPhone,
                                         websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite)
+        }
+
+        for tag in store.availableCategories {
+            let shouldTag = selectedTagIDs.contains(tag.id)
+            let isTagged = store.isTagged(saved, with: tag)
+            if shouldTag != isTagged {
+                store.toggleTag(tag, for: saved)
+            }
         }
 
         onSaved?(saved)

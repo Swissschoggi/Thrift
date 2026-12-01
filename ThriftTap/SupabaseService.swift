@@ -1,10 +1,5 @@
 import Foundation
 
-struct RemoteCategory: Codable, Identifiable {
-    let id: String
-    let name: String
-}
-
 struct RemoteShop: Codable, Identifiable {
     let id: String
     let name: String
@@ -13,18 +8,6 @@ struct RemoteShop: Codable, Identifiable {
     let longitude: Double
     let phone: String?
     let website: String?
-}
-
-extension RemoteShop {
-    init(shop: Shop) {
-        self.id = shop.id
-        self.name = shop.name
-        self.address = shop.address.isEmpty ? nil : shop.address
-        self.latitude = shop.latitude
-        self.longitude = shop.longitude
-        self.phone = shop.phoneNumber
-        self.website = shop.websiteURLString
-    }
 }
 
 extension Shop {
@@ -65,14 +48,6 @@ final class SupabaseService: @unchecked Sendable {
 
     var isConfigured: Bool { SupabaseConfig.isConfigured }
 
-    func fetchCategories() async throws -> [RemoteCategory] {
-        try await get("rest/v1/community_categories",
-                      queryItems: [
-                        URLQueryItem(name: "select", value: "*"),
-                        URLQueryItem(name: "order", value: "name.asc")
-                      ])
-    }
-
     func fetchShops() async throws -> [RemoteShop] {
         try await get("rest/v1/community_shops",
                       queryItems: [
@@ -81,25 +56,9 @@ final class SupabaseService: @unchecked Sendable {
                       ])
     }
 
-    func upsertShop(_ shop: Shop) async throws {
-        let data = try JSONEncoder().encode(RemoteShop(shop: shop))
-        try await post("rest/v1/community_shops",
-                       queryItems: [URLQueryItem(name: "on_conflict", value: "id")],
-                       body: data,
-                       prefer: "resolution=merge-duplicates,return=minimal")
-    }
-
-    func createCategory(_ category: ShopTag) async throws {
-        let data = try JSONEncoder().encode(RemoteCategory(id: category.id, name: category.name))
-        try await post("rest/v1/community_categories",
-                       queryItems: [URLQueryItem(name: "on_conflict", value: "name")],
-                       body: data,
-                       prefer: "resolution=ignore-duplicates,return=minimal")
-    }
-
     private func get<T: Decodable>(_ path: String,
                                    queryItems: [URLQueryItem]) async throws -> T {
-        var request = try makeRequest(path: path, method: "GET", queryItems: queryItems)
+        var request = try makeRequest(path: path, queryItems: queryItems)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -107,21 +66,7 @@ final class SupabaseService: @unchecked Sendable {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    private func post(_ path: String,
-                      queryItems: [URLQueryItem],
-                      body: Data,
-                      prefer: String) async throws {
-        var request = try makeRequest(path: path, method: "POST", queryItems: queryItems)
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(prefer, forHTTPHeaderField: "Prefer")
-        request.httpBody = body
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response, data: data)
-    }
-
     private func makeRequest(path: String,
-                             method: String,
                              queryItems: [URLQueryItem]) throws -> URLRequest {
         guard isConfigured else { throw SupabaseError.notConfigured }
         guard var components = URLComponents(string: "\(SupabaseConfig.projectURL)/\(path)") else {
@@ -133,7 +78,7 @@ final class SupabaseService: @unchecked Sendable {
         guard let url = components.url else { throw SupabaseError.invalidURL }
 
         var request = URLRequest(url: url)
-        request.httpMethod = method
+        request.httpMethod = "GET"
         request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(SupabaseConfig.anonKey)", forHTTPHeaderField: "Authorization")
         return request

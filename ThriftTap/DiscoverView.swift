@@ -7,7 +7,6 @@ struct DiscoverView: View {
     private enum ActiveSheet: Identifiable {
         case shop(Shop)
         case addShop
-        case categories
         case filters
         case trip
         case settings
@@ -17,7 +16,6 @@ struct DiscoverView: View {
             switch self {
             case .shop(let shop): return "shop-\(shop.id)"
             case .addShop: return "add"
-            case .categories: return "categories"
             case .filters: return "filters"
             case .trip: return "trip"
             case .settings: return "settings"
@@ -62,8 +60,6 @@ struct DiscoverView: View {
                         ShopDetailView(shop: shop)
                     case .addShop:
                         AddShopView(onSaved: { _ in store.searchText = "" })
-                    case .categories:
-                        ManageCategoriesView()
                     case .filters:
                         FiltersView()
                     case .trip:
@@ -333,12 +329,6 @@ struct DiscoverView: View {
     private var menu: some View {
         Menu {
             Button {
-                activeSheet = .categories
-            } label: {
-                Label("Manage Categories", systemImage: "tag")
-            }
-
-            Button {
                 activeSheet = .filters
             } label: {
                 Label(store.activeFilterCount > 0 ? "Filters (\(store.activeFilterCount))" : "Filters",
@@ -521,41 +511,23 @@ struct LocationPermissionView: View {
 
 struct CustomCategoryChipRow: View {
     @EnvironmentObject var store: ShopStore
-    @State private var showingManage = false
 
     var body: some View {
-        if !store.customCategories.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip(title: "All",
-                         systemImage: "line.3.horizontal.decrease.circle",
-                         isActive: store.selectedTagID == nil) {
-                        store.selectedTagID = nil
-                    }
-
-                    ForEach(store.customCategories) { category in
-                        chip(title: category.name,
-                             systemImage: nil,
-                             isActive: store.selectedTagID == category.id) {
-                            store.selectedTagID = store.selectedTagID == category.id ? nil : category.id
-                        }
-                    }
-
-                    Button {
-                        showingManage = true
-                    } label: {
-                        Label("Manage", systemImage: "slider.horizontal.3")
-                            .font(.subheadline)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.brown.opacity(0.12), in: Capsule())
-                            .foregroundStyle(.brown)
-                    }
-                    .buttonStyle(.plain)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(title: "All",
+                     systemImage: "line.3.horizontal.decrease.circle",
+                     isActive: store.selectedTagID == nil) {
+                    store.selectedTagID = nil
                 }
-            }
-            .sheet(isPresented: $showingManage) {
-                ManageCategoriesView()
+
+                ForEach(store.availableCategories) { category in
+                    chip(title: category.name,
+                         systemImage: nil,
+                         isActive: store.selectedTagID == category.id) {
+                        store.selectedTagID = store.selectedTagID == category.id ? nil : category.id
+                    }
+                }
             }
         }
     }
