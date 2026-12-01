@@ -66,16 +66,16 @@ struct RootTabView: View {
                 .tag(TTAppTab.map)
                 .toolbar(.hidden, for: .tabBar)
 
+            ListsView(isTab: true)
+                .tag(TTAppTab.lists)
+                .toolbar(.hidden, for: .tabBar)
+
+            TripView(isTab: true)
+                .tag(TTAppTab.trips)
+                .toolbar(.hidden, for: .tabBar)
+
             PassportView()
                 .tag(TTAppTab.passport)
-                .toolbar(.hidden, for: .tabBar)
-
-            SavedView()
-                .tag(TTAppTab.saved)
-                .toolbar(.hidden, for: .tabBar)
-
-            CheckInsView()
-                .tag(TTAppTab.checkins)
                 .toolbar(.hidden, for: .tabBar)
         }
         .tint(TTTheme.accent)

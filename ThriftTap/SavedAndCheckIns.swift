@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SavedView: View {
     @EnvironmentObject var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
     @State private var presentedShop: Shop?
     @State private var searchText = ""
 
@@ -52,6 +53,9 @@ struct SavedView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Saved")
             .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
                 if !store.savedShops.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Text("\(store.savedShops.count)")
@@ -66,6 +70,7 @@ struct SavedView: View {
 
 struct CheckInsView: View {
     @EnvironmentObject var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
     @State private var presentedShop: Shop?
     @State private var editingVisit: Visit?
     @State private var noteDraft = ""
@@ -151,6 +156,9 @@ struct CheckInsView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Check-ins")
             .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
                 if !store.visits.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Text("\(store.visits.count)")

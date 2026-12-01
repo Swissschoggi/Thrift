@@ -8,6 +8,11 @@ struct PassportView: View {
     @State private var showingNameEditor = false
     @State private var showingLogin = false
     @State private var showingAccount = false
+    @State private var showingSaved = false
+    @State private var showingCheckIns = false
+    @State private var showingBoards = false
+    @State private var showingPhotoFeed = false
+    @State private var showingSettings = false
     @State private var nameDraft = ""
 
     private let milestones = [5, 10, 25, 50, 100, 250]
@@ -55,6 +60,7 @@ struct PassportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     profileCard
+                    librarySection
                     heroCard
                     statsGrid
                     levelCard
@@ -66,13 +72,21 @@ struct PassportView: View {
             }
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
-            .navigationTitle("Passport")
+            .navigationTitle("You")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: shareSummary) {
                         Image(systemName: "square.and.arrow.up")
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -92,6 +106,21 @@ struct PassportView: View {
             }
             .sheet(isPresented: $showingAccount) {
                 AccountView()
+            }
+            .sheet(isPresented: $showingSaved) {
+                SavedView()
+            }
+            .sheet(isPresented: $showingCheckIns) {
+                CheckInsView()
+            }
+            .sheet(isPresented: $showingBoards) {
+                BoardsView()
+            }
+            .sheet(isPresented: $showingPhotoFeed) {
+                PhotoFeedView()
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
             }
             .alert("Your Name", isPresented: $showingNameEditor) {
                 TextField("Name", text: $nameDraft)
@@ -117,6 +146,60 @@ struct PassportView: View {
         } else {
             store.setDisplayName(trimmed)
         }
+    }
+
+    private var librarySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Your library")
+                    .font(.title3.bold())
+                Spacer()
+                Text("\(store.savedShops.count) saved · \(store.visits.count) check-ins")
+                    .font(.caption)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                libraryTile("Saved", icon: "heart.fill") { showingSaved = true }
+                libraryTile("Check-ins", icon: "mappin.circle.fill") { showingCheckIns = true }
+                libraryTile("Boards", icon: "rectangle.stack.fill") { showingBoards = true }
+                libraryTile("Photo Feed", icon: "photo.on.rectangle.angled") { showingPhotoFeed = true }
+            }
+        }
+    }
+
+    private func libraryTile(_ title: String,
+                             icon: String,
+                             action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .foregroundStyle(TTTheme.accent)
+                    .frame(width: 24)
+
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TTTheme.ink)
+                    .lineLimit(1)
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+            .padding(12)
+            .background(TTTheme.paper,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(TTPressableStyle(scale: 0.97))
     }
 
     private var profileCard: some View {

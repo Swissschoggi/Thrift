@@ -6,8 +6,14 @@ struct TripView: View {
     @EnvironmentObject var store: ShopStore
     @Environment(\.dismiss) private var dismiss
 
+    var isTab = false
+
     @State private var showingMapError = false
     @State private var showingGenerator = false
+
+    init(isTab: Bool = false) {
+        self.isTab = isTab
+    }
 
     var body: some View {
         NavigationStack {
@@ -50,11 +56,13 @@ struct TripView: View {
             }
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
-            .navigationTitle("My Trip")
+            .navigationTitle(isTab ? "Trips" : "My Trip")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                if !isTab {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()

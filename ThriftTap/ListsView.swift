@@ -32,6 +32,8 @@ struct ListsView: View {
     @EnvironmentObject private var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
+    var isTab = false
+
     @State private var tab: ListsTab = .wishlist
     @State private var showingWishlistAdd = false
     @State private var showingShoppingAdd = false
@@ -40,6 +42,10 @@ struct ListsView: View {
     @State private var showingLogin = false
     @State private var photoTarget: WishlistItem?
     @State private var spendTarget: ShoppingListItem?
+
+    init(isTab: Bool = false) {
+        self.isTab = isTab
+    }
 
     var body: some View {
         NavigationStack {
@@ -77,8 +83,10 @@ struct ListsView: View {
             .navigationTitle("Lists")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                if !isTab {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {

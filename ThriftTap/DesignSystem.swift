@@ -430,9 +430,9 @@ struct TTFlowLayout: Layout {
 enum TTAppTab: String, CaseIterable, Identifiable {
     case discover
     case map
+    case lists
+    case trips
     case passport
-    case saved
-    case checkins
 
     var id: String { rawValue }
 
@@ -440,9 +440,9 @@ enum TTAppTab: String, CaseIterable, Identifiable {
         switch self {
         case .discover: return "Discover"
         case .map: return "Map"
-        case .passport: return "Passport"
-        case .saved: return "Saved"
-        case .checkins: return "Check-ins"
+        case .lists: return "Lists"
+        case .trips: return "Trips"
+        case .passport: return "You"
         }
     }
 
@@ -450,9 +450,9 @@ enum TTAppTab: String, CaseIterable, Identifiable {
         switch self {
         case .discover: return "square.grid.2x2"
         case .map: return "map"
-        case .passport: return "rosette"
-        case .saved: return "heart"
-        case .checkins: return "mappin.circle"
+        case .lists: return "list.bullet.rectangle"
+        case .trips: return "suitcase"
+        case .passport: return "person.crop.circle"
         }
     }
 
@@ -460,9 +460,9 @@ enum TTAppTab: String, CaseIterable, Identifiable {
         switch self {
         case .discover: return "square.grid.2x2.fill"
         case .map: return "map.fill"
-        case .passport: return "rosette"
-        case .saved: return "heart.fill"
-        case .checkins: return "mappin.circle.fill"
+        case .lists: return "list.bullet.rectangle.fill"
+        case .trips: return "suitcase.fill"
+        case .passport: return "person.crop.circle.fill"
         }
     }
 }
