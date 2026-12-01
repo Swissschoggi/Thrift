@@ -460,7 +460,7 @@ private enum WishlistReferenceError: LocalizedError {
         case .invalidURL:
             return "Enter a valid http or https link."
         case .notAnImage:
-            return "That link isn’t a Pinterest pin or direct image."
+            return "That link isn’t a public Pinterest pin or direct image."
         case .pinterestFailed:
             return "Pinterest couldn’t resolve that link."
         }
@@ -473,9 +473,13 @@ private enum WishlistReferenceResolver {
         let url: String?
     }
 
+    private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
     static func resolve(_ input: String) async throws -> (imageURL: String, pageURL: String?) {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
+        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+
+        guard let url = URL(string: withScheme),
               let scheme = url.scheme?.lowercased(),
               scheme == "http" || scheme == "https" else {
             throw WishlistReferenceError.invalidURL
@@ -486,42 +490,160 @@ private enum WishlistReferenceResolver {
         let directExtensions = ["jpg", "jpeg", "png", "webp", "heic", "gif"]
 
         if directExtensions.contains(ext) || host.contains("pinimg.com") {
-            return (trimmed, nil)
+            return (url.absoluteString, nil)
         }
 
-        if host.contains("pinterest.") || host == "pin.it" {
-            var components = URLComponents(string: "https://www.pinterest.com/oembed.json")
-            components?.queryItems = [URLQueryItem(name: "url", value: trimmed)]
-            guard let oembedURL = components?.url else {
-                throw WishlistReferenceError.invalidURL
+        let isPinterest = host.contains("pinterest.") || host == "pin.it" || host.hasSuffix(".pin.it")
+
+        if isPinterest {
+            let canonical = canonicalPinterestURL(from: url)
+            let initialCandidates = [canonical, url].compactMap { $0 }
+
+            for candidate in initialCandidates {
+                if let image = try? await oEmbedImage(for: candidate) {
+                    return (image, canonical?.absoluteString ?? url.absoluteString)
+                }
             }
 
-            var request = URLRequest(url: oembedURL)
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let page = await fetchPage(canonical ?? url)
+            let finalURL = page.finalURL ?? canonical ?? url
+            let canonicalFinal = canonicalPinterestURL(from: finalURL) ?? canonical
 
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else {
-                throw WishlistReferenceError.pinterestFailed
+            if let candidate = canonicalFinal,
+               candidate != canonical,
+               let image = try? await oEmbedImage(for: candidate) {
+                return (image, candidate.absoluteString)
             }
 
-            let oembed = try JSONDecoder().decode(OEmbed.self, from: data)
-            guard let image = oembed.thumbnail_url, !image.isEmpty else {
-                throw WishlistReferenceError.notAnImage
+            if let html = page.html, let image = ogImage(from: html) {
+                return (image, canonicalFinal?.absoluteString ?? finalURL.absoluteString)
             }
-            return (image, oembed.url ?? trimmed)
+
+            throw WishlistReferenceError.notAnImage
         }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "HEAD"
-        let (_, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse,
-           let contentType = http.value(forHTTPHeaderField: "Content-Type"),
-           contentType.lowercased().hasPrefix("image/") {
-            return (trimmed, nil)
+        if await isDirectImage(url) {
+            return (url.absoluteString, nil)
+        }
+
+        let page = await fetchPage(url)
+        if let html = page.html, let image = ogImage(from: html) {
+            return (image, page.finalURL?.absoluteString ?? url.absoluteString)
         }
 
         throw WishlistReferenceError.notAnImage
+    }
+
+    private static func canonicalPinterestURL(from url: URL) -> URL? {
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard let pinIndex = components.firstIndex(of: "pin"),
+              pinIndex + 1 < components.count else {
+            return nil
+        }
+
+        let token = components[pinIndex + 1]
+        let digits: String
+
+        if let range = token.range(of: #"(\d{6,})$"#, options: .regularExpression) {
+            digits = String(token[range])
+        } else if token.allSatisfy({ $0.isNumber }) {
+            digits = token
+        } else {
+            return nil
+        }
+
+        return URL(string: "https://www.pinterest.com/pin/\(digits)/")
+    }
+
+    private static func oEmbedImage(for url: URL) async throws -> String? {
+        var components = URLComponents(string: "https://www.pinterest.com/oembed.json")
+        components?.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
+        guard let oembedURL = components?.url else {
+            throw WishlistReferenceError.invalidURL
+        }
+
+        var request = URLRequest(url: oembedURL)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw WishlistReferenceError.pinterestFailed
+        }
+
+        let oembed = try JSONDecoder().decode(OEmbed.self, from: data)
+        guard let image = oembed.thumbnail_url, !image.isEmpty else {
+            return nil
+        }
+        return image
+    }
+
+    private static func isDirectImage(_ url: URL) async -> Bool {
+        var head = URLRequest(url: url)
+        head.httpMethod = "HEAD"
+        head.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+
+        if let (_, response) = try? await URLSession.shared.data(for: head),
+           let http = response as? HTTPURLResponse,
+           let type = http.value(forHTTPHeaderField: "Content-Type"),
+           type.lowercased().hasPrefix("image/") {
+            return true
+        }
+
+        var get = URLRequest(url: url)
+        get.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        get.setValue("bytes=0-1024", forHTTPHeaderField: "Range")
+
+        if let (_, response) = try? await URLSession.shared.data(for: get),
+           let http = response as? HTTPURLResponse,
+           let type = http.value(forHTTPHeaderField: "Content-Type"),
+           type.lowercased().hasPrefix("image/") {
+            return true
+        }
+
+        return false
+    }
+
+    private static func fetchPage(_ url: URL) async -> (finalURL: URL?, html: String?) {
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            return (nil, nil)
+        }
+
+        return (response.url, String(data: data, encoding: .utf8))
+    }
+
+    private static func ogImage(from html: String) -> String? {
+        let patterns = [
+            #"<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']"#,
+            #"<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']"#,
+            #"<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']"#,
+            #"<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image["']"#
+        ]
+
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                continue
+            }
+
+            let range = NSRange(html.startIndex..<html.endIndex, in: html)
+            guard let match = regex.firstMatch(in: html, options: [], range: range),
+                  match.numberOfRanges > 1,
+                  let imageRange = Range(match.range(at: 1), in: html) else {
+                continue
+            }
+
+            return String(html[imageRange])
+                .replacingOccurrences(of: "&amp;", with: "&")
+        }
+
+        return nil
     }
 }
 
