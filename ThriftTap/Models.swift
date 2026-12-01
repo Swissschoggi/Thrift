@@ -429,7 +429,7 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
     }
 
     var isOwnedByCurrentUser: Bool {
-        AuthTokenStore.shared.userID?.uuidString == userID
+        AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
     }
 }
 

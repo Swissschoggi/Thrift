@@ -4,8 +4,8 @@ import PhotosUI
 
 enum ImageProcessing {
     static func jpegData(from image: UIImage,
-                         maxDimension: CGFloat = 1600,
-                         quality: CGFloat = 0.82) -> Data? {
+                         maxDimension: CGFloat = 1080,
+                         quality: CGFloat = 0.65) -> Data? {
         let longestSide = max(image.size.width, image.size.height)
         guard longestSide > 0 else { return nil }
 
@@ -13,12 +13,28 @@ enum ImageProcessing {
         let target = CGSize(width: image.size.width * scale,
                             height: image.size.height * scale)
 
-        let renderer = UIGraphicsImageRenderer(size: target)
+        // Force 1x pixels so the encoded JPEG is the actual target size, not
+        // 2x/3x the resolution of the device screen.
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+
+        let renderer = UIGraphicsImageRenderer(size: target, format: format)
         let resized = renderer.image { _ in
             image.draw(in: CGRect(origin: .zero, size: target))
         }
 
-        return resized.jpegData(compressionQuality: quality)
+        var currentQuality = quality
+        var data = resized.jpegData(compressionQuality: currentQuality)
+
+        // Keep the upload tiny. Most photos land well under this after the
+        // first pass; the loop only catches unusually detailed images.
+        while let current = data, current.count > 350_000, currentQuality > 0.4 {
+            currentQuality -= 0.08
+            data = resized.jpegData(compressionQuality: currentQuality)
+        }
+
+        return data
     }
 }
 
@@ -307,7 +323,7 @@ struct ShopPhotoViewer: View {
     @State private var errorMessage: String?
 
     private var canDelete: Bool {
-        photo.userID == session.currentUser?.id.uuidString
+        photo.userID.lowercased() == session.currentUser?.id.uuidString.lowercased()
     }
 
     var body: some View {

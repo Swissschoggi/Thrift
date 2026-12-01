@@ -290,7 +290,7 @@ final class SupabaseService: @unchecked Sendable {
             throw SupabaseError.notSignedIn
         }
 
-        let storagePath = "\(userID.uuidString)/\(UUID().uuidString).jpg"
+        let storagePath = "\(userID.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg"
         guard let storageURL = URL(
             string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(storagePath)"
         ) else {

@@ -18,3 +18,5 @@ supabase/migrations/0003_shop_reports.sql
 supabase/migrations/0005_accounts_and_security.sql
 supabase/migrations/0007_shop_photos.sql
 supabase/migrations/0008_photo_path_check.sql
+supabase/migrations/0009_photo_path_case.sql
+supabase/migrations/0010_photo_size_limit.sql

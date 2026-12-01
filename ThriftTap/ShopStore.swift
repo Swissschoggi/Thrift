@@ -676,7 +676,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             || rating != nil
             || priceTier != nil
 
-        let currentUserID = AuthTokenStore.shared.userID?.uuidString
+        let currentUserID = AuthTokenStore.shared.userID?.uuidString.lowercased()
 
         var result = ShopConsensus()
         for report in communityReportsByShop[shop.id] ?? [] {
