@@ -18,6 +18,12 @@ struct ShopRow: View {
         store.consensus(for: shop)
     }
 
+    private var hoursText: String? {
+        guard let raw = shop.openingHours?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else { return nil }
+        return raw.count > 28 ? String(raw.prefix(27)) + "…" : raw
+    }
+
     private var shareText: String {
         let query = shop.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? shop.name
         let maps = "https://maps.apple.com/?ll=\(shop.latitude),\(shop.longitude)&q=\(query)"
@@ -31,11 +37,12 @@ struct ShopRow: View {
                     Text(shop.name)
                         .font(.headline)
                         .foregroundStyle(TTTheme.ink)
+                        .lineLimit(1)
                     if !shop.address.isEmpty {
                         Text(shop.address)
                             .font(.subheadline)
                             .foregroundStyle(TTTheme.subtleInk)
-                            .lineLimit(2)
+                            .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
@@ -74,60 +81,51 @@ struct ShopRow: View {
                 .accessibilityLabel(store.isSaved(shop) ? "Remove from saved" : "Save shop")
             }
 
-            HStack(spacing: 14) {
+            TTFlowLayout(spacing: 12, lineSpacing: 6) {
                 if !distanceText.isEmpty {
-                    Label(distanceText, systemImage: "location")
+                    metaItem(icon: "location", text: distanceText)
                 }
                 if let rating = consensus.ratingAverage {
-                    Label(String(format: "%.1f", rating), systemImage: "star.fill")
-                        .foregroundStyle(TTTheme.accent)
+                    metaItem(icon: "star.fill",
+                             text: String(format: "%.1f", rating),
+                             tint: TTTheme.accent)
                 }
                 if let tier = consensus.dominantPriceTier {
-                    Text(tier.symbol)
-                        .fontWeight(.semibold)
+                    metaItem(icon: nil, text: tier.symbol)
                 }
-                if let hours = shop.openingHours, !hours.isEmpty {
-                    Label(hours, systemImage: "clock")
-                        .lineLimit(1)
-                }
-                if shop.phoneNumber != nil {
-                    Label("Phone", systemImage: "phone")
-                }
-                if shop.websiteURLString != nil {
-                    Label("Website", systemImage: "globe")
+                if let hoursText {
+                    metaItem(icon: "clock", text: hoursText)
                 }
                 if store.isCheckedIn(shop) {
-                    Label("Checked in", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(TTTheme.accent)
-                }
-                if store.isCustomShop(shop) {
-                    Label("Added by you", systemImage: "person.crop.circle")
-                        .foregroundStyle(TTTheme.accent)
-                }
-                if store.isExternalShop(shop) {
-                    Label("OSM", systemImage: "globe")
-                        .foregroundStyle(TTTheme.accent)
+                    metaItem(icon: "checkmark.circle.fill", text: nil, tint: TTTheme.accent)
                 }
             }
             .font(.caption)
             .foregroundStyle(TTTheme.subtleInk)
 
             if !tags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(tags) { tag in
-                            Text(tag.name)
-                                .font(.caption2)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3)
-                                .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
-                                .foregroundStyle(TTTheme.subtleInk)
-                        }
+                TTFlowLayout(spacing: 6, lineSpacing: 6) {
+                    ForEach(Array(tags.prefix(3))) { tag in
+                        Text(tag.name)
+                            .font(.caption2)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+                    if tags.count > 3 {
+                        Text("+\(tags.count - 3)")
+                            .font(.caption2)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                            .foregroundStyle(TTTheme.subtleInk)
                     }
                 }
             }
         }
         .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 19, style: .continuous)
@@ -175,6 +173,19 @@ struct ShopRow: View {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
         }
+    }
+
+    private func metaItem(icon: String?, text: String?, tint: Color = TTTheme.subtleInk) -> some View {
+        HStack(spacing: 4) {
+            if let icon {
+                Image(systemName: icon)
+            }
+            if let text {
+                Text(text)
+                    .lineLimit(1)
+            }
+        }
+        .foregroundStyle(tint)
     }
 
     private func openDirections(mode: String) {

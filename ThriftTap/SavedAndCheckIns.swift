@@ -41,11 +41,13 @@ struct SavedView: View {
                                     .onTapGesture { presentedShop = shop }
                             }
                         }
+                        .frame(maxWidth: .infinity)
                         .padding()
                     }
                 }
             }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Saved")
@@ -138,11 +140,13 @@ struct CheckInsView: View {
                                 }
                             }
                         }
+                        .frame(maxWidth: .infinity)
                         .padding()
                     }
                 }
             }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Check-ins")
