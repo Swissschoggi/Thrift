@@ -23,7 +23,9 @@ struct AddShopView: View {
     @State private var publicNotes: String
     @State private var coordinate: CLLocationCoordinate2D?
     @State private var selectedTagIDs: Set<String> = []
+    @State private var schedule: ShopSchedule?
     @State private var showingLocationPicker = false
+    @State private var showingScheduleEditor = false
 
     @State private var isResolving = false
     @State private var duplicate: Shop?
@@ -41,6 +43,7 @@ struct AddShopView: View {
         _openingHours = State(initialValue: shopToEdit?.openingHours ?? "")
         _scheduleNotes = State(initialValue: shopToEdit?.scheduleNotes ?? "")
         _publicNotes = State(initialValue: shopToEdit?.publicNotes ?? "")
+        _schedule = State(initialValue: shopToEdit?.schedule)
         _coordinate = State(
             initialValue: shopToEdit.map {
                 CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
@@ -92,6 +95,12 @@ struct AddShopView: View {
             }
             .sheet(isPresented: $showingLogin) {
                 LoginView()
+            }
+            .sheet(isPresented: $showingScheduleEditor) {
+                ScheduleEditorView(schedule: Binding(
+                    get: { schedule ?? ShopSchedule.makeDefault() },
+                    set: { schedule = $0 }
+                ))
             }
             .alert("Shop may already exist", isPresented: $showingDuplicateAlert) {
                 Button("Add Anyway") { }
@@ -233,9 +242,46 @@ struct AddShopView: View {
                         field("Address", text: $address)
                         field("Phone", text: $phoneNumber, keyboard: .phonePad)
                         field("Website", text: $website, keyboard: .URL)
-                        field("Opening hours", text: $openingHours, axis: .vertical)
-                        field("Dates / schedule", text: $scheduleNotes, axis: .vertical)
                         field("Public note", text: $publicNotes, axis: .vertical)
+                    }
+                }
+
+                TTCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TTSectionHeader(title: "Hours & schedule",
+                                        subtitle: "Regular, seasonal, and special dates")
+
+                        if let schedule, schedule.hasContent {
+                            ForEach(schedule.summaryLines, id: \.self) { line in
+                                Text(line)
+                                    .font(.caption)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+                            if !schedule.seasons.isEmpty {
+                                Text("Plus \(schedule.seasons.count) seasonal override\(schedule.seasons.count == 1 ? "" : "s").")
+                                    .font(.caption2)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+                            if !schedule.specials.isEmpty {
+                                Text("\(schedule.specials.count) special date\(schedule.specials.count == 1 ? "" : "s").")
+                                    .font(.caption2)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+                        } else {
+                            Text("No hours set yet.")
+                                .font(.caption)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+
+                        Button {
+                            Haptics.tap()
+                            showingScheduleEditor = true
+                        } label: {
+                            Label(schedule == nil ? "Set Hours" : "Edit Hours",
+                                  systemImage: "clock")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(TTSecondaryButtonStyle())
                     }
                 }
 
@@ -391,9 +437,9 @@ struct AddShopView: View {
         let trimmedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPhone = phoneNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedWebsite = website.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedHours = openingHours.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedSchedule = scheduleNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPublicNotes = publicNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let legacyHours = schedule?.summaryText
+        let scheduleNotesText = schedule?.notes
 
         let saved: Shop
         if let shopToEdit {
@@ -403,18 +449,20 @@ struct AddShopView: View {
                                            coordinate: coordinate,
                                            phoneNumber: trimmedPhone.isEmpty ? nil : trimmedPhone,
                                            websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite,
-                                           openingHours: trimmedHours.isEmpty ? nil : trimmedHours,
-                                           scheduleNotes: trimmedSchedule.isEmpty ? nil : trimmedSchedule,
-                                           publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes)
+                                           openingHours: legacyHours,
+                                           scheduleNotes: scheduleNotesText,
+                                           publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes,
+                                           schedule: schedule)
         } else {
             saved = store.addCustomShop(name: trimmedName,
                                         address: trimmedAddress,
                                         coordinate: coordinate,
                                         phoneNumber: trimmedPhone.isEmpty ? nil : trimmedPhone,
                                         websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite,
-                                        openingHours: trimmedHours.isEmpty ? nil : trimmedHours,
-                                        scheduleNotes: trimmedSchedule.isEmpty ? nil : trimmedSchedule,
-                                        publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes)
+                                        openingHours: legacyHours,
+                                        scheduleNotes: scheduleNotesText,
+                                        publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes,
+                                        schedule: schedule)
         }
 
         for tag in store.availableCategories {
@@ -436,6 +484,7 @@ struct AddShopView: View {
         website = ""
         openingHours = ""
         scheduleNotes = ""
+        schedule = nil
         publicNotes = ""
         coordinate = nil
         duplicate = nil

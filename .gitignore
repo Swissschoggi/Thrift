@@ -26,3 +26,4 @@ supabase/migrations/0013_wishlist_prices.sql
 supabase/migrations/0014_pinterest_connected_invoker.sql
 supabase/migrations/0017_list_extras.sql
 supabase/migrations/0018_wishlist_reference_links.sql
+supabase/migrations/0019_edit_suggestions_and_schedule.sql

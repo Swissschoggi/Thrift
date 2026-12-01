@@ -299,6 +299,7 @@ struct Shop: Identifiable, Codable, Hashable, Sendable {
     let openingHours: String?
     let scheduleNotes: String?
     let publicNotes: String?
+    let schedule: ShopSchedule?
 
     init(id: String,
          name: String,
@@ -309,7 +310,8 @@ struct Shop: Identifiable, Codable, Hashable, Sendable {
          websiteURLString: String? = nil,
          openingHours: String? = nil,
          scheduleNotes: String? = nil,
-         publicNotes: String? = nil) {
+         publicNotes: String? = nil,
+         schedule: ShopSchedule? = nil) {
         self.id = id
         self.name = name
         self.latitude = latitude
@@ -320,6 +322,7 @@ struct Shop: Identifiable, Codable, Hashable, Sendable {
         self.openingHours = openingHours
         self.scheduleNotes = scheduleNotes
         self.publicNotes = publicNotes
+        self.schedule = schedule
     }
 
     var coordinate: CLLocationCoordinate2D {
@@ -435,6 +438,59 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
     var isOwnedByCurrentUser: Bool {
         AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
     }
+}
+
+struct SuggestedShopPayload: Codable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var address: String
+    var phoneNumber: String?
+    var websiteURLString: String?
+    var openingHours: String?
+    var scheduleNotes: String?
+    var publicNotes: String?
+    var schedule: ShopSchedule?
+
+    init(shop: Shop) {
+        self.id = shop.id
+        self.name = shop.name
+        self.latitude = shop.latitude
+        self.longitude = shop.longitude
+        self.address = shop.address
+        self.phoneNumber = shop.phoneNumber
+        self.websiteURLString = shop.websiteURLString
+        self.openingHours = shop.openingHours
+        self.scheduleNotes = shop.scheduleNotes
+        self.publicNotes = shop.publicNotes
+        self.schedule = shop.schedule
+    }
+
+    var shop: Shop {
+        Shop(id: id,
+             name: name,
+             latitude: latitude,
+             longitude: longitude,
+             address: address,
+             phoneNumber: phoneNumber,
+             websiteURLString: websiteURLString,
+             openingHours: openingHours,
+             scheduleNotes: scheduleNotes,
+             publicNotes: publicNotes,
+             schedule: schedule)
+    }
+}
+
+struct ShopEditSuggestion: Identifiable, Hashable, Sendable {
+    let id: String
+    let shopID: String
+    let shopName: String?
+    let userID: String
+    let payload: SuggestedShopPayload
+    let note: String?
+    let status: String
+    let createdAt: Date
 }
 
 struct WishlistItem: Identifiable, Hashable, Sendable {

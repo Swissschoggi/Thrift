@@ -10,7 +10,6 @@ struct ShopDetailView: View {
     let shop: Shop
 
     private enum DetailSheet: String, Identifiable {
-        case edit
         case checkIn
         case issue
 
@@ -21,6 +20,7 @@ struct ShopDetailView: View {
     @State private var showingDeleteConfirmation = false
     @State private var showingLogin = false
     @State private var showingLogPrice = false
+    @State private var showingSuggestEdit = false
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -114,9 +114,6 @@ struct ShopDetailView: View {
             }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
-                case .edit:
-                    AddShopView(shopToEdit: current)
-                        .environmentObject(store)
                 case .checkIn:
                     CheckInSheet(shop: current) { note in
                         store.checkIn(current, note: note)
@@ -132,6 +129,9 @@ struct ShopDetailView: View {
             .sheet(isPresented: $showingLogPrice) {
                 AddPriceEntryView(shop: current)
                     .environmentObject(store)
+            }
+            .sheet(isPresented: $showingSuggestEdit) {
+                SuggestEditView(shop: current)
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -204,21 +204,98 @@ struct ShopDetailView: View {
     }
 
     @ViewBuilder
+    @ViewBuilder
     private var scheduleSection: some View {
-        let hours = current.openingHours?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let schedule = current.scheduleNotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !hours.isEmpty || !schedule.isEmpty {
+        if let schedule = current.schedule, schedule.hasContent {
             section(title: "Hours & Schedule") {
                 VStack(alignment: .leading, spacing: 10) {
-                    if !hours.isEmpty {
-                        Label(hours, systemImage: "clock")
+                    ForEach(schedule.summaryLines, id: \.self) { line in
+                        Text(line)
+                            .font(.subheadline)
+                            .foregroundStyle(TTTheme.ink)
                     }
-                    if !schedule.isEmpty {
-                        Label(schedule, systemImage: "calendar")
+
+                    if !schedule.seasons.isEmpty {
+                        Divider()
+                        ForEach(schedule.seasons) { season in
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "sun.max")
+                                    .foregroundStyle(TTTheme.accent)
+                                    .frame(width: 20)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(season.name.isEmpty ? "Seasonal hours" : season.name)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(TTTheme.ink)
+                                    Text("\(ShopSchedule.monthName(season.startMonth)) \(season.startDay) – \(ShopSchedule.monthName(season.endMonth)) \(season.endDay)")
+                                        .font(.caption)
+                                        .foregroundStyle(TTTheme.subtleInk)
+                                    if let note = season.note, !note.isEmpty {
+                                        Text(note)
+                                            .font(.caption)
+                                            .foregroundStyle(TTTheme.subtleInk)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    let upcoming = schedule.specials
+                        .filter { $0.date >= Calendar.current.startOfDay(for: Date()) }
+                        .sorted { $0.date < $1.date }
+                        .prefix(5)
+
+                    if !upcoming.isEmpty {
+                        Divider()
+                        ForEach(Array(upcoming)) { special in
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: special.isClosed ? "calendar.badge.exclamationmark" : "calendar")
+                                    .foregroundStyle(special.isClosed ? .red : TTTheme.accent)
+                                    .frame(width: 20)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(special.date.formatted(date: .abbreviated, time: .omitted))
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(TTTheme.ink)
+                                    Text(special.isClosed
+                                         ? "Closed"
+                                         : special.intervals.map {
+                                             "\(ShopSchedule.timeText($0.openMinutes))–\(ShopSchedule.timeText($0.closeMinutes))"
+                                         }.joined(separator: ", "))
+                                        .font(.caption)
+                                        .foregroundStyle(TTTheme.subtleInk)
+                                    if let note = special.note, !note.isEmpty {
+                                        Text(note)
+                                            .font(.caption)
+                                            .foregroundStyle(TTTheme.subtleInk)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if let notes = schedule.notes, !notes.isEmpty {
+                        Divider()
+                        Text(notes)
+                            .font(.caption)
+                            .foregroundStyle(TTTheme.subtleInk)
                     }
                 }
-                .font(.subheadline)
-                .foregroundStyle(TTTheme.ink)
+            }
+        } else {
+            let hours = current.openingHours?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let legacyNotes = current.scheduleNotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !hours.isEmpty || !legacyNotes.isEmpty {
+                section(title: "Hours & Schedule") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !hours.isEmpty {
+                            Label(hours, systemImage: "clock")
+                        }
+                        if !legacyNotes.isEmpty {
+                            Label(legacyNotes, systemImage: "calendar")
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(TTTheme.ink)
+                }
             }
         }
     }
@@ -494,6 +571,7 @@ struct ShopDetailView: View {
             contactActions
             tripShareActions
             priceAction
+            suggestEditAction
             manageActions
             reportAction
         }
@@ -645,30 +723,30 @@ struct ShopDetailView: View {
         }
     }
 
+    private var suggestEditAction: some View {
+        Button {
+            requireAccount {
+                showingSuggestEdit = true
+            }
+        } label: {
+            Label("Suggest an Edit", systemImage: "pencil.and.list.clipboard")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(TTSecondaryButtonStyle())
+    }
+
     @ViewBuilder
     private var manageActions: some View {
         if store.isCustomShop(current) {
-            HStack(spacing: 10) {
-                Button {
-                    requireAccount {
-                        activeSheet = .edit
-                    }
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                        .frame(maxWidth: .infinity)
+            Button(role: .destructive) {
+                requireAccount {
+                    showingDeleteConfirmation = true
                 }
-                .buttonStyle(TTSecondaryButtonStyle())
-
-                Button(role: .destructive) {
-                    requireAccount {
-                        showingDeleteConfirmation = true
-                    }
-                } label: {
-                    Label("Remove", systemImage: "trash")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
+            } label: {
+                Label("Remove Shop", systemImage: "trash")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(TTSecondaryButtonStyle())
         }
     }
 

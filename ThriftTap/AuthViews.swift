@@ -618,6 +618,7 @@ struct AccountView: View {
     @State private var showingChangePassword = false
     @State private var showingDeleteAccount = false
     @State private var showingModeration = false
+    @State private var showingEditSuggestions = false
     @State private var nameDraft = ""
     @State private var errorMessage: String?
 
@@ -668,6 +669,9 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showingModeration) {
                 PhotoModerationView()
+            }
+            .sheet(isPresented: $showingEditSuggestions) {
+                EditSuggestionsView()
             }
             .sheet(isPresented: $showingDeleteAccount) {
                 DeleteAccountView {
@@ -741,6 +745,14 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 12) {
                 TTSectionHeader(title: "Moderation",
                                 subtitle: "Review reported photos")
+
+                Button {
+                    showingEditSuggestions = true
+                } label: {
+                    Label("Edit Suggestions", systemImage: "pencil.and.list.clipboard")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
 
                 Button {
                     showingModeration = true

@@ -37,6 +37,8 @@
 		C1A2B3D4E5F60718293A4B07 /* OpeningHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */; };
 		C1A2B3D4E5F60718293A4B08 /* BoardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */; };
 		C1A2B3D4E5F60718293A4B09 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */; };
+		C1A2B3D4E5F60718293A4B0A /* ShopSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0C /* ShopSchedule.swift */; };
+		C1A2B3D4E5F60718293A4B0B /* EditSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -73,6 +75,8 @@
 		D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpeningHours.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardsView.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B0C /* ShopSchedule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopSchedule.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditSuggestions.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -146,6 +150,8 @@
 				D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */,
 				D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */,
 				D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */,
+				D1A2B3C4D5E6F708192A3B0C /* ShopSchedule.swift */,
+				D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -251,6 +257,8 @@
 				C1A2B3D4E5F60718293A4B07 /* OpeningHours.swift in Sources */,
 				C1A2B3D4E5F60718293A4B08 /* BoardsView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B09 /* ListsView.swift in Sources */,
+				C1A2B3D4E5F60718293A4B0A /* ShopSchedule.swift in Sources */,
+				C1A2B3D4E5F60718293A4B0B /* EditSuggestions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

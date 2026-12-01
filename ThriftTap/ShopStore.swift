@@ -95,6 +95,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var boardsError: String?
     @Published private(set) var isWorkingOnBoard = false
 
+    @Published private(set) var editSuggestions: [ShopEditSuggestion] = []
+    @Published private(set) var isLoadingEditSuggestions = false
+    @Published private(set) var editSuggestionError: String?
+
     @Published private(set) var wishlist: [WishlistItem] = []
     @Published private(set) var shoppingList: [ShoppingListItem] = []
     @Published private(set) var priceEntries: [PriceEntry] = []
@@ -841,7 +845,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                        websiteURLString: String?,
                        openingHours: String? = nil,
                        scheduleNotes: String? = nil,
-                       publicNotes: String? = nil) -> Shop {
+                       publicNotes: String? = nil,
+                       schedule: ShopSchedule? = nil) -> Shop {
         let shop = Shop(
             id: Shop.makeID(name: name, coordinate: coordinate),
             name: name,
@@ -852,7 +857,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             websiteURLString: websiteURLString,
             openingHours: openingHours,
             scheduleNotes: scheduleNotes,
-            publicNotes: publicNotes
+            publicNotes: publicNotes,
+            schedule: schedule
         )
         customShops.removeAll { $0.id == shop.id }
         customShops.insert(shop, at: 0)
@@ -872,7 +878,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                           websiteURLString: String?,
                           openingHours: String? = nil,
                           scheduleNotes: String? = nil,
-                          publicNotes: String? = nil) -> Shop {
+                          publicNotes: String? = nil,
+                          schedule: ShopSchedule? = nil) -> Shop {
         let updated = Shop(
             id: original.id,
             name: name,
@@ -883,7 +890,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             websiteURLString: websiteURLString,
             openingHours: openingHours,
             scheduleNotes: scheduleNotes,
-            publicNotes: publicNotes
+            publicNotes: publicNotes,
+            schedule: schedule
         )
         if let index = customShops.firstIndex(where: { $0.id == original.id }) {
             customShops[index] = updated
@@ -1426,6 +1434,69 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - Edit suggestions
+
+    @MainActor
+    func submitEditSuggestion(shop: Shop,
+                              payload: SuggestedShopPayload,
+                              note: String?) async -> Bool {
+        do {
+            try await SupabaseService.shared.submitEditSuggestion(
+                shop: shop,
+                payload: payload,
+                note: note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            editSuggestionError = nil
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func loadEditSuggestions() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isLoadingEditSuggestions = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchEditSuggestions()
+            editSuggestions = remote.map { ShopEditSuggestion(remote: $0) }
+            editSuggestionError = nil
+        } catch {
+            editSuggestionError = error.localizedDescription
+        }
+
+        isLoadingEditSuggestions = false
+    }
+
+    @MainActor
+    func approveEditSuggestion(_ suggestion: ShopEditSuggestion) async -> Bool {
+        do {
+            try await SupabaseService.shared.approveEditSuggestion(suggestion)
+            editSuggestions.removeAll { $0.id == suggestion.id }
+            editSuggestionError = nil
+            syncCommunity()
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func rejectEditSuggestion(_ suggestion: ShopEditSuggestion) async -> Bool {
+        do {
+            try await SupabaseService.shared.rejectEditSuggestion(suggestion)
+            editSuggestions.removeAll { $0.id == suggestion.id }
+            editSuggestionError = nil
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - Wishlist, shopping list, prices
 
     @MainActor
@@ -1462,6 +1533,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         boardPhotos = [:]
         pinterestConnected = false
         boardsError = nil
+        editSuggestions = []
+        editSuggestionError = nil
         likedPhotoIDs = []
         photoLikeCounts = [:]
         photoComments = [:]
@@ -2254,6 +2327,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         boardPhotos = [:]
         pinterestConnected = false
         boardsError = nil
+        editSuggestions = []
+        editSuggestionError = nil
         wishlist = []
         shoppingList = []
         priceEntries = []

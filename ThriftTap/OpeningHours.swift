@@ -197,6 +197,6 @@ struct OpeningHours: Sendable {
 
 extension Shop {
     var openState: Bool? {
-        OpeningHours.parse(openingHours)?.isOpen()
+        schedule?.isOpen() ?? OpeningHours.parse(openingHours)?.isOpen()
     }
 }

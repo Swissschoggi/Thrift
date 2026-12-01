@@ -220,13 +220,26 @@ struct ScheduleEditorView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(TTTheme.subtleInk)
                             } else {
-                                ForEach($schedule.seasons) { $season in
-                                    NavigationLink {
-                                        SeasonEditorView(season: $season)
-                                    } label: {
-                                        seasonRow(season)
+                                ForEach($schedule.seasons) { seasonBinding in
+                                    HStack(spacing: 8) {
+                                        NavigationLink {
+                                            SeasonEditorView(season: seasonBinding)
+                                        } label: {
+                                            seasonRow(seasonBinding.wrappedValue)
+                                        }
+                                        .buttonStyle(TTPressableStyle(scale: 0.98))
+
+                                        Button(role: .destructive) {
+                                            schedule.seasons.removeAll {
+                                                $0.id == seasonBinding.wrappedValue.id
+                                            }
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .font(.caption)
+                                                .foregroundStyle(.red)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(TTPressableStyle(scale: 0.98))
                                 }
                             }
                         }
@@ -257,13 +270,26 @@ struct ScheduleEditorView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(TTTheme.subtleInk)
                             } else {
-                                ForEach($schedule.specials) { $special in
-                                    NavigationLink {
-                                        SpecialEditorView(special: $special)
-                                    } label: {
-                                        specialRow(special)
+                                ForEach($schedule.specials) { specialBinding in
+                                    HStack(spacing: 8) {
+                                        NavigationLink {
+                                            SpecialEditorView(special: specialBinding)
+                                        } label: {
+                                            specialRow(specialBinding.wrappedValue)
+                                        }
+                                        .buttonStyle(TTPressableStyle(scale: 0.98))
+
+                                        Button(role: .destructive) {
+                                            schedule.specials.removeAll {
+                                                $0.id == specialBinding.wrappedValue.id
+                                            }
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .font(.caption)
+                                                .foregroundStyle(.red)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(TTPressableStyle(scale: 0.98))
                                 }
                             }
                         }
@@ -380,22 +406,22 @@ private struct DayHoursRow: View {
             }
 
             if !day.isClosed {
-                ForEach($day.intervals) { $interval in
+                ForEach($day.intervals) { intervalBinding in
                     HStack(spacing: 8) {
-                        DatePicker("", selection: ScheduleTime.binding($interval, keyPath: \.openMinutes),
+                        DatePicker("", selection: ScheduleTime.binding(intervalBinding, keyPath: \.openMinutes),
                                    displayedComponents: .hourAndMinute)
                             .labelsHidden()
 
                         Text("–")
                             .foregroundStyle(TTTheme.subtleInk)
 
-                        DatePicker("", selection: ScheduleTime.binding($interval, keyPath: \.closeMinutes),
+                        DatePicker("", selection: ScheduleTime.binding(intervalBinding, keyPath: \.closeMinutes),
                                    displayedComponents: .hourAndMinute)
                             .labelsHidden()
 
                         if day.intervals.count > 1 {
                             Button {
-                                day.intervals.removeAll { $0.id == interval.id }
+                                day.intervals.removeAll { $0.id == intervalBinding.wrappedValue.id }
                             } label: {
                                 Image(systemName: "trash")
                                     .font(.caption)
@@ -422,7 +448,6 @@ private struct DayHoursRow: View {
 }
 
 private struct SeasonEditorView: View {
-    @Environment(\.dismiss) private var dismiss
     @Binding var season: SeasonalHours
 
     var body: some View {
@@ -466,9 +491,9 @@ private struct SeasonEditorView: View {
                         ))
                         .font(.subheadline)
 
-                        if let weekly = season.weekly {
+                        if season.weekly != nil {
                             WeeklyHoursEditor(weekly: Binding(
-                                get: { weekly },
+                                get: { season.weekly ?? [] },
                                 set: { season.weekly = $0 }
                             ))
                         } else {
@@ -479,14 +504,6 @@ private struct SeasonEditorView: View {
                     }
                 }
 
-                Button(role: .destructive) {
-                    season.weekly = nil
-                    dismiss()
-                } label: {
-                    Label("Done", systemImage: "checkmark")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
             }
             .padding(18)
         }
@@ -544,18 +561,18 @@ private struct SpecialEditorView: View {
                     TTCard {
                         VStack(alignment: .leading, spacing: 12) {
                             TTSectionHeader(title: "Hours")
-                            ForEach($special.intervals) { $interval in
+                            ForEach($special.intervals) { intervalBinding in
                                 HStack(spacing: 8) {
-                                    DatePicker("", selection: ScheduleTime.binding($interval, keyPath: \.openMinutes),
+                                    DatePicker("", selection: ScheduleTime.binding(intervalBinding, keyPath: \.openMinutes),
                                                displayedComponents: .hourAndMinute)
                                         .labelsHidden()
                                     Text("–")
-                                    DatePicker("", selection: ScheduleTime.binding($interval, keyPath: \.closeMinutes),
+                                    DatePicker("", selection: ScheduleTime.binding(intervalBinding, keyPath: \.closeMinutes),
                                                displayedComponents: .hourAndMinute)
                                         .labelsHidden()
                                     if special.intervals.count > 1 {
                                         Button {
-                                            special.intervals.removeAll { $0.id == interval.id }
+                                            special.intervals.removeAll { $0.id == intervalBinding.wrappedValue.id }
                                         } label: {
                                             Image(systemName: "trash")
                                                 .font(.caption)
