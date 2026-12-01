@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import PhotosUI
 
 private enum ListsTab: String, CaseIterable, Identifiable {
     case wishlist = "Wishlist"
@@ -27,6 +29,8 @@ struct ListsView: View {
     @State private var showingShoppingAdd = false
     @State private var showingPriceAdd = false
     @State private var showingLogin = false
+    @State private var photoTarget: WishlistItem?
+    @State private var spendTarget: ShoppingListItem?
 
     var body: some View {
         NavigationStack {
@@ -84,6 +88,14 @@ struct ListsView: View {
             .sheet(isPresented: $showingLogin) {
                 LoginView()
                     .environmentObject(session)
+            }
+            .sheet(item: $photoTarget) { item in
+                WishlistPhotoSheet(item: item)
+                    .environmentObject(store)
+            }
+            .sheet(item: $spendTarget) { item in
+                LogSpendView(item: item)
+                    .environmentObject(store)
             }
             .task {
                 if session.isLoggedIn {
@@ -144,6 +156,10 @@ struct ListsView: View {
                 }
                 .buttonStyle(.plain)
 
+                WishlistThumbnail(item: item) {
+                    photoTarget = item
+                }
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.title)
                         .font(.headline)
@@ -162,6 +178,16 @@ struct ListsView: View {
                 }
 
                 Spacer()
+
+                Button {
+                    photoTarget = item
+                } label: {
+                    Image(systemName: item.photoPath == nil ? "camera.badge.ellipsis" : "photo")
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.photoPath == nil ? "Add photo" : "Change photo")
 
                 Button(role: .destructive) {
                     Task { await store.deleteWishlistItem(item) }
@@ -216,24 +242,41 @@ struct ListsView: View {
     }
 
     private var shoppingTotal: some View {
-        let items = store.shoppingList.filter { !$0.isChecked }
-        let total = items.compactMap(\.lineTotal).reduce(0, +)
-        let currency = items.first?.currency ?? "USD"
+        let remaining = store.shoppingList.filter { !$0.isChecked }
+        let purchased = store.shoppingList.filter { $0.isChecked }
+        let remainingTotal = remaining.compactMap(\.lineTotal).reduce(0, +)
+        let spentTotal = purchased.compactMap(\.spentTotal).reduce(0, +)
+        let currency = store.shoppingList.first?.currency ?? "USD"
 
         return TTCard {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Estimated total")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Estimated left")
+                            .font(.caption)
+                            .foregroundStyle(TTTheme.subtleInk)
+                        Text(MoneyFormat.text(remainingTotal, currency: currency))
+                            .font(.title3.bold())
+                            .foregroundStyle(TTTheme.ink)
+                    }
+                    Spacer()
+                    Text("\(remaining.count) item\(remaining.count == 1 ? "" : "s") left")
                         .font(.caption)
                         .foregroundStyle(TTTheme.subtleInk)
-                    Text(MoneyFormat.text(total, currency: currency))
-                        .font(.title3.bold())
-                        .foregroundStyle(TTTheme.ink)
                 }
-                Spacer()
-                Text("\(items.count) item\(items.count == 1 ? "" : "s") left")
-                    .font(.caption)
-                    .foregroundStyle(TTTheme.subtleInk)
+
+                if !purchased.isEmpty {
+                    Divider()
+                    HStack {
+                        Text("Spent")
+                            .font(.caption)
+                            .foregroundStyle(TTTheme.subtleInk)
+                        Spacer()
+                        Text(MoneyFormat.text(spentTotal, currency: currency))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(TTTheme.accent)
+                    }
+                }
             }
         }
     }
@@ -263,9 +306,30 @@ struct ListsView: View {
                     }
                     .font(.caption)
                     .foregroundStyle(TTTheme.subtleInk)
+
+                    if let actual = item.actualPrice {
+                        Text("Spent \(MoneyFormat.text(actual, currency: item.currency))")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.accent)
+                        if let shop = item.shopName, !shop.isEmpty {
+                            Text(shop)
+                                .font(.caption2)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+                    }
                 }
 
                 Spacer()
+
+                Button {
+                    spendTarget = item
+                } label: {
+                    Image(systemName: item.actualPrice == nil ? "dollarsign.circle" : "dollarsign.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(TTTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Log amount spent")
 
                 Button(role: .destructive) {
                     Task { await store.deleteShoppingItem(item) }
@@ -358,6 +422,233 @@ struct ListsView: View {
     }
 }
 
+private struct WishlistThumbnail: View {
+    let item: WishlistItem
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            Group {
+                if let url = item.photoURL {
+                    AsyncImage(url: url) { image in
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    } placeholder: {
+                        ProgressView()
+                    }
+                } else {
+                    ZStack {
+                        TTTheme.accentSoft
+                        Image(systemName: "photo")
+                            .foregroundStyle(TTTheme.accent)
+                    }
+                }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.photoPath == nil ? "Add photo" : "Change photo")
+    }
+}
+
+private struct WishlistPhotoSheet: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let item: WishlistItem
+
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var image: UIImage?
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TTSectionHeader(title: "Reference photo", subtitle: item.title)
+
+                            PhotosPicker(selection: $pickerItem,
+                                         matching: .images,
+                                         photoLibrary: .shared()) {
+                                Label(image == nil ? "Choose Photo" : "Change Photo",
+                                      systemImage: "photo.on.rectangle.angled")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(TTSecondaryButtonStyle())
+
+                            if let image {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(maxHeight: 300)
+                                    .frame(maxWidth: .infinity)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            } else if let url = item.photoURL {
+                                AsyncImage(url: url) { loaded in
+                                    loaded
+                                        .resizable()
+                                        .scaledToFit()
+                                } placeholder: {
+                                    ProgressView()
+                                }
+                                .frame(maxHeight: 300)
+                                .frame(maxWidth: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                        }
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        Task { await save() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isSaving {
+                                ProgressView().tint(.white)
+                            }
+                            Text("Save Photo")
+                        }
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                    .disabled(image == nil || isSaving)
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Wishlist Photo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .onChange(of: pickerItem) { _, newItem in
+                Task {
+                    guard let data = try? await newItem?.loadTransferable(type: Data.self),
+                          let loaded = UIImage(data: data) else {
+                        return
+                    }
+                    await MainActor.run {
+                        image = loaded
+                    }
+                }
+            }
+        }
+    }
+
+    private func save() async {
+        guard let image else { return }
+        isSaving = true
+        let success = await store.setWishlistPhoto(item, image: image)
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't save that photo."
+        }
+    }
+}
+
+private struct LogSpendView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let item: ShoppingListItem
+
+    @State private var amount: String
+    @State private var shopName: String
+    @State private var note: String
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(item: ShoppingListItem) {
+        self.item = item
+        _amount = State(initialValue: item.actualPrice.map { String(format: "%.2f", $0) } ?? "")
+        _shopName = State(initialValue: item.shopName ?? "")
+        _note = State(initialValue: item.purchaseNote ?? "")
+    }
+
+    var body: some View {
+        ListEditorShell(title: "Log Spend",
+                        isSaving: isSaving,
+                        canSave: parsedAmount != nil,
+                        onSave: { Task { await save() } }) {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TTSectionHeader(title: item.title,
+                                    subtitle: "How much did you actually spend?")
+
+                    HStack(spacing: 8) {
+                        TextField("Amount", text: $amount)
+                            .keyboardType(.decimalPad)
+                            .padding(12)
+                            .background(TTTheme.canvas.opacity(0.65),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(item.currency)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    TextField("Shop (optional)", text: $shopName)
+                        .textInputAutocapitalization(.words)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    TextField("Note (optional)", text: $note, axis: .vertical)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var parsedAmount: Double? {
+        Double(amount.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func save() async {
+        guard let parsedAmount else { return }
+        isSaving = true
+        let success = await store.recordShoppingSpend(
+            item,
+            amount: parsedAmount,
+            shopName: shopName,
+            note: note
+        )
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't save that amount."
+        }
+    }
+}
+
 private struct AddWishlistItemView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
@@ -366,6 +657,8 @@ private struct AddWishlistItemView: View {
     @State private var note = ""
     @State private var targetPrice = ""
     @State private var categoryID: String?
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var image: UIImage?
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -399,6 +692,28 @@ private struct AddWishlistItemView: View {
                         .background(TTTheme.canvas.opacity(0.65),
                                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
+                    PhotosPicker(selection: $pickerItem,
+                                 matching: .images,
+                                 photoLibrary: .shared()) {
+                        Label(image == nil ? "Add reference photo" : "Change photo",
+                              systemImage: "photo.on.rectangle.angled")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
+
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 220)
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                            )
+                    }
+
                     categoryPicker
                 }
             }
@@ -407,6 +722,17 @@ private struct AddWishlistItemView: View {
                 Text(errorMessage)
                     .font(.footnote)
                     .foregroundStyle(.red)
+            }
+        }
+        .onChange(of: pickerItem) { _, newItem in
+            Task {
+                guard let data = try? await newItem?.loadTransferable(type: Data.self),
+                      let loaded = UIImage(data: data) else {
+                    return
+                }
+                await MainActor.run {
+                    image = loaded
+                }
             }
         }
     }
@@ -432,6 +758,17 @@ private struct AddWishlistItemView: View {
 
     private func save() async {
         isSaving = true
+
+        var photoPath: String?
+        if let image {
+            photoPath = await store.uploadWishlistPhoto(image)
+            if photoPath == nil {
+                isSaving = false
+                errorMessage = store.listsError ?? "Couldn't upload that photo."
+                return
+            }
+        }
+
         let price = Double(targetPrice.replacingOccurrences(of: ",", with: "."))
         let success = await store.addWishlistItem(
             title: title,
@@ -439,7 +776,8 @@ private struct AddWishlistItemView: View {
             categoryID: categoryID,
             shopID: nil,
             targetPrice: price,
-            currency: Locale.current.currency?.identifier ?? "USD"
+            currency: Locale.current.currency?.identifier ?? "USD",
+            photoPath: photoPath
         )
         isSaving = false
 

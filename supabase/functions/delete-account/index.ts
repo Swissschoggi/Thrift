@@ -37,10 +37,19 @@ Deno.serve(async (req: Request) => {
     .select("storage_path")
     .eq("user_id", data.user.id);
 
-  if (photos?.length) {
-    await admin.storage
-      .from("shop-photos")
-      .remove(photos.map((photo: { storage_path: string }) => photo.storage_path));
+  const { data: wishlistPhotos } = await admin
+    .from("wishlist_items")
+    .select("photo_path")
+    .eq("user_id", data.user.id)
+    .not("photo_path", "is", null);
+
+  const storagePaths = [
+    ...(photos ?? []).map((photo: { storage_path: string }) => photo.storage_path),
+    ...(wishlistPhotos ?? []).map((item: { photo_path: string | null }) => item.photo_path),
+  ].filter((path): path is string => Boolean(path));
+
+  if (storagePaths.length) {
+    await admin.storage.from("shop-photos").remove(storagePaths);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);

@@ -24,3 +24,4 @@ supabase/migrations/0011_photo_social.sql
 supabase/migrations/0012_boards_pinterest.sql
 supabase/migrations/0013_wishlist_prices.sql
 supabase/migrations/0014_pinterest_connected_invoker.sql
+supabase/migrations/0017_list_extras.sql

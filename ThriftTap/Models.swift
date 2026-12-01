@@ -447,8 +447,21 @@ struct WishlistItem: Identifiable, Hashable, Sendable {
     var targetPrice: Double?
     var currency: String
     var isFulfilled: Bool
+    var photoPath: String?
     let createdAt: Date
     var updatedAt: Date
+
+    var photoURL: URL? {
+        guard let photoPath, !photoPath.isEmpty else { return nil }
+        let encoded = photoPath
+            .split(separator: "/", omittingEmptySubsequences: false)
+            .map {
+                String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
+                    ?? String($0)
+            }
+            .joined(separator: "/")
+        return URL(string: "\(SupabaseConfig.projectURL)/storage/v1/object/public/shop-photos/\(encoded)")
+    }
 }
 
 struct ShoppingListItem: Identifiable, Hashable, Sendable {
@@ -460,8 +473,16 @@ struct ShoppingListItem: Identifiable, Hashable, Sendable {
     var estimatedPrice: Double?
     var currency: String
     var isChecked: Bool
+    var actualPrice: Double?
+    var spentAt: Date?
+    var shopName: String?
+    var purchaseNote: String?
     let createdAt: Date
     var updatedAt: Date
+
+    var spentTotal: Double? {
+        actualPrice ?? lineTotal
+    }
 
     var lineTotal: Double? {
         guard let estimatedPrice else { return nil }

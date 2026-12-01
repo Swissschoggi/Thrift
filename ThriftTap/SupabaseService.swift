@@ -749,7 +749,8 @@ final class SupabaseService: @unchecked Sendable {
                          categoryID: String?,
                          shopID: String?,
                          targetPrice: Double?,
-                         currency: String) async throws -> RemoteWishlistItem {
+                         currency: String,
+                         photoPath: String?) async throws -> RemoteWishlistItem {
         let token = try await authorizedToken()
         var request = try makeRequest(path: "rest/v1/wishlist_items",
                                       queryItems: [],
@@ -763,7 +764,8 @@ final class SupabaseService: @unchecked Sendable {
                             categoryID: categoryID,
                             shopID: shopID,
                             targetPrice: targetPrice,
-                            currency: currency)
+                            currency: currency,
+                            photoPath: photoPath)
         )
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -781,8 +783,21 @@ final class SupabaseService: @unchecked Sendable {
                             body: ["is_fulfilled": fulfilled])
     }
 
-    func deleteWishlistItem(id: String) async throws {
-        try await deleteRow(path: "rest/v1/wishlist_items", id: id)
+    func deleteWishlistItem(id: String, photoPath: String?) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/wishlist_items",
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(id)")],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+
+        if let photoPath {
+            try? await deleteStorageObject(path: photoPath, token: token)
+        }
     }
 
     func fetchShoppingList() async throws -> [RemoteShoppingItem] {
@@ -915,6 +930,61 @@ final class SupabaseService: @unchecked Sendable {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response: response, data: data)
+    }
+
+    // MARK: - Wishlist photos & shopping spend
+
+    func uploadWishlistPhoto(jpegData: Data) async throws -> String {
+        let token = try await authorizedToken()
+        guard let userID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        let storagePath = "\(userID.uuidString.lowercased())/wishlist/\(UUID().uuidString.lowercased()).jpg"
+        guard let url = URL(
+            string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(storagePath)"
+        ) else {
+            throw SupabaseError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.setValue("false", forHTTPHeaderField: "x-upsert")
+        request.httpBody = jpegData
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        return storagePath
+    }
+
+    func updateWishlistPhoto(id: String, photoPath: String?) async throws {
+        try await patchRows(path: "rest/v1/wishlist_items",
+                            id: id,
+                            body: ["photo_path": photoPath ?? NSNull()])
+    }
+
+    func recordShoppingSpend(id: String,
+                             amount: Double,
+                             shopName: String?,
+                             note: String?,
+                             spentAt: Date) async throws {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        try await patchRows(
+            path: "rest/v1/shopping_list_items",
+            id: id,
+            body: [
+                "actual_price": amount,
+                "shop_name": shopName ?? NSNull(),
+                "purchase_note": note ?? NSNull(),
+                "spent_at": formatter.string(from: spentAt),
+                "is_checked": true
+            ]
+        )
     }
 
     func deleteAccount() async throws {
@@ -1091,6 +1161,17 @@ extension PhotoReport {
 }
 
 private enum SupabaseTimestamp {
+    static func parseOptional(_ value: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) {
+            return date
+        }
+
+        let standard = ISO8601DateFormatter()
+        return standard.date(from: value)
+    }
+
     static func parse(_ value: String?) -> Date {
         guard let value else { return Date() }
 
@@ -1225,6 +1306,7 @@ struct RemoteWishlistItem: Codable, Identifiable, Sendable {
     let targetPrice: Double?
     let currency: String?
     let isFulfilled: Bool?
+    let photoPath: String?
     let createdAt: String?
     let updatedAt: String?
 
@@ -1235,6 +1317,7 @@ struct RemoteWishlistItem: Codable, Identifiable, Sendable {
         case shopID = "shop_id"
         case targetPrice = "target_price"
         case isFulfilled = "is_fulfilled"
+        case photoPath = "photo_path"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -1252,6 +1335,7 @@ extension WishlistItem {
             targetPrice: remote.targetPrice,
             currency: remote.currency ?? "USD",
             isFulfilled: remote.isFulfilled ?? false,
+            photoPath: remote.photoPath,
             createdAt: SupabaseTimestamp.parse(remote.createdAt),
             updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
         )
@@ -1267,6 +1351,10 @@ struct RemoteShoppingItem: Codable, Identifiable, Sendable {
     let estimatedPrice: Double?
     let currency: String?
     let isChecked: Bool?
+    let actualPrice: Double?
+    let spentAt: String?
+    let shopName: String?
+    let purchaseNote: String?
     let createdAt: String?
     let updatedAt: String?
 
@@ -1276,6 +1364,10 @@ struct RemoteShoppingItem: Codable, Identifiable, Sendable {
         case categoryID = "category_id"
         case estimatedPrice = "estimated_price"
         case isChecked = "is_checked"
+        case actualPrice = "actual_price"
+        case spentAt = "spent_at"
+        case shopName = "shop_name"
+        case purchaseNote = "purchase_note"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -1292,6 +1384,10 @@ extension ShoppingListItem {
             estimatedPrice: remote.estimatedPrice,
             currency: remote.currency ?? "USD",
             isChecked: remote.isChecked ?? false,
+            actualPrice: remote.actualPrice,
+            spentAt: remote.spentAt.flatMap { SupabaseTimestamp.parseOptional($0) },
+            shopName: remote.shopName,
+            purchaseNote: remote.purchaseNote,
             createdAt: SupabaseTimestamp.parse(remote.createdAt),
             updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
         )
@@ -1345,12 +1441,14 @@ private struct NewWishlistItem: Encodable {
     let shopID: String?
     let targetPrice: Double?
     let currency: String
+    let photoPath: String?
 
     enum CodingKeys: String, CodingKey {
         case title, note, currency
         case categoryID = "category_id"
         case shopID = "shop_id"
         case targetPrice = "target_price"
+        case photoPath = "photo_path"
     }
 }
 

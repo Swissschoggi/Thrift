@@ -1475,7 +1475,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                          categoryID: String?,
                          shopID: String?,
                          targetPrice: Double?,
-                         currency: String = "USD") async -> Bool {
+                         currency: String = "USD",
+                         photoPath: String? = nil) async -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             listsError = "Give the wishlist item a title."
@@ -1489,10 +1490,44 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 categoryID: categoryID,
                 shopID: shopID,
                 targetPrice: targetPrice,
-                currency: currency
+                currency: currency,
+                photoPath: photoPath
             )
             wishlist.insert(WishlistItem(remote: remote), at: 0)
             listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func uploadWishlistPhoto(_ image: UIImage) async -> String? {
+        guard let data = ImageProcessing.jpegData(from: image) else {
+            listsError = "That photo couldn't be prepared for upload."
+            return nil
+        }
+
+        do {
+            let path = try await SupabaseService.shared.uploadWishlistPhoto(jpegData: data)
+            listsError = nil
+            return path
+        } catch {
+            listsError = error.localizedDescription
+            return nil
+        }
+    }
+
+    @MainActor
+    func setWishlistPhoto(_ item: WishlistItem, image: UIImage) async -> Bool {
+        guard let path = await uploadWishlistPhoto(image) else { return false }
+
+        do {
+            try await SupabaseService.shared.updateWishlistPhoto(id: item.id, photoPath: path)
+            if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
+                wishlist[index].photoPath = path
+            }
             return true
         } catch {
             listsError = error.localizedDescription
@@ -1518,7 +1553,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @MainActor
     func deleteWishlistItem(_ item: WishlistItem) async {
         do {
-            try await SupabaseService.shared.deleteWishlistItem(id: item.id)
+            try await SupabaseService.shared.deleteWishlistItem(id: item.id, photoPath: item.photoPath)
             wishlist.removeAll { $0.id == item.id }
         } catch {
             listsError = error.localizedDescription
@@ -1566,6 +1601,44 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             listsError = nil
         } catch {
             listsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func recordShoppingSpend(_ item: ShoppingListItem,
+                             amount: Double,
+                             shopName: String?,
+                             note: String?) async -> Bool {
+        guard amount >= 0 else {
+            listsError = "Enter a valid amount."
+            return false
+        }
+
+        let trimmedShop = shopName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let spentAt = Date()
+
+        do {
+            try await SupabaseService.shared.recordShoppingSpend(
+                id: item.id,
+                amount: amount,
+                shopName: (trimmedShop?.isEmpty ?? true) ? nil : trimmedShop,
+                note: (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote,
+                spentAt: spentAt
+            )
+
+            if let index = shoppingList.firstIndex(where: { $0.id == item.id }) {
+                shoppingList[index].actualPrice = amount
+                shoppingList[index].spentAt = spentAt
+                shoppingList[index].shopName = (trimmedShop?.isEmpty ?? true) ? nil : trimmedShop
+                shoppingList[index].purchaseNote = (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote
+                shoppingList[index].isChecked = true
+            }
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
         }
     }
 
