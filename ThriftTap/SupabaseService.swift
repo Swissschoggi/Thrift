@@ -820,7 +820,12 @@ final class SupabaseService: @unchecked Sendable {
                          quantity: Int,
                          categoryID: String?,
                          estimatedPrice: Double?,
-                         currency: String) async throws -> RemoteShoppingItem {
+                         currency: String,
+                         actualPrice: Double? = nil,
+                         spentAt: Date? = nil,
+                         shopName: String? = nil,
+                         purchaseNote: String? = nil,
+                         isChecked: Bool = false) async throws -> RemoteShoppingItem {
         let token = try await authorizedToken()
         var request = try makeRequest(path: "rest/v1/shopping_list_items",
                                       queryItems: [],
@@ -833,7 +838,12 @@ final class SupabaseService: @unchecked Sendable {
                             quantity: quantity,
                             categoryID: categoryID,
                             estimatedPrice: estimatedPrice,
-                            currency: currency)
+                            currency: currency,
+                            actualPrice: actualPrice,
+                            spentAt: spentAt,
+                            shopName: shopName,
+                            purchaseNote: purchaseNote,
+                            isChecked: isChecked)
         )
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -1498,11 +1508,42 @@ private struct NewShoppingItem: Encodable {
     let categoryID: String?
     let estimatedPrice: Double?
     let currency: String
+    let actualPrice: Double?
+    let spentAt: Date?
+    let shopName: String?
+    let purchaseNote: String?
+    let isChecked: Bool
 
     enum CodingKeys: String, CodingKey {
         case title, quantity, currency
         case categoryID = "category_id"
         case estimatedPrice = "estimated_price"
+        case actualPrice = "actual_price"
+        case spentAt = "spent_at"
+        case shopName = "shop_name"
+        case purchaseNote = "purchase_note"
+        case isChecked = "is_checked"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(title, forKey: .title)
+        try container.encode(quantity, forKey: .quantity)
+        try container.encode(categoryID, forKey: .categoryID)
+        try container.encode(estimatedPrice, forKey: .estimatedPrice)
+        try container.encode(currency, forKey: .currency)
+        try container.encode(actualPrice, forKey: .actualPrice)
+        try container.encode(shopName, forKey: .shopName)
+        try container.encode(purchaseNote, forKey: .purchaseNote)
+        try container.encode(isChecked, forKey: .isChecked)
+
+        if let spentAt {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            try container.encode(formatter.string(from: spentAt), forKey: .spentAt)
+        } else {
+            try container.encodeNil(forKey: .spentAt)
+        }
     }
 }
 

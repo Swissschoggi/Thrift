@@ -5,9 +5,17 @@ import PhotosUI
 private enum ListsTab: String, CaseIterable, Identifiable {
     case wishlist = "Wishlist"
     case shopping = "Shopping"
-    case prices = "Prices"
+    case prices = "Price Log"
 
     var id: String { rawValue }
+
+    var subtitle: String {
+        switch self {
+        case .wishlist: return "Things you’re hunting for."
+        case .shopping: return "Planned buys and what you actually spent."
+        case .prices: return "Prices you saw in shops."
+        }
+    }
 }
 
 private enum MoneyFormat {
@@ -28,6 +36,7 @@ struct ListsView: View {
     @State private var showingWishlistAdd = false
     @State private var showingShoppingAdd = false
     @State private var showingPriceAdd = false
+    @State private var showingPurchaseAdd = false
     @State private var showingLogin = false
     @State private var photoTarget: WishlistItem?
     @State private var spendTarget: ShoppingListItem?
@@ -40,6 +49,13 @@ struct ListsView: View {
                                    title: { $0.rawValue })
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
+                    .padding(.bottom, 4)
+
+                Text(tab.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(TTTheme.subtleInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, 6)
 
                 if session.isLoggedIn {
@@ -83,6 +99,10 @@ struct ListsView: View {
             }
             .sheet(isPresented: $showingPriceAdd) {
                 AddPriceEntryView()
+                    .environmentObject(store)
+            }
+            .sheet(isPresented: $showingPurchaseAdd) {
+                LogPurchaseView()
                     .environmentObject(store)
             }
             .sheet(isPresented: $showingLogin) {
@@ -206,6 +226,14 @@ struct ListsView: View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 shoppingTotal
+
+                Button {
+                    showingPurchaseAdd = true
+                } label: {
+                    Label("Log a Purchase", systemImage: "dollarsign.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
 
                 if store.shoppingList.isEmpty {
                     TTEmptyState(icon: "cart",
@@ -699,6 +727,105 @@ private struct WishlistPhotoSheet: View {
         } catch {
             isSaving = false
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct LogPurchaseView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var title = ""
+    @State private var quantity = 1
+    @State private var amount = ""
+    @State private var shopName = ""
+    @State private var note = ""
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        ListEditorShell(title: "Log Purchase",
+                        isSaving: isSaving,
+                        canSave: !title.trimmed.isEmpty && parsedAmount != nil,
+                        onSave: { Task { await save() } }) {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TTSectionHeader(title: "What did you buy?",
+                                    subtitle: "This logs it as purchased and adds to your spent total")
+
+                    TextField("Item", text: $title)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    Stepper(value: $quantity, in: 1...99) {
+                        HStack {
+                            Text("Quantity")
+                            Spacer()
+                            Text("\(quantity)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(TTTheme.accent)
+                        }
+                        .font(.subheadline)
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField("Amount spent", text: $amount)
+                            .keyboardType(.decimalPad)
+                            .padding(12)
+                            .background(TTTheme.canvas.opacity(0.65),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(Locale.current.currency?.identifier ?? "USD")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    TextField("Shop (optional)", text: $shopName)
+                        .textInputAutocapitalization(.words)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    TextField("Note (optional)", text: $note, axis: .vertical)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var parsedAmount: Double? {
+        Double(amount.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func save() async {
+        guard let parsedAmount else { return }
+        isSaving = true
+
+        let success = await store.addShoppingPurchase(
+            title: title,
+            quantity: quantity,
+            amount: parsedAmount,
+            shopName: shopName,
+            note: note,
+            currency: Locale.current.currency?.identifier ?? "USD"
+        )
+
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't log that purchase."
         }
     }
 }

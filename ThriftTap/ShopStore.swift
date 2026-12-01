@@ -1602,7 +1602,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                          quantity: Int,
                          categoryID: String?,
                          estimatedPrice: Double?,
-                         currency: String = "USD") async -> Bool {
+                         currency: String = "USD",
+                         actualPrice: Double? = nil,
+                         spentAt: Date? = nil,
+                         shopName: String? = nil,
+                         purchaseNote: String? = nil,
+                         isChecked: Bool = false) async -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             listsError = "Give the shopping item a title."
@@ -1615,7 +1620,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 quantity: min(max(quantity, 1), 99),
                 categoryID: categoryID,
                 estimatedPrice: estimatedPrice,
-                currency: currency
+                currency: currency,
+                actualPrice: actualPrice,
+                spentAt: spentAt,
+                shopName: shopName,
+                purchaseNote: purchaseNote,
+                isChecked: isChecked
             )
             shoppingList.insert(ShoppingListItem(remote: remote), at: 0)
             listsError = nil
@@ -1624,6 +1634,27 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             listsError = error.localizedDescription
             return false
         }
+    }
+
+    @MainActor
+    func addShoppingPurchase(title: String,
+                             quantity: Int,
+                             amount: Double,
+                             shopName: String?,
+                             note: String?,
+                             currency: String = "USD") async -> Bool {
+        await addShoppingItem(
+            title: title,
+            quantity: quantity,
+            categoryID: nil,
+            estimatedPrice: nil,
+            currency: currency,
+            actualPrice: amount,
+            spentAt: Date(),
+            shopName: shopName?.trimmingCharacters(in: .whitespacesAndNewlines),
+            purchaseNote: note?.trimmingCharacters(in: .whitespacesAndNewlines),
+            isChecked: true
+        )
     }
 
     @MainActor
