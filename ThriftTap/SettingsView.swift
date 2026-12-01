@@ -92,6 +92,24 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Section("Community Reports") {
+                    HStack {
+                        Label(store.isLoadingReports ? "Loading reports…" : "Reports", systemImage: "text.bubble")
+                        Spacer()
+                        Text(store.reportSyncError == nil ? "Synced" : "Error")
+                            .font(.caption)
+                            .foregroundStyle(store.reportSyncError == nil ? .secondary : .red)
+                    }
+                    if let reportSyncError = store.reportSyncError {
+                        Text(reportSyncError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    Text("Your tags, amenities, rating, and price are shared anonymously to build community consensus. Filters use what most people report.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Data") {
                     if let exportURL {
                         ShareLink(item: exportURL) {
@@ -128,6 +146,9 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

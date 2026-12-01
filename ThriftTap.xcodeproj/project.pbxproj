@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D1E51A2B3C4D5E6F70819202 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E51A2B3C4D5E6F70819201 /* DesignSystem.swift */; };
 		16F62CA2278CF6CBFBCC3837 /* PassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0671FA8276A576A682C358 /* PassportView.swift */; };
 		1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */; };
 		1C0F32F7054448F25933D971 /* SavedAndCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */; };
@@ -30,6 +31,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		D1E51A2B3C4D5E6F70819201 /* DesignSystem.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		12A15E694A87E8AAFCF59634 /* ShopStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore.swift; sourceTree = "<group>"; };
 		2077414EE2D6361D8E2DAB4B /* AddShopView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AddShopView.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 				345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */,
 				12A15E694A87E8AAFCF59634 /* ShopStore.swift */,
 				FB252E1BF648D650DC51996F /* ThriftTapApp.swift */,
+				D1E51A2B3C4D5E6F70819201 /* DesignSystem.swift */,
 				26684939240CD0737EEACDC3 /* Assets.xcassets */,
 				6217D1B355C01AA88B843010 /* PlaceSearchService.swift */,
 				C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */,
@@ -196,6 +199,7 @@
 				1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */,
 				85B5A728939DCF708486941B /* ShopStore.swift in Sources */,
 				BFD48E329F00A12A3A91F7DD /* ThriftTapApp.swift in Sources */,
+				D1E51A2B3C4D5E6F70819202 /* DesignSystem.swift in Sources */,
 				4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */,
 				9DAC9CC927AE59E0693870CF /* LocationPickerView.swift in Sources */,
 				E1113067FCDEFA43F0837E36 /* AddShopView.swift in Sources */,

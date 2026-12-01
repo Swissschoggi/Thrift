@@ -290,6 +290,31 @@ struct Shop: Identifiable, Codable, Hashable {
     let address: String
     let phoneNumber: String?
     let websiteURLString: String?
+    let openingHours: String?
+    let scheduleNotes: String?
+    let publicNotes: String?
+
+    init(id: String,
+         name: String,
+         latitude: Double,
+         longitude: Double,
+         address: String,
+         phoneNumber: String? = nil,
+         websiteURLString: String? = nil,
+         openingHours: String? = nil,
+         scheduleNotes: String? = nil,
+         publicNotes: String? = nil) {
+        self.id = id
+        self.name = name
+        self.latitude = latitude
+        self.longitude = longitude
+        self.address = address
+        self.phoneNumber = phoneNumber
+        self.websiteURLString = websiteURLString
+        self.openingHours = openingHours
+        self.scheduleNotes = scheduleNotes
+        self.publicNotes = publicNotes
+    }
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -297,6 +322,47 @@ struct Shop: Identifiable, Codable, Hashable {
 
     func distance(from location: CLLocation) -> CLLocationDistance {
         CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
+    }
+}
+
+enum ShopClassifier {
+    private static let strongKeywords = [
+        "thrift", "second hand", "secondhand", "consignment", "charity shop",
+        "flea market", "flea", "goodwill", "good will", "salvation army",
+        "savers", "value village", "buffalo exchange", "plato's closet",
+        "platos closet", "crossroads trading", "housing works", "out of the closet",
+        "st. vincent", "st vincent", "oxfam", "barnardo", "sue ryder",
+        "opportunity shop", "op shop", "swap meet", "rummage sale", "estate sale"
+    ]
+
+    private static let mediumKeywords = [
+        "vintage", "antique", "resale", "re-sale", "used goods", "used clothing",
+        "used furniture", "used books", "used records", "consigned"
+    ]
+
+    private static let negativeKeywords = [
+        "restaurant", "cafe", "coffee", "bistro", "brewery", " pub", "pub ",
+        " bar", "bar ", " bank", "bank ", "pharmacy", "salon", " spa", "spa ",
+        " gym", "gym ", "fitness", "hotel", "motel", "school", "church",
+        "museum", "theater", "cinema", "dentist", "clinic", "grocery",
+        "supermarket", "hardware", "auto repair", "car wash"
+    ]
+
+    static func hasThriftSignal(_ text: String) -> Bool {
+        let haystack = text.lowercased()
+        return strongKeywords.contains { haystack.contains($0) }
+            || mediumKeywords.contains { haystack.contains($0) }
+    }
+
+    static func isEstablishedThrift(_ shop: Shop) -> Bool {
+        let haystack = (shop.name + " " + shop.address).lowercased()
+        if strongKeywords.contains(where: { haystack.contains($0) }) {
+            return true
+        }
+        if negativeKeywords.contains(where: { haystack.contains($0) }) {
+            return false
+        }
+        return mediumKeywords.contains { haystack.contains($0) }
     }
 }
 
@@ -335,5 +401,112 @@ extension Shop {
         let latitude = (coordinate.latitude * 10000).rounded() / 10000
         let longitude = (coordinate.longitude * 10000).rounded() / 10000
         return "\(name.lowercased())|\(latitude)|\(longitude)"
+    }
+}
+
+struct ShopReport: Identifiable, Hashable {
+    let id: String
+    let shopID: String
+    let deviceID: String?
+    let rating: Int?
+    let priceTier: ShopPriceTier?
+    let categories: [String]
+    let amenities: [String]
+}
+
+struct ShopConsensus {
+    private(set) var reportCount = 0
+
+    private var ratingValues: [Int] = []
+    private var priceValues: [ShopPriceTier] = []
+    private var categoryCounts: [String: Int] = [:]
+    private var amenityCounts: [String: Int] = [:]
+
+    var ratingCount: Int { ratingValues.count }
+
+    var ratingAverage: Double? {
+        guard !ratingValues.isEmpty else { return nil }
+        return Double(ratingValues.reduce(0, +)) / Double(ratingValues.count)
+    }
+
+    var ratingConfidence: Double {
+        Double(ratingValues.count) / Double(max(reportCount, 1))
+    }
+
+    var priceCount: Int { priceValues.count }
+
+    var dominantPriceTier: ShopPriceTier? {
+        guard !priceValues.isEmpty else { return nil }
+        let counts = Dictionary(grouping: priceValues, by: { $0 }).mapValues(\.count)
+        return counts.max { $0.value < $1.value }?.key
+    }
+
+    var priceConfidence: Double {
+        guard let dominantPriceTier else { return 0 }
+        return Double(priceValues.filter { $0 == dominantPriceTier }.count) / Double(max(priceValues.count, 1))
+    }
+
+    func categoryConfidence(_ id: String) -> Double {
+        Double(categoryCounts[id] ?? 0) / Double(max(reportCount, 1))
+    }
+
+    func amenityConfidence(_ id: String) -> Double {
+        Double(amenityCounts[id] ?? 0) / Double(max(reportCount, 1))
+    }
+
+    var topCategories: [(id: String, confidence: Double)] {
+        categoryCounts
+            .map { (id: $0.key, confidence: Double($0.value) / Double(max(reportCount, 1))) }
+            .sorted { $0.confidence > $1.confidence }
+    }
+
+    var topAmenities: [(id: String, confidence: Double)] {
+        amenityCounts
+            .map { (id: $0.key, confidence: Double($0.value) / Double(max(reportCount, 1))) }
+            .sorted { $0.confidence > $1.confidence }
+    }
+
+    mutating func add(_ report: ShopReport) {
+        let hasData = report.rating != nil
+            || report.priceTier != nil
+            || !report.categories.isEmpty
+            || !report.amenities.isEmpty
+        guard hasData else { return }
+
+        reportCount += 1
+        if let rating = report.rating {
+            ratingValues.append(min(max(rating, 1), 5))
+        }
+        if let priceTier = report.priceTier {
+            priceValues.append(priceTier)
+        }
+        for category in report.categories {
+            categoryCounts[category, default: 0] += 1
+        }
+        for amenity in report.amenities {
+            amenityCounts[amenity, default: 0] += 1
+        }
+    }
+}
+
+enum ShopIssueReason: String, CaseIterable, Identifiable {
+    case closed = "Permanently closed"
+    case wrongAddress = "Wrong address"
+    case wrongHours = "Wrong hours or dates"
+    case notThrift = "Not a thrift shop or flea market"
+    case duplicate = "Duplicate listing"
+    case other = "Something else"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .closed: return "lock.fill"
+        case .wrongAddress: return "mappin.slash"
+        case .wrongHours: return "clock.badge.exclamationmark"
+        case .notThrift: return "exclamationmark.triangle.fill"
+        case .duplicate: return "doc.on.doc.fill"
+        case .other: return "ellipsis.circle.fill"
+        }
     }
 }

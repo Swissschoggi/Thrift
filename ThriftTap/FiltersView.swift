@@ -19,141 +19,253 @@ struct FiltersView: View {
 
     private let distanceOptions = [1, 5, 10, 25, 50, 100]
 
-    private func amenityBinding(_ amenity: ShopAmenity) -> Binding<Bool> {
-        Binding(
-            get: { selectedAmenities.contains(amenity.id) },
-            set: { isOn in
-                if isOn {
-                    selectedAmenities.insert(amenity.id)
-                } else {
-                    selectedAmenities.remove(amenity.id)
-                }
-            }
-        )
-    }
-
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Sort") {
-                    Picker("Sort by", selection: $sort) {
-                        ForEach(ShopSort.allCases) { option in
-                            Text(option.rawValue).tag(option)
-                        }
+            ZStack {
+                TTBackground()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        sortSection
+                        categorySection
+                        distanceSection
+                        priceSection
+                        ratingSection
+                        amenitiesSection
+                        requirementsSection
+                        myShopsSection
+                        resetButton
                     }
-                }
-
-                Section("Category") {
-                    Picker("Category", selection: $selectedCategoryID) {
-                        Text("Any").tag(Optional<String>.none)
-                        ForEach(store.availableCategories) { category in
-                            Text("\(category.name) (\(store.shopCount(for: category)))")
-                                .tag(Optional(category.id))
-                        }
-                    }
-                }
-
-                Section("Distance") {
-                    Picker("Max distance", selection: $maxDistanceKm) {
-                        Text("Any").tag(0)
-                        ForEach(distanceOptions, id: \.self) { km in
-                            Text("\(km) km").tag(km)
-                        }
-                    }
-                }
-
-                Section("Price & Rating") {
-                    Picker("Price range", selection: $priceTier) {
-                        Text("Any").tag(Optional<ShopPriceTier>.none)
-                        ForEach(ShopPriceTier.allCases) { tier in
-                            Text("\(tier.symbol) \(tier.rawValue)").tag(Optional(tier))
-                        }
-                    }
-
-                    Picker("Minimum rating", selection: $minRating) {
-                        Text("Any").tag(0)
-                        ForEach(1...5, id: \.self) { value in
-                            Text("\(value)+ star\(value == 1 ? "" : "s")").tag(value)
-                        }
-                    }
-                }
-
-                Section("Amenities") {
-                    ForEach(ShopAmenity.presets) { amenity in
-                        Toggle(isOn: amenityBinding(amenity)) {
-                            Label(amenity.name, systemImage: amenity.icon)
-                        }
-                    }
-                }
-
-                Section("Requirements") {
-                    Toggle("Has phone number", isOn: $requirePhone)
-                    Toggle("Has website", isOn: $requireWebsite)
-                    Toggle("Only my added shops", isOn: $onlyCustom)
-                }
-
-                Section("My Shops") {
-                    Toggle("Only saved", isOn: $onlySaved)
-                    Toggle("Only visited", isOn: $onlyVisited)
-                    Toggle("Only in my trip", isOn: $onlyTrip)
-                }
-
-                Section {
-                    Button("Reset Filters", role: .destructive) {
-                        maxDistanceKm = 0
-                        requirePhone = false
-                        requireWebsite = false
-                        onlyCustom = false
-                        onlySaved = false
-                        onlyVisited = false
-                        onlyTrip = false
-                        sort = .distance
-                        minRating = 0
-                        priceTier = nil
-                        selectedAmenities = []
-                        selectedCategoryID = nil
-                    }
+                    .padding(18)
+                    .padding(.bottom, 110)
                 }
             }
             .navigationTitle("Filters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") {
-                        store.selectTag(selectedCategoryID)
-                        store.applyFilters(maxDistanceKm: maxDistanceKm,
-                                           requirePhone: requirePhone,
-                                           requireWebsite: requireWebsite,
-                                           onlyCustom: onlyCustom,
-                                           onlySaved: onlySaved,
-                                           onlyVisited: onlyVisited,
-                                           onlyTrip: onlyTrip,
-                                           sort: sort,
-                                           minRating: minRating,
-                                           priceTier: priceTier,
-                                           amenities: Array(selectedAmenities))
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
+                    Button("Close") { dismiss() }
+                        .foregroundStyle(TTTheme.accent)
                 }
             }
-            .onAppear {
-                maxDistanceKm = store.filterMaxDistanceKm
-                requirePhone = store.filterRequirePhone
-                requireWebsite = store.filterRequireWebsite
-                onlyCustom = store.filterOnlyCustom
-                onlySaved = store.filterOnlySaved
-                onlyVisited = store.filterOnlyVisited
-                onlyTrip = store.filterOnlyTrip
-                sort = store.sortOption
-                minRating = store.filterMinRating
-                priceTier = store.filterPriceTier
-                selectedAmenities = Set(store.filterAmenities)
-                selectedCategoryID = store.selectedTagID
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    apply()
+                } label: {
+                    Label("Apply Filters", systemImage: "slider.horizontal.3")
+                }
+                .buttonStyle(TTPrimaryButtonStyle())
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                .background(.ultraThinMaterial)
+            }
+            .onAppear(perform: load)
+        }
+    }
+
+    private var sortSection: some View {
+        card(title: "Sort", subtitle: "How results are ordered") {
+            TTSegmentedControl(items: ShopSort.allCases,
+                               selection: $sort,
+                               title: { $0.rawValue })
+        }
+    }
+
+    private var categorySection: some View {
+        card(title: "Reported Category", subtitle: "What most people report") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                TTPill("Any", isSelected: selectedCategoryID == nil) {
+                    selectCategory(nil)
+                }
+                ForEach(store.availableCategories) { category in
+                    let count = store.shopCount(for: category)
+                    TTPill(count > 0 ? "\(category.name) \(count)" : category.name,
+                           isSelected: selectedCategoryID == category.id) {
+                        selectCategory(selectedCategoryID == category.id ? nil : category.id)
+                    }
+                }
             }
         }
+    }
+
+    private var distanceSection: some View {
+        card(title: "Distance", subtitle: "Maximum distance from your search area") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                TTPill("Any", isSelected: maxDistanceKm == 0) {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                        maxDistanceKm = 0
+                    }
+                }
+                ForEach(distanceOptions, id: \.self) { km in
+                    TTPill("\(km) km", isSelected: maxDistanceKm == km) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                            maxDistanceKm = km
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var priceSection: some View {
+        card(title: "Price Range", subtitle: "Majority community report") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                TTPill("Any", isSelected: priceTier == nil) {
+                    selectPrice(nil)
+                }
+                ForEach(ShopPriceTier.allCases) { tier in
+                    TTPill("\(tier.symbol) \(tier.rawValue)", isSelected: priceTier == tier) {
+                        selectPrice(priceTier == tier ? nil : tier)
+                    }
+                }
+            }
+        }
+    }
+
+    private var ratingSection: some View {
+        card(title: "Minimum Rating", subtitle: "Average rating from community reports") {
+            HStack(spacing: 12) {
+                TTStarRating(rating: $minRating)
+                Spacer()
+                Text(minRating == 0 ? "Any" : "\(minRating)+")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(TTTheme.subtleInk)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+            }
+        }
+    }
+
+    private var amenitiesSection: some View {
+        card(title: "Reported Amenities", subtitle: "At least 50% of reports must agree") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(ShopAmenity.presets) { amenity in
+                    TTPill(amenity.name,
+                           systemImage: amenity.icon,
+                           isSelected: selectedAmenities.contains(amenity.id)) {
+                        Haptics.tap()
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                            if selectedAmenities.contains(amenity.id) {
+                                selectedAmenities.remove(amenity.id)
+                            } else {
+                                selectedAmenities.insert(amenity.id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var requirementsSection: some View {
+        card(title: "Requirements", subtitle: "Hard filters") {
+            VStack(spacing: 2) {
+                TTToggleRow(title: "Has phone number", systemImage: "phone", isOn: $requirePhone)
+                separator
+                TTToggleRow(title: "Has website", systemImage: "globe", isOn: $requireWebsite)
+                separator
+                TTToggleRow(title: "Only my added shops", systemImage: "person.crop.circle", isOn: $onlyCustom)
+            }
+        }
+    }
+
+    private var myShopsSection: some View {
+        card(title: "My Shops", subtitle: "Limit to your own activity") {
+            VStack(spacing: 2) {
+                TTToggleRow(title: "Only saved", systemImage: "heart", isOn: $onlySaved)
+                separator
+                TTToggleRow(title: "Only visited", systemImage: "mappin.circle", isOn: $onlyVisited)
+                separator
+                TTToggleRow(title: "Only in my trip", systemImage: "map", isOn: $onlyTrip)
+            }
+        }
+    }
+
+    private var resetButton: some View {
+        Button {
+            Haptics.tap()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                maxDistanceKm = 0
+                requirePhone = false
+                requireWebsite = false
+                onlyCustom = false
+                onlySaved = false
+                onlyVisited = false
+                onlyTrip = false
+                sort = .distance
+                minRating = 0
+                priceTier = nil
+                selectedAmenities = []
+                selectedCategoryID = nil
+            }
+        } label: {
+            Label("Reset All Filters", systemImage: "arrow.counterclockwise")
+        }
+        .buttonStyle(TTSecondaryButtonStyle())
+    }
+
+    private var separator: some View {
+        Rectangle()
+            .fill(TTTheme.stroke)
+            .frame(height: 1)
+    }
+
+    private func card<Content: View>(title: String,
+                                     subtitle: String,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: title, subtitle: subtitle)
+                content()
+            }
+        }
+    }
+
+    private func selectCategory(_ id: String?) {
+        Haptics.tap()
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+            selectedCategoryID = id
+        }
+    }
+
+    private func selectPrice(_ tier: ShopPriceTier?) {
+        Haptics.tap()
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+            priceTier = tier
+        }
+    }
+
+    private func load() {
+        maxDistanceKm = store.filterMaxDistanceKm
+        requirePhone = store.filterRequirePhone
+        requireWebsite = store.filterRequireWebsite
+        onlyCustom = store.filterOnlyCustom
+        onlySaved = store.filterOnlySaved
+        onlyVisited = store.filterOnlyVisited
+        onlyTrip = store.filterOnlyTrip
+        sort = store.sortOption
+        minRating = store.filterMinRating
+        priceTier = store.filterPriceTier
+        selectedAmenities = Set(store.filterAmenities)
+        selectedCategoryID = store.selectedTagID
+    }
+
+    private func apply() {
+        store.selectTag(selectedCategoryID)
+        store.applyFilters(maxDistanceKm: maxDistanceKm,
+                           requirePhone: requirePhone,
+                           requireWebsite: requireWebsite,
+                           onlyCustom: onlyCustom,
+                           onlySaved: onlySaved,
+                           onlyVisited: onlyVisited,
+                           onlyTrip: onlyTrip,
+                           sort: sort,
+                           minRating: minRating,
+                           priceTier: priceTier,
+                           amenities: Array(selectedAmenities))
+        Haptics.success()
+        dismiss()
     }
 }

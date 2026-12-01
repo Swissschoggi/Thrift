@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CoreLocation
+import UIKit
 
 struct AddShopView: View {
     let shopToEdit: Shop?
@@ -15,8 +16,12 @@ struct AddShopView: View {
     @State private var address: String
     @State private var phoneNumber: String
     @State private var website: String
+    @State private var openingHours: String
+    @State private var scheduleNotes: String
+    @State private var publicNotes: String
     @State private var coordinate: CLLocationCoordinate2D?
     @State private var selectedTagIDs: Set<String> = []
+    @State private var showingLocationPicker = false
 
     @State private var isResolving = false
     @State private var duplicate: Shop?
@@ -31,6 +36,9 @@ struct AddShopView: View {
         _address = State(initialValue: shopToEdit?.address ?? "")
         _phoneNumber = State(initialValue: shopToEdit?.phoneNumber ?? "")
         _website = State(initialValue: shopToEdit?.websiteURLString ?? "")
+        _openingHours = State(initialValue: shopToEdit?.openingHours ?? "")
+        _scheduleNotes = State(initialValue: shopToEdit?.scheduleNotes ?? "")
+        _publicNotes = State(initialValue: shopToEdit?.publicNotes ?? "")
         _coordinate = State(
             initialValue: shopToEdit.map {
                 CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
@@ -44,8 +52,7 @@ struct AddShopView: View {
                 searchBar
 
                 if isResolving {
-                    ProgressView("Looking up place…")
-                        .frame(maxWidth: .infinity)
+                    TTLoadingView(message: "Looking up place…")
                         .padding()
                 } else if !searchService.results.isEmpty {
                     resultsList
@@ -55,6 +62,8 @@ struct AddShopView: View {
                     selectedContent
                 }
             }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle(shopToEdit == nil ? "Add a Shop" : "Change Shop")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -65,6 +74,19 @@ struct AddShopView: View {
                     Button(shopToEdit == nil ? "Add" : "Save") { save() }
                         .disabled(!canSave)
                 }
+            }
+            .sheet(isPresented: $showingLocationPicker) {
+                LocationPickerView(
+                    coordinate: $coordinate,
+                    address: $address,
+                    initialCoordinate: store.searchCenter ?? store.userLocation?.coordinate,
+                    onSelect: { coordinate, label in
+                        self.coordinate = coordinate
+                        if address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            address = label
+                        }
+                    }
+                )
             }
             .alert("Shop may already exist", isPresented: $showingDuplicateAlert) {
                 Button("Add Anyway") { }
@@ -94,7 +116,7 @@ struct AddShopView: View {
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.brown)
+                .foregroundStyle(TTTheme.accent)
 
             TextField("Search for an existing place", text: Binding(
                 get: { searchService.query },
@@ -108,16 +130,17 @@ struct AddShopView: View {
                     searchService.clearResults()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(14)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
         )
         .padding()
     }
@@ -131,14 +154,14 @@ struct AddShopView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "mappin.circle.fill")
-                                .foregroundStyle(.brown)
+                                .foregroundStyle(TTTheme.accent)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(result.title)
                                     .font(.headline)
                                     .foregroundStyle(.primary)
                                 Text(result.subtitle)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TTTheme.subtleInk)
                                     .lineLimit(2)
                             }
                             Spacer()
@@ -161,16 +184,25 @@ struct AddShopView: View {
 
             Image(systemName: "mappin.and.ellipse")
                 .font(.system(size: 44))
-                .foregroundStyle(.brown)
+                .foregroundStyle(TTTheme.accent)
 
             Text("Choose a shop")
                 .font(.headline)
 
-            Text("Only places that already exist in Maps can be added. Search for a shop and select it from the results.")
+            Text("Search for an existing place, or pick a location on the map and add your own name, hours, and notes.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(TTTheme.subtleInk)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
+
+            Button {
+                Haptics.tap()
+                showingLocationPicker = true
+            } label: {
+                Label("Pick a Location on the Map", systemImage: "mappin.and.ellipse")
+            }
+            .buttonStyle(TTPrimaryButtonStyle())
+            .padding(.horizontal, 32)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -188,76 +220,80 @@ struct AddShopView: View {
     private var selectedContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(name)
-                        .font(.title3.bold())
-
-                    if !address.isEmpty {
-                        Label(address, systemImage: "mappin.and.ellipse")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !phoneNumber.isEmpty {
-                        Label(phoneNumber, systemImage: "phone")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !website.isEmpty {
-                        Label(website, systemImage: "globe")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                TTCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        TTSectionHeader(title: shopToEdit == nil ? "Shop details" : "Edit shop",
+                                        subtitle: "Name it, add hours, and share a public note")
+                        field("Name", text: $name)
+                        field("Address", text: $address)
+                        field("Phone", text: $phoneNumber, keyboard: .phonePad)
+                        field("Website", text: $website, keyboard: .URL)
+                        field("Opening hours", text: $openingHours, axis: .vertical)
+                        field("Dates / schedule", text: $scheduleNotes, axis: .vertical)
+                        field("Public note", text: $publicNotes, axis: .vertical)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(.separator.opacity(0.4))
-                )
 
-                Button {
-                    clearSelection()
-                } label: {
-                    Label("Choose a Different Place", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.subheadline)
+                HStack(spacing: 10) {
+                    Button {
+                        clearSelection()
+                    } label: {
+                        Label("Different Place", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
+
+                    Button {
+                        Haptics.tap()
+                        showingLocationPicker = true
+                    } label: {
+                        Label("Map", systemImage: "mappin.and.ellipse")
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
-                .buttonStyle(.bordered)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Categories")
-                        .font(.headline)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                TTCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        TTSectionHeader(title: "Categories")
+                        TTFlowLayout(spacing: 8, lineSpacing: 8) {
                             ForEach(store.availableCategories) { tag in
-                                let isSelected = selectedTagIDs.contains(tag.id)
-                                Button {
-                                    if isSelected {
-                                        selectedTagIDs.remove(tag.id)
-                                    } else {
-                                        selectedTagIDs.insert(tag.id)
+                                TTPill(tag.name, isSelected: selectedTagIDs.contains(tag.id)) {
+                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                        if selectedTagIDs.contains(tag.id) {
+                                            selectedTagIDs.remove(tag.id)
+                                        } else {
+                                            selectedTagIDs.insert(tag.id)
+                                        }
                                     }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                        Text(tag.name)
-                                    }
-                                    .font(.subheadline)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(isSelected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
-                                                in: Capsule())
-                                    .foregroundStyle(isSelected ? Color.brown : Color.primary)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
             }
             .padding()
+        }
+    }
+
+    private func field(_ title: String,
+                       text: Binding<String>,
+                       axis: Axis = .horizontal,
+                       keyboard: UIKeyboardType = .default) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.subtleInk)
+            TextField(title, text: text, axis: axis)
+                .keyboardType(keyboard)
+                .textInputAutocapitalization(axis == .vertical ? .sentences : .words)
+                .autocorrectionDisabled(axis == .horizontal)
+                .foregroundStyle(TTTheme.ink)
+                .padding(12)
+                .background(TTTheme.canvas.opacity(0.65),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                )
         }
     }
 
@@ -345,6 +381,9 @@ struct AddShopView: View {
         let trimmedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPhone = phoneNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedWebsite = website.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedHours = openingHours.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSchedule = scheduleNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPublicNotes = publicNotes.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let saved: Shop
         if let shopToEdit {
@@ -353,13 +392,19 @@ struct AddShopView: View {
                                            address: trimmedAddress,
                                            coordinate: coordinate,
                                            phoneNumber: trimmedPhone.isEmpty ? nil : trimmedPhone,
-                                           websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite)
+                                           websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite,
+                                           openingHours: trimmedHours.isEmpty ? nil : trimmedHours,
+                                           scheduleNotes: trimmedSchedule.isEmpty ? nil : trimmedSchedule,
+                                           publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes)
         } else {
             saved = store.addCustomShop(name: trimmedName,
                                         address: trimmedAddress,
                                         coordinate: coordinate,
                                         phoneNumber: trimmedPhone.isEmpty ? nil : trimmedPhone,
-                                        websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite)
+                                        websiteURLString: trimmedWebsite.isEmpty ? nil : trimmedWebsite,
+                                        openingHours: trimmedHours.isEmpty ? nil : trimmedHours,
+                                        scheduleNotes: trimmedSchedule.isEmpty ? nil : trimmedSchedule,
+                                        publicNotes: trimmedPublicNotes.isEmpty ? nil : trimmedPublicNotes)
         }
 
         for tag in store.availableCategories {
@@ -379,9 +424,13 @@ struct AddShopView: View {
         address = ""
         phoneNumber = ""
         website = ""
+        openingHours = ""
+        scheduleNotes = ""
+        publicNotes = ""
         coordinate = nil
         duplicate = nil
         errorMessage = nil
+        selectedTagIDs = []
         searchService.clearResults()
     }
 }

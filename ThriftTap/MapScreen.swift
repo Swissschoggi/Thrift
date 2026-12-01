@@ -42,7 +42,12 @@ struct MapScreen: View {
                     }
                 }
                 .padding(8)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
                 .padding(.horizontal)
                 .padding(.top, 8)
             }
@@ -54,9 +59,17 @@ struct MapScreen: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 54, height: 54)
-                        .background(.brown, in: Circle())
-                        .shadow(radius: 6, y: 2)
+                        .background(
+                            LinearGradient(colors: [TTTheme.accent, TTTheme.accentDeep],
+                                           startPoint: .topLeading,
+                                           endPoint: .bottomTrailing),
+                            in: Circle()
+                        )
+                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                        .shadow(color: TTTheme.accent.opacity(0.35), radius: 12, y: 6)
+                        .scaleEffect(1)
                 }
+                .buttonStyle(TTPressableStyle(scale: 0.9))
                 .padding(20)
                 .accessibilityLabel("Add shop")
             }
@@ -73,14 +86,20 @@ struct MapScreen: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .foregroundStyle(TTTheme.ink)
+                            .background(.regularMaterial, in: Capsule(style: .continuous))
                             .overlay(
-                                Capsule().strokeBorder(.separator.opacity(0.4))
+                                Capsule(style: .continuous)
+                                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
                             )
+                            .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
                     }
+                    .buttonStyle(TTPressableStyle(scale: 0.95))
                     .padding(.bottom, 24)
                 }
             }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

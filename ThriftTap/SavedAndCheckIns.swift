@@ -16,15 +16,23 @@ struct SavedView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            VStack(spacing: 0) {
+                if !store.savedShops.isEmpty {
+                    TTSearchField(placeholder: "Search saved shops", text: $searchText)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                }
+
+                Group {
                 if store.savedShops.isEmpty {
-                    ContentUnavailableView("No saved shops yet",
-                                            systemImage: "heart",
-                                            description: Text("Tap the heart on a shop to keep it here for later."))
+                    TTEmptyState(icon: "heart",
+                                 title: "No saved shops yet",
+                                 message: "Tap the heart on a shop to keep it here for later.")
                 } else if filteredShops.isEmpty {
-                    ContentUnavailableView("No matches",
-                                            systemImage: "magnifyingglass",
-                                            description: Text("No saved shops match \"\(searchText)\"."))
+                    TTEmptyState(icon: "magnifyingglass",
+                                 title: "No matches",
+                                 message: "No saved shops match \"\(searchText)\".")
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
@@ -37,8 +45,10 @@ struct SavedView: View {
                     }
                 }
             }
+            }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Saved")
-            .searchable(text: $searchText, prompt: "Search saved shops")
             .toolbar {
                 if !store.savedShops.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -72,15 +82,23 @@ struct CheckInsView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            VStack(spacing: 0) {
+                if !store.visits.isEmpty {
+                    TTSearchField(placeholder: "Search check-ins", text: $searchText)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                }
+
+                Group {
                 if store.visits.isEmpty {
-                    ContentUnavailableView("No check-ins yet",
-                                            systemImage: "mappin.circle",
-                                            description: Text("Visit a shop and check in to log it here."))
+                    TTEmptyState(icon: "mappin.circle",
+                                 title: "No check-ins yet",
+                                 message: "Visit a shop and check in to log it here.")
                 } else if filteredVisits.isEmpty {
-                    ContentUnavailableView("No matches",
-                                            systemImage: "magnifyingglass",
-                                            description: Text("No check-ins match \"\(searchText)\"."))
+                    TTEmptyState(icon: "magnifyingglass",
+                                 title: "No matches",
+                                 message: "No check-ins match \"\(searchText)\".")
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
@@ -124,8 +142,10 @@ struct CheckInsView: View {
                     }
                 }
             }
+            }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Check-ins")
-            .searchable(text: $searchText, prompt: "Search check-ins")
             .toolbar {
                 if !store.visits.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {

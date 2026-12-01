@@ -14,6 +14,10 @@ struct ShopRow: View {
         store.categories(for: shop)
     }
 
+    private var consensus: ShopConsensus {
+        store.consensus(for: shop)
+    }
+
     private var shareText: String {
         let query = shop.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? shop.name
         let maps = "https://maps.apple.com/?ll=\(shop.latitude),\(shop.longitude)&q=\(query)"
@@ -26,10 +30,11 @@ struct ShopRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.name)
                         .font(.headline)
+                        .foregroundStyle(TTTheme.ink)
                     if !shop.address.isEmpty {
                         Text(shop.address)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TTTheme.subtleInk)
                             .lineLimit(2)
                     }
                 }
@@ -53,7 +58,7 @@ struct ShopRow: View {
                 } label: {
                     Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                         .font(.title3)
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(TTTheme.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Directions to \(shop.name)")
@@ -63,7 +68,7 @@ struct ShopRow: View {
                 } label: {
                     Image(systemName: store.isSaved(shop) ? "heart.fill" : "heart")
                         .font(.title3)
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(TTTheme.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(store.isSaved(shop) ? "Remove from saved" : "Save shop")
@@ -73,13 +78,17 @@ struct ShopRow: View {
                 if !distanceText.isEmpty {
                     Label(distanceText, systemImage: "location")
                 }
-                if let rating = store.rating(for: shop) {
-                    Label("\(rating)/5", systemImage: "star.fill")
-                        .foregroundStyle(.brown)
+                if let rating = consensus.ratingAverage {
+                    Label(String(format: "%.1f", rating), systemImage: "star.fill")
+                        .foregroundStyle(TTTheme.accent)
                 }
-                if let tier = store.priceTier(for: shop) {
+                if let tier = consensus.dominantPriceTier {
                     Text(tier.symbol)
                         .fontWeight(.semibold)
+                }
+                if let hours = shop.openingHours, !hours.isEmpty {
+                    Label(hours, systemImage: "clock")
+                        .lineLimit(1)
                 }
                 if shop.phoneNumber != nil {
                     Label("Phone", systemImage: "phone")
@@ -89,19 +98,19 @@ struct ShopRow: View {
                 }
                 if store.isCheckedIn(shop) {
                     Label("Checked in", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(TTTheme.accent)
                 }
                 if store.isCustomShop(shop) {
                     Label("Added by you", systemImage: "person.crop.circle")
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(TTTheme.accent)
                 }
                 if store.isExternalShop(shop) {
                     Label("OSM", systemImage: "globe")
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(TTTheme.accent)
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(TTTheme.subtleInk)
 
             if !tags.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -111,19 +120,20 @@ struct ShopRow: View {
                                 .font(.caption2)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 3)
-                                .background(Color.brown.opacity(0.12), in: Capsule())
-                                .foregroundStyle(.secondary)
+                                .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                                .foregroundStyle(TTTheme.subtleInk)
                         }
                     }
                 }
             }
         }
-        .padding(14)
-        .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(15)
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
         )
+        .shadow(color: .black.opacity(0.06), radius: 14, x: 0, y: 8)
         .contextMenu {
             Button {
                 openDirections(mode: MKLaunchOptionsDirectionsModeDriving)

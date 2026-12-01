@@ -14,3 +14,5 @@ Payload/
 .build/
 supabase/migrations/0001_init.sql
 supabase/migrations/0002_lock_down.sql
+supabase/migrations/0003_shop_reports.sql
+.gitignore

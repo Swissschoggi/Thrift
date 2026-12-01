@@ -55,6 +55,8 @@ struct PassportView: View {
                 }
                 .padding()
             }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Passport")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -78,7 +80,7 @@ struct PassportView: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .fill(Color.brown.opacity(0.15))
+                    .fill(TTTheme.accentSoft)
                     .frame(width: 54, height: 54)
                 Text(initials)
                     .font(.headline)
@@ -90,7 +92,7 @@ struct PassportView: View {
                     .font(.headline)
                 Text("Level \(stats.levelIndex + 1) · \(stats.levelName)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             }
 
             Spacer()
@@ -107,10 +109,10 @@ struct PassportView: View {
             .accessibilityLabel("Edit name")
         }
         .padding()
-        .background(Color(UIColor.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
         )
     }
 
@@ -120,19 +122,19 @@ struct PassportView: View {
                 Text("PASSPORT")
                     .font(.caption.weight(.bold))
                     .tracking(2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
 
                 Text("\(stats.distinctVisited)")
                     .font(.system(size: 52, weight: .bold, design: .rounded))
 
                 Text(stats.distinctVisited == 1 ? "shop visited" : "shops visited")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
 
                 if let next = nextMilestone {
                     Text("\(next - stats.distinctVisited) to go for \(next)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
             }
 
@@ -140,10 +142,10 @@ struct PassportView: View {
 
             ZStack {
                 Circle()
-                    .stroke(Color.brown.opacity(0.15), lineWidth: 8)
+                    .stroke(TTTheme.accentSoft, lineWidth: 8)
                 Circle()
                     .trim(from: 0, to: CGFloat(milestoneProgress))
-                    .stroke(Color.brown, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(TTTheme.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int(milestoneProgress * 100))%")
                     .font(.caption.weight(.semibold))
@@ -152,7 +154,7 @@ struct PassportView: View {
             .frame(width: 84, height: 84)
         }
         .padding()
-        .background(Color.brown.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(TTTheme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var statsGrid: some View {
@@ -178,14 +180,14 @@ struct PassportView: View {
                 .font(.headline)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(TTTheme.subtleInk)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(Color(UIColor.systemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
         )
     }
 
@@ -197,7 +199,7 @@ struct PassportView: View {
                 Spacer()
                 Text("\(stats.points) XP")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             }
 
             ProgressView(value: stats.progressToNextLevel)
@@ -206,18 +208,18 @@ struct PassportView: View {
             if let next = stats.nextLevelThreshold {
                 Text("\(next - stats.points) XP to next level")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             } else {
                 Text("Max level reached")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             }
         }
         .padding()
-        .background(Color(UIColor.systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
         )
     }
 
@@ -229,7 +231,7 @@ struct PassportView: View {
                 Spacer()
                 Text("\(store.achievements.filter { $0.isEarned }.count)/\(store.achievements.count)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             }
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
@@ -237,7 +239,7 @@ struct PassportView: View {
                     VStack(spacing: 6) {
                         Image(systemName: achievement.icon)
                             .font(.title3)
-                            .foregroundStyle(achievement.isEarned ? Color.brown : Color.secondary)
+                            .foregroundStyle(achievement.isEarned ? TTTheme.accent : Color.secondary)
 
                         Text(achievement.name)
                             .font(.caption.weight(.semibold))
@@ -245,15 +247,15 @@ struct PassportView: View {
 
                         Text(achievement.detail)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TTTheme.subtleInk)
                             .multilineTextAlignment(.center)
 
                         ProgressView(value: achievement.progress)
-                            .tint(achievement.isEarned ? Color.brown : Color.secondary)
+                            .tint(achievement.isEarned ? TTTheme.accent : Color.secondary)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, minHeight: 118)
-                    .background(achievement.isEarned ? Color.brown.opacity(0.10) : Color.secondary.opacity(0.06),
+                    .background(achievement.isEarned ? TTTheme.accentSoft : Color.secondary.opacity(0.06),
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .opacity(achievement.isEarned ? 1 : 0.7)
                 }
@@ -269,7 +271,7 @@ struct PassportView: View {
             if store.activity.isEmpty {
                 Text("No activity yet. Save a shop or check in to get started.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             } else {
                 ForEach(store.activity.prefix(15)) { item in
                     HStack(alignment: .top, spacing: 10) {
@@ -282,14 +284,14 @@ struct PassportView: View {
                                 .font(.subheadline.weight(.medium))
                             Text(item.detail.map { "\(item.kind.title) · \($0)" } ?? item.kind.title)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(TTTheme.subtleInk)
                         }
 
                         Spacer()
 
                         Text(item.date.formatted(.relative(presentation: .named)))
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TTTheme.subtleInk)
                     }
                 }
             }
@@ -304,13 +306,13 @@ struct PassportView: View {
                 Spacer()
                 Text("\(store.customShops.count)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             }
 
             if store.customShops.isEmpty {
                 Text("Shops you add will appear here.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TTTheme.subtleInk)
             } else {
                 ForEach(store.customShops.prefix(5)) { shop in
                     HStack(spacing: 10) {
@@ -322,7 +324,7 @@ struct PassportView: View {
                             if !shop.address.isEmpty {
                                 Text(shop.address)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TTTheme.subtleInk)
                                     .lineLimit(1)
                             }
                         }

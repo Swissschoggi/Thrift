@@ -32,12 +32,12 @@ struct OnboardingView: View {
                     VStack(spacing: 18) {
                         Image(systemName: item.icon)
                             .font(.system(size: 64))
-                            .foregroundStyle(.brown)
+                            .foregroundStyle(TTTheme.accent)
                         Text(item.title)
                             .font(.title2.bold())
                         Text(item.body)
                             .font(.body)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TTTheme.subtleInk)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
                     }
@@ -48,22 +48,21 @@ struct OnboardingView: View {
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
             Button {
+                Haptics.tap()
                 if page < pages.count - 1 {
-                    withAnimation { page += 1 }
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+                        page += 1
+                    }
                 } else {
                     onFinish()
                 }
             } label: {
                 Text(page < pages.count - 1 ? "Continue" : "Get Started")
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(.brown, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .foregroundStyle(.white)
             }
+            .buttonStyle(TTPrimaryButtonStyle())
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
-        .background(Color(UIColor.systemBackground))
+        .background(TTBackground())
     }
 }

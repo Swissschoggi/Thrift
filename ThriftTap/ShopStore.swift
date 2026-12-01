@@ -44,6 +44,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var syncError: String?
     @Published private(set) var lastSyncedAt: Date?
 
+    @Published private(set) var communityReportsByShop: [String: [ShopReport]] = [:]
+    @Published private(set) var isLoadingReports = false
+    @Published private(set) var reportSyncError: String?
+    @Published private(set) var issueReportError: String?
+
     @Published private(set) var filterMaxDistanceKm = 0
     @Published private(set) var filterRequirePhone = false
     @Published private(set) var filterRequireWebsite = false
@@ -77,6 +82,20 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
     private var currentSearchID = UUID()
+
+    private var reportsLoadedIDs: Set<String> = []
+    private var reportsFetchToken = UUID()
+    private var pendingReportWorkItems: [String: DispatchWorkItem] = [:]
+    private let deviceIDKey = "thrifttap.v5.deviceID"
+
+    private lazy var deviceID: String = {
+        if let existing = UserDefaults.standard.string(forKey: deviceIDKey), !existing.isEmpty {
+            return existing
+        }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: deviceIDKey)
+        return id
+    }()
 
     private let savedKey = "thrifttap.v4.saved"
     private let visitsKey = "thrifttap.v4.visits"
@@ -247,11 +266,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
             var seen = Set<String>()
             let unique = collected.filter { seen.insert($0.id).inserted }
-            self.shops = unique.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
+            let established = unique.filter(ShopClassifier.isEstablishedThrift)
+            self.shops = established.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
+            self.syncReports(for: self.shops)
 
-            if unique.isEmpty {
+            if established.isEmpty {
                 self.errorMessage = failures.isEmpty
-                    ? "No thrift shops matched nearby."
+                    ? "No established thrift shops or flea markets matched nearby."
                     : "Couldn't reach the maps service. Check your connection and try again."
             }
         }
@@ -297,6 +318,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                         uniquingKeysWith: { $0 + $1 }
                     )
                     self.isLoadingExternal = false
+                    self.syncReports(for: self.externalShops)
                 }
             } catch {
                 await MainActor.run {
@@ -310,7 +332,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     var resolvedQueries: [String] {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.count >= 1 ? [text] : []
+        guard !text.isEmpty else { return [] }
+        if ShopClassifier.hasThriftSignal(text) {
+            return [text]
+        }
+        return [text, "\(text) thrift store"]
     }
 
     func runSearch(_ text: String) {
@@ -469,7 +495,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         if let selectedTagID,
            availableCategories.contains(where: { $0.id == selectedTagID }) {
-            merged = merged.filter { effectiveTagIDs(for: $0).contains(selectedTagID) }
+            merged = merged.filter { shop in
+                let consensus = consensus(for: shop)
+                if consensus.reportCount > 0 {
+                    return consensus.categoryConfidence(selectedTagID) >= 0.5
+                }
+                return effectiveTagIDs(for: shop).contains(selectedTagID)
+            }
         }
 
         if filterMaxDistanceKm > 0, let origin = searchOrigin {
@@ -483,14 +515,22 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             merged = merged.filter { $0.websiteURLString?.isEmpty == false }
         }
         if filterMinRating > 0 {
-            merged = merged.filter { (shopRatings[$0.id] ?? 0) >= filterMinRating }
+            merged = merged.filter { shop in
+                guard let average = consensus(for: shop).ratingAverage else { return false }
+                return average >= Double(filterMinRating)
+            }
         }
         if let filterPriceTier {
-            merged = merged.filter { shopPriceTiers[$0.id] == filterPriceTier }
+            merged = merged.filter { shop in
+                consensus(for: shop).dominantPriceTier == filterPriceTier
+            }
         }
         if !filterAmenities.isEmpty {
-            let required = Set(filterAmenities)
-            merged = merged.filter { required.isSubset(of: Set(shopAmenities[$0.id] ?? [])) }
+            merged = merged.filter { shop in
+                let consensus = consensus(for: shop)
+                guard consensus.reportCount > 0 else { return false }
+                return filterAmenities.allSatisfy { consensus.amenityConfidence($0) >= 0.5 }
+            }
         }
         if filterOnlyCustom {
             let customIDs = Set(customShops.map(\.id))
@@ -576,6 +616,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                     self.communityShops = shops.map { Shop(remote: $0) }
                     self.isSyncing = false
                     self.lastSyncedAt = Date()
+                    self.syncReports(for: self.communityShops)
                 }
             } catch {
                 await MainActor.run {
@@ -587,12 +628,146 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - Community reports
+
+    func consensus(for shop: Shop) -> ShopConsensus {
+        let categories = shopTags[shop.id] ?? []
+        let amenities = shopAmenities[shop.id] ?? []
+        let rating = shopRatings[shop.id]
+        let priceTier = shopPriceTiers[shop.id]
+        let hasLocalData = !categories.isEmpty
+            || !amenities.isEmpty
+            || rating != nil
+            || priceTier != nil
+
+        var result = ShopConsensus()
+        for report in communityReportsByShop[shop.id] ?? [] where report.deviceID != deviceID {
+            result.add(report)
+        }
+
+        if hasLocalData {
+            result.add(ShopReport(id: "local:\(shop.id)",
+                                  shopID: shop.id,
+                                  deviceID: deviceID,
+                                  rating: rating,
+                                  priceTier: priceTier,
+                                  categories: categories,
+                                  amenities: amenities))
+        }
+        return result
+    }
+
+    func syncReports(for shops: [Shop], force: Bool = false) {
+        guard SupabaseService.shared.isConfigured else { return }
+
+        var ids = Array(Set(shops.map(\.id))).filter { !$0.isEmpty }
+        if !force {
+            ids = ids.filter { !reportsLoadedIDs.contains($0) }
+        }
+        guard !ids.isEmpty else { return }
+
+        let token = UUID()
+        reportsFetchToken = token
+        isLoadingReports = true
+
+        Task { [weak self] in
+            do {
+                let reports = try await SupabaseService.shared.fetchReports(shopIDs: ids)
+                await MainActor.run {
+                    guard let self, self.reportsFetchToken == token else { return }
+                    var grouped: [String: [ShopReport]] = [:]
+                    for report in reports {
+                        grouped[report.shopID, default: []].append(ShopReport(remote: report))
+                    }
+                    for (shopID, items) in grouped {
+                        self.communityReportsByShop[shopID] = items
+                    }
+                    self.reportsLoadedIDs.formUnion(ids)
+                    self.isLoadingReports = false
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self, self.reportsFetchToken == token else { return }
+                    self.isLoadingReports = false
+                }
+            }
+        }
+    }
+
+    func reportIssue(for shop: Shop,
+                     reason: ShopIssueReason,
+                     note: String?,
+                     completion: ((Bool) -> Void)? = nil) {
+        guard SupabaseService.shared.isConfigured else {
+            issueReportError = "Data reports are unavailable right now."
+            completion?(false)
+            return
+        }
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reportNote = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        let device = deviceID
+        Task { [weak self] in
+            do {
+                try await SupabaseService.shared.submitIssueReport(shopID: shop.id,
+                                                                   shopName: shop.name,
+                                                                   deviceID: device,
+                                                                   reason: reason.rawValue,
+                                                                   note: reportNote)
+                await MainActor.run {
+                    self?.issueReportError = nil
+                    completion?(true)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.issueReportError = error.localizedDescription
+                    completion?(false)
+                }
+            }
+        }
+    }
+
+    private func scheduleReportSubmit(for shop: Shop) {
+        guard SupabaseService.shared.isConfigured else { return }
+
+        pendingReportWorkItems[shop.id]?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let report = NewShopReport(
+                shopID: shop.id,
+                shopName: shop.name,
+                deviceID: self.deviceID,
+                rating: self.shopRatings[shop.id],
+                priceTier: self.shopPriceTiers[shop.id]?.rawValue,
+                categories: Array(self.shopTags[shop.id] ?? []),
+                amenities: Array(self.shopAmenities[shop.id] ?? [])
+            )
+            Task {
+                do {
+                    try await SupabaseService.shared.submitReport(report)
+                    await MainActor.run {
+                        self.reportSyncError = nil
+                        self.syncReports(for: [shop], force: true)
+                    }
+                } catch {
+                    await MainActor.run {
+                        self.reportSyncError = error.localizedDescription
+                    }
+                }
+            }
+        }
+        pendingReportWorkItems[shop.id] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
     @discardableResult
     func addCustomShop(name: String,
                        address: String,
                        coordinate: CLLocationCoordinate2D,
                        phoneNumber: String?,
-                       websiteURLString: String?) -> Shop {
+                       websiteURLString: String?,
+                       openingHours: String? = nil,
+                       scheduleNotes: String? = nil,
+                       publicNotes: String? = nil) -> Shop {
         let shop = Shop(
             id: Shop.makeID(name: name, coordinate: coordinate),
             name: name,
@@ -600,11 +775,15 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             longitude: coordinate.longitude,
             address: address,
             phoneNumber: phoneNumber,
-            websiteURLString: websiteURLString
+            websiteURLString: websiteURLString,
+            openingHours: openingHours,
+            scheduleNotes: scheduleNotes,
+            publicNotes: publicNotes
         )
         customShops.removeAll { $0.id == shop.id }
         customShops.insert(shop, at: 0)
         persistCustomShops()
+        publishCustomShop(shop)
         recordActivity(.added, shop: shop, detail: nil)
         Haptics.success()
         return shop
@@ -616,7 +795,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                           address: String,
                           coordinate: CLLocationCoordinate2D,
                           phoneNumber: String?,
-                          websiteURLString: String?) -> Shop {
+                          websiteURLString: String?,
+                          openingHours: String? = nil,
+                          scheduleNotes: String? = nil,
+                          publicNotes: String? = nil) -> Shop {
         let updated = Shop(
             id: original.id,
             name: name,
@@ -624,7 +806,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             longitude: coordinate.longitude,
             address: address,
             phoneNumber: phoneNumber,
-            websiteURLString: websiteURLString
+            websiteURLString: websiteURLString,
+            openingHours: openingHours,
+            scheduleNotes: scheduleNotes,
+            publicNotes: publicNotes
         )
         if let index = customShops.firstIndex(where: { $0.id == original.id }) {
             customShops[index] = updated
@@ -633,9 +818,28 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         replaceShopReferences(id: original.id, with: updated)
         persistCustomShops()
+        publishCustomShop(updated)
         recordActivity(.updated, shop: updated, detail: nil)
         Haptics.success()
         return updated
+    }
+
+    private func publishCustomShop(_ shop: Shop) {
+        guard SupabaseService.shared.isConfigured else { return }
+        Task { [weak self] in
+            do {
+                try await SupabaseService.shared.upsertShop(shop)
+                await MainActor.run {
+                    guard let self else { return }
+                    self.communityShops.removeAll { $0.id == shop.id }
+                    self.communityShops.insert(shop, at: 0)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.reportSyncError = error.localizedDescription
+                }
+            }
+        }
     }
 
     func deleteCustomShop(_ shop: Shop) {
@@ -718,13 +922,26 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistShopTags()
         persistTaggedShops()
         Haptics.tap()
+        scheduleReportSubmit(for: shop)
     }
 
     func shopCount(for category: ShopTag) -> Int {
-        let known = Set(shopTags.keys).union(externalShopTags.keys)
-        return known.reduce(0) { count, shopID in
-            count + (effectiveTagIDs(forShopID: shopID).contains(category.id) ? 1 : 0)
+        allKnownShops.reduce(0) { count, shop in
+            let consensus = consensus(for: shop)
+            let matches: Bool
+            if consensus.reportCount > 0 {
+                matches = consensus.categoryConfidence(category.id) >= 0.5
+            } else {
+                matches = effectiveTagIDs(forShopID: shop.id).contains(category.id)
+            }
+            return count + (matches ? 1 : 0)
         }
+    }
+
+    private var allKnownShops: [Shop] {
+        var seen = Set<String>()
+        return (customShops + communityShops + externalShops + shops + taggedShops + savedShops + visits.map(\.shop))
+            .filter { seen.insert($0.id).inserted }
     }
 
     private func effectiveTagIDs(forShopID id: String) -> Set<String> {
@@ -752,6 +969,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         persistRatings()
         Haptics.tap()
+        scheduleReportSubmit(for: shop)
     }
 
     func amenities(for shop: Shop) -> [ShopAmenity] {
@@ -780,6 +998,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         persistAmenities()
         Haptics.tap()
+        scheduleReportSubmit(for: shop)
     }
 
     func priceTier(for shop: Shop) -> ShopPriceTier? {
@@ -795,6 +1014,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         persistPriceTiers()
         Haptics.tap()
+        scheduleReportSubmit(for: shop)
     }
 
     // MARK: - Progress
@@ -1091,6 +1311,14 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         externalFetchInFlightKey = nil
         externalRequestToken = UUID()
         isLoadingExternal = false
+        communityReportsByShop = [:]
+        reportsLoadedIDs = []
+        reportsFetchToken = UUID()
+        pendingReportWorkItems.values.forEach { $0.cancel() }
+        pendingReportWorkItems = [:]
+        reportSyncError = nil
+        issueReportError = nil
+        isLoadingReports = false
         selectedTagID = nil
         searchText = ""
         shops = []

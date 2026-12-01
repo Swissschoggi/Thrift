@@ -8,10 +8,16 @@ struct ShopDetailView: View {
     @Environment(\.openURL) private var openURL
     let shop: Shop
 
-    @State private var showingEdit = false
+    private enum DetailSheet: String, Identifiable {
+        case edit
+        case checkIn
+        case issue
+
+        var id: String { rawValue }
+    }
+
+    @State private var activeSheet: DetailSheet?
     @State private var showingDeleteConfirmation = false
-    @State private var showingCheckIn = false
-    @State private var checkInNote = ""
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -19,6 +25,10 @@ struct ShopDetailView: View {
 
     private var shopVisits: [Visit] {
         store.visits(for: current)
+    }
+
+    private var consensus: ShopConsensus {
+        store.consensus(for: current)
     }
 
     private var distanceText: String {
@@ -63,45 +73,53 @@ struct ShopDetailView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     header
                     mapPreview
-                    Divider()
                     info
-                    Divider()
+                    scheduleSection
+                    if let publicNotes = current.publicNotes, !publicNotes.isEmpty {
+                        section(title: "Public Notes") {
+                            Text(publicNotes)
+                                .font(.subheadline)
+                                .foregroundStyle(TTTheme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    consensusSection
                     categories
-                    Divider()
                     ratingSection
-                    Divider()
                     amenitiesSection
-                    Divider()
                     priceTierSection
-                    Divider()
                     notes
-                    Divider()
                     visitsSection
-                    Divider()
                     actions
                 }
-                .padding()
+                .padding(18)
+            }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .task {
+                store.syncReports(for: [current], force: true)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
-            .sheet(isPresented: $showingEdit) {
-                AddShopView(shopToEdit: current)
-            }
-            .alert("Check In", isPresented: $showingCheckIn) {
-                TextField("Note (optional)", text: $checkInNote)
-                Button("Check In") {
-                    store.checkIn(current, note: checkInNote)
-                    checkInNote = ""
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .edit:
+                    AddShopView(shopToEdit: current)
+                        .environmentObject(store)
+                case .checkIn:
+                    CheckInSheet(shop: current) { note in
+                        store.checkIn(current, note: note)
+                    }
+                case .issue:
+                    ShopIssueReportView(shop: current)
+                        .environmentObject(store)
                 }
-                Button("Cancel", role: .cancel) { checkInNote = "" }
-            } message: {
-                Text("Log a visit to \(current.name).")
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -120,7 +138,8 @@ struct ShopDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(current.name)
-                .font(.title2.bold())
+                .font(.system(.title2, design: .rounded).weight(.bold))
+                .foregroundStyle(TTTheme.ink)
             HStack(spacing: 10) {
                 if !distanceText.isEmpty {
                     Text(distanceText)
@@ -131,7 +150,7 @@ struct ShopDetailView: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(TTTheme.subtleInk)
         }
     }
 
@@ -142,7 +161,7 @@ struct ShopDetailView: View {
             longitudinalMeters: 900
         ))) {
             Marker(current.name, coordinate: current.coordinate)
-                .tint(.brown)
+                .tint(TTTheme.accent)
         }
         .frame(height: 150)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -154,69 +173,183 @@ struct ShopDetailView: View {
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(.thinMaterial, in: Capsule())
+                    .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+                    .overlay(Capsule(style: .continuous).strokeBorder(TTTheme.stroke))
             }
             .buttonStyle(.plain)
             .padding(8)
         }
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.separator.opacity(0.4))
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
                 .allowsHitTesting(false)
         )
     }
 
-    private var info: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !current.address.isEmpty {
-                Label(current.address, systemImage: "mappin.and.ellipse")
-            }
-            if let phone = current.phoneNumber, !phone.isEmpty {
-                Label(phone, systemImage: "phone")
-            }
-            if let host = websiteHost {
-                Label(host, systemImage: "globe")
-            }
-            if let last = shopVisits.first {
-                Label("Last visit \(last.date.formatted(date: .abbreviated, time: .shortened))",
-                      systemImage: "clock")
-            }
-            if store.isCustomShop(current) {
-                Label("Added by you", systemImage: "person.crop.circle")
-                    .foregroundStyle(.brown)
-            }
-            if store.isExternalShop(current) {
-                Label("Indexed from OpenStreetMap", systemImage: "globe")
-                    .foregroundStyle(.brown)
+    @ViewBuilder
+    private var scheduleSection: some View {
+        let hours = current.openingHours?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let schedule = current.scheduleNotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !hours.isEmpty || !schedule.isEmpty {
+            section(title: "Hours & Schedule") {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !hours.isEmpty {
+                        Label(hours, systemImage: "clock")
+                    }
+                    if !schedule.isEmpty {
+                        Label(schedule, systemImage: "calendar")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(TTTheme.ink)
             }
         }
-        .font(.subheadline)
+    }
+
+    private var info: some View {
+        section(title: "Details") {
+            VStack(alignment: .leading, spacing: 12) {
+                if !current.address.isEmpty {
+                    Label(current.address, systemImage: "mappin.and.ellipse")
+                }
+                if let phone = current.phoneNumber, !phone.isEmpty {
+                    Label(phone, systemImage: "phone")
+                }
+                if let host = websiteHost {
+                    Label(host, systemImage: "globe")
+                }
+                if let last = shopVisits.first {
+                    Label("Last visit \(last.date.formatted(date: .abbreviated, time: .shortened))",
+                          systemImage: "clock")
+                }
+                if store.isCustomShop(current) {
+                    Label("Added by you", systemImage: "person.crop.circle")
+                        .foregroundStyle(TTTheme.accent)
+                }
+                if store.isExternalShop(current) {
+                    Label("Indexed from OpenStreetMap", systemImage: "globe")
+                        .foregroundStyle(TTTheme.accent)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(TTTheme.ink)
+        }
+    }
+
+    private var consensusSection: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                TTSectionHeader(title: "What people report")
+                Spacer()
+                if store.isLoadingReports {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if consensus.reportCount > 0 {
+                    Text("\(consensus.reportCount) report\(consensus.reportCount == 1 ? "" : "s")")
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
+            }
+
+            if consensus.reportCount == 0 {
+                Text("No community reports yet. Your rating, price, categories, and amenities help the next thrifter.")
+                    .font(.subheadline)
+                    .foregroundStyle(TTTheme.subtleInk)
+            } else {
+                if let average = consensus.ratingAverage {
+                    consensusRow(title: "Rating",
+                                 value: String(format: "%.1f / 5", average),
+                                 confidence: consensus.ratingConfidence,
+                                 detail: "\(consensus.ratingCount) rating\(consensus.ratingCount == 1 ? "" : "s")")
+                }
+                if let tier = consensus.dominantPriceTier {
+                    consensusRow(title: "Price",
+                                 value: "\(tier.symbol) \(tier.rawValue)",
+                                 confidence: consensus.priceConfidence,
+                                 detail: "\(consensus.priceCount) price report\(consensus.priceCount == 1 ? "" : "s")")
+                }
+                if !consensus.topCategories.isEmpty {
+                    consensusChips(title: "Categories",
+                                   items: consensus.topCategories.prefix(4).map {
+                                       (name: categoryName($0.id), confidence: $0.confidence)
+                                   })
+                }
+                if !consensus.topAmenities.isEmpty {
+                    consensusChips(title: "Amenities",
+                                   items: consensus.topAmenities.prefix(4).map {
+                                       (name: amenityName($0.id), confidence: $0.confidence)
+                                   })
+                }
+            }
+            }
+        }
+    }
+
+    private func consensusRow(title: String,
+                              value: String,
+                              confidence: Double,
+                              detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                Text(value)
+                    .font(.subheadline)
+            }
+            TTConfidenceBar(value: confidence)
+            Text("\(Int((confidence * 100).rounded()))% agreement · \(detail)")
+                .font(.caption2)
+                .foregroundStyle(TTTheme.subtleInk)
+        }
+    }
+
+    private func consensusChips(title: String,
+                                items: [(name: String, confidence: Double)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        Text("\(item.name) \(Int((item.confidence * 100).rounded()))%")
+                            .font(.caption)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryName(_ id: String) -> String {
+        store.availableCategories.first { $0.id == id }?.name ?? id
+    }
+
+    private func amenityName(_ id: String) -> String {
+        ShopAmenity.presets.first { $0.id == id }?.name ?? id
+    }
+
+    private func section<Content: View>(title: String,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: title)
+                content()
+            }
+        }
     }
 
     private var categories: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Categories")
-                .font(.headline)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(store.availableCategories) { category in
-                        let selected = store.isTagged(current, with: category)
-                        Button {
+        section(title: "Your Categories") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(store.availableCategories) { category in
+                    TTPill(category.name, isSelected: store.isTagged(current, with: category)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
                             store.toggleTag(category, for: current)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                Text(category.name)
-                            }
-                            .font(.subheadline)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
-                                        in: Capsule())
-                            .foregroundStyle(selected ? Color.brown : Color.primary)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -224,56 +357,35 @@ struct ShopDetailView: View {
     }
 
     private var ratingSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Your Rating")
-                    .font(.headline)
+        section(title: "Your Rating") {
+            HStack(spacing: 12) {
+                TTStarRating(rating: Binding(
+                    get: { store.rating(for: current) ?? 0 },
+                    set: { store.setRating($0, for: current) }
+                ))
                 Spacer()
                 if let rating = store.rating(for: current) {
                     Text("\(rating)/5")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            HStack(spacing: 10) {
-                ForEach(1...5, id: \.self) { value in
-                    Button {
-                        let currentRating = store.rating(for: current) ?? 0
-                        store.setRating(currentRating == value ? 0 : value, for: current)
-                    } label: {
-                        Image(systemName: value <= (store.rating(for: current) ?? 0) ? "star.fill" : "star")
-                            .font(.title2)
-                            .foregroundStyle(.brown)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(value) star\(value == 1 ? "" : "s")")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
                 }
             }
         }
     }
 
     private var amenitiesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Amenities")
-                .font(.headline)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(ShopAmenity.presets) { amenity in
-                        let selected = store.hasAmenity(amenity, for: current)
-                        Button {
+        section(title: "Your Amenities") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(ShopAmenity.presets) { amenity in
+                    TTPill(amenity.name,
+                           systemImage: amenity.icon,
+                           isSelected: store.hasAmenity(amenity, for: current)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
                             store.toggleAmenity(amenity, for: current)
-                        } label: {
-                            Label(amenity.name, systemImage: amenity.icon)
-                                .font(.subheadline)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
-                                            in: Capsule())
-                                .foregroundStyle(selected ? Color.brown : Color.primary)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -281,51 +393,36 @@ struct ShopDetailView: View {
     }
 
     private var priceTierSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Price Range")
-                .font(.headline)
-
-            HStack(spacing: 8) {
+        section(title: "Your Price Range") {
+            TTFlowLayout(spacing: 8, lineSpacing: 8) {
                 ForEach(ShopPriceTier.allCases) { tier in
-                    let selected = store.priceTier(for: current) == tier
-                    Button {
-                        store.setPriceTier(selected ? nil : tier, for: current)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text(tier.symbol)
-                                .fontWeight(.bold)
-                            Text(tier.rawValue)
+                    TTPill("\(tier.symbol) \(tier.rawValue)",
+                           isSelected: store.priceTier(for: current) == tier) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                            store.setPriceTier(store.priceTier(for: current) == tier ? nil : tier,
+                                               for: current)
                         }
-                        .font(.subheadline)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(selected ? Color.brown.opacity(0.18) : Color.secondary.opacity(0.1),
-                                    in: Capsule())
-                        .foregroundStyle(selected ? Color.brown : Color.primary)
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
     }
 
     private var notes: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("My Notes")
-                .font(.headline)
-
+        section(title: "My Notes") {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: noteBinding)
                     .frame(minHeight: 90)
                     .scrollContentBackground(.hidden)
-                    .padding(6)
-                    .background(Color.secondary.opacity(0.08),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .foregroundStyle(TTTheme.ink)
+                    .padding(8)
+                    .background(TTTheme.canvas.opacity(0.65),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 if store.note(for: current).isEmpty {
                     Text("Add a note for your next visit…")
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 12)
+                        .foregroundStyle(TTTheme.subtleInk.opacity(0.6))
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 16)
                         .allowsHitTesting(false)
                 }
@@ -334,37 +431,29 @@ struct ShopDetailView: View {
     }
 
     private var visitsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Visits")
-                    .font(.headline)
-                Spacer()
-                if !shopVisits.isEmpty {
-                    Text("\(shopVisits.count)")
+        section(title: "Visits") {
+            VStack(alignment: .leading, spacing: 10) {
+                if shopVisits.isEmpty {
+                    Text("No visits yet. Check in when you stop by.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if shopVisits.isEmpty {
-                Text("No visits yet. Check in when you stop by.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(Array(shopVisits.prefix(3))) { visit in
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "mappin.circle.fill")
-                            .foregroundStyle(.brown)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(visit.date.formatted(date: .abbreviated, time: .shortened))
-                                .font(.subheadline)
-                            if let note = visit.note, !note.isEmpty {
-                                Text(note)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                        .foregroundStyle(TTTheme.subtleInk)
+                } else {
+                    ForEach(Array(shopVisits.prefix(3))) { visit in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "mappin.circle.fill")
+                                .foregroundStyle(TTTheme.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(visit.date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.subheadline)
+                                    .foregroundStyle(TTTheme.ink)
+                                if let note = visit.note, !note.isEmpty {
+                                    Text(note)
+                                        .font(.caption)
+                                        .foregroundStyle(TTTheme.subtleInk)
+                                }
                             }
+                            Spacer()
                         }
-                        Spacer()
                     }
                 }
             }
@@ -393,8 +482,7 @@ struct ShopDetailView: View {
                 Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.brown)
+            .buttonStyle(TTPrimaryButtonStyle())
 
             HStack(spacing: 10) {
                 Button {
@@ -404,17 +492,16 @@ struct ShopDetailView: View {
                           systemImage: store.isSaved(current) ? "heart.fill" : "heart")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(TTSecondaryButtonStyle())
 
                 Button {
-                    checkInNote = ""
-                    showingCheckIn = true
+                    activeSheet = .checkIn
                 } label: {
                     Label(store.isCheckedIn(current) ? "Check In Again" : "Check In",
                           systemImage: "mappin.circle")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(TTSecondaryButtonStyle())
             }
 
             HStack(spacing: 10) {
@@ -425,7 +512,7 @@ struct ShopDetailView: View {
                         Label("Call", systemImage: "phone.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
 
                 if let websiteURL {
@@ -433,7 +520,7 @@ struct ShopDetailView: View {
                         Label("Website", systemImage: "safari")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
 
                 if !current.address.isEmpty {
@@ -444,7 +531,7 @@ struct ShopDetailView: View {
                         Label("Copy", systemImage: "doc.on.doc")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
             }
 
@@ -456,24 +543,24 @@ struct ShopDetailView: View {
                           systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(TTSecondaryButtonStyle())
 
                 ShareLink(item: shareText) {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(TTSecondaryButtonStyle())
             }
 
             if store.isCustomShop(current) {
                 HStack(spacing: 10) {
                     Button {
-                        showingEdit = true
+                        activeSheet = .edit
                     } label: {
                         Label("Edit", systemImage: "pencil")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TTSecondaryButtonStyle())
 
                     Button(role: .destructive) {
                         showingDeleteConfirmation = true
@@ -481,9 +568,18 @@ struct ShopDetailView: View {
                         Label("Remove", systemImage: "trash")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
             }
+
+            Button {
+                Haptics.tap()
+                activeSheet = .issue
+            } label: {
+                Label("Report Wrong or Outdated Info", systemImage: "exclamationmark.bubble")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(TTSecondaryButtonStyle())
         }
     }
 
@@ -494,5 +590,155 @@ struct ShopDetailView: View {
         _ = item.openInMaps(launchOptions: [
             MKLaunchOptionsDirectionsModeKey: mode
         ])
+    }
+}
+
+private struct CheckInSheet: View {
+    let shop: Shop
+    let onCheckIn: (String?) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var note = ""
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                TTBackground()
+                VStack(alignment: .leading, spacing: 16) {
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TTSectionHeader(title: "Log a visit", subtitle: shop.name)
+                            TextField("Note (optional)", text: $note, axis: .vertical)
+                                .foregroundStyle(TTTheme.ink)
+                                .padding(12)
+                                .background(TTTheme.canvas.opacity(0.65),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                                )
+                        }
+                    }
+
+                    Button {
+                        Haptics.success()
+                        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        onCheckIn(trimmed.isEmpty ? nil : trimmed)
+                        dismiss()
+                    } label: {
+                        Label("Check In", systemImage: "mappin.circle.fill")
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+
+                    Spacer()
+                }
+                .padding(18)
+            }
+            .navigationTitle("Check In")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+private struct ShopIssueReportView: View {
+    @EnvironmentObject var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+    let shop: Shop
+
+    @State private var reason: ShopIssueReason = .closed
+    @State private var note = ""
+    @State private var showingResult = false
+    @State private var reportSucceeded = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                TTBackground()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        TTCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TTSectionHeader(title: "What's wrong?", subtitle: shop.name)
+                                ForEach(ShopIssueReason.allCases) { option in
+                                    Button {
+                                        Haptics.tap()
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                            reason = option
+                                        }
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Image(systemName: option.icon)
+                                                .foregroundStyle(reason == option ? TTTheme.accent : TTTheme.subtleInk)
+                                                .frame(width: 22)
+                                            Text(option.rawValue)
+                                                .foregroundStyle(TTTheme.ink)
+                                                .multilineTextAlignment(.leading)
+                                            Spacer()
+                                            Image(systemName: reason == option ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(reason == option ? TTTheme.accent : TTTheme.subtleInk)
+                                        }
+                                        .padding(.vertical, 7)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(TTPressableStyle(scale: 0.98))
+                                }
+                            }
+                        }
+
+                        TTCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TTSectionHeader(title: "Details", subtitle: "Optional")
+                                TextField("What should be corrected?", text: $note, axis: .vertical)
+                                    .foregroundStyle(TTTheme.ink)
+                                    .padding(12)
+                                    .background(TTTheme.canvas.opacity(0.65),
+                                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                                    )
+                            }
+                        }
+
+                        Button {
+                            Haptics.tap()
+                            store.reportIssue(for: shop, reason: reason, note: note) { success in
+                                reportSucceeded = success
+                                showingResult = true
+                            }
+                        } label: {
+                            Label("Send Report", systemImage: "paperplane.fill")
+                        }
+                        .buttonStyle(TTPrimaryButtonStyle())
+                    }
+                    .padding(18)
+                }
+            }
+            .navigationTitle("Report Data")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .alert(Text(reportSucceeded ? "Thanks" : "Couldn't Send"),
+                   isPresented: $showingResult) {
+                if reportSucceeded {
+                    Button("Done") { dismiss() }
+                } else {
+                    Button("OK", role: .cancel) { }
+                }
+            } message: {
+                Text(reportSucceeded
+                     ? "Your report helps keep ThriftTap accurate."
+                     : "Please check your connection and try again.")
+            }
+        }
     }
 }

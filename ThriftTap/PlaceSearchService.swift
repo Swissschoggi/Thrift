@@ -150,6 +150,19 @@ final class OpenStreetMapService {
             phoneNumber: firstValue(in: tags, keys: ["phone", "contact:phone"]),
             websiteURLString: firstValue(in: tags, keys: ["website", "contact:website", "url"])
         )
+
+        let resaleFriendlyTypes: Set<String> = [
+            "second_hand", "charity", "antiques", "flea_market", "consignment",
+            "vintage", "clothes", "books", "records", "furniture", "electronics",
+            "shoes", "bags", "jewelry", "toys"
+        ]
+        let shopType = tags["shop"] ?? ""
+        if tags["second_hand"] == "yes",
+           !resaleFriendlyTypes.contains(shopType),
+           !ShopClassifier.isEstablishedThrift(shop) {
+            return nil
+        }
+
         return OSMShopResult(shop: shop, categoryIDs: categoryIDs(for: tags))
     }
 

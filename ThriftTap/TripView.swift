@@ -12,32 +12,35 @@ struct TripView: View {
         NavigationStack {
             Group {
                 if store.tripShops.isEmpty {
-                    ContentUnavailableView {
-                        Label("No stops yet", systemImage: "map")
-                    } description: {
-                        Text("Add shops to your trip from any shop's detail screen or long-press menu.")
-                    }
+                    TTEmptyState(icon: "map",
+                                 title: "No stops yet",
+                                 message: "Add shops to your trip from any shop's detail screen or long-press menu.")
                 } else {
                     List {
                         ForEach(store.tripShops) { shop in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(shop.name)
                                     .font(.headline)
+                                    .foregroundStyle(TTTheme.ink)
                                 if !shop.address.isEmpty {
                                     Text(shop.address)
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(TTTheme.subtleInk)
                                 }
                                 Text(store.distanceText(for: shop))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TTTheme.subtleInk)
                             }
+                            .listRowBackground(TTTheme.paper)
                         }
                         .onMove(perform: store.moveTrip)
                         .onDelete(perform: delete)
                     }
+                    .scrollContentBackground(.hidden)
                 }
             }
+            .background(TTBackground())
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("My Trip")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -54,6 +57,7 @@ struct TripView: View {
                             ShareLink(item: shareText) {
                                 Label("Share", systemImage: "square.and.arrow.up")
                             }
+                            .buttonStyle(TTSecondaryButtonStyle())
                             Spacer()
                             Button {
                                 openInMaps()

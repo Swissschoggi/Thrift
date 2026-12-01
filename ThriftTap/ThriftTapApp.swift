@@ -14,22 +14,34 @@ struct ThriftTapApp: App {
 }
 
 struct RootTabView: View {
+    @State private var selection: TTAppTab = .discover
+
     var body: some View {
-        TabView {
+        TabView(selection: $selection) {
             DiscoverView()
-                .tabItem { Label("Discover", systemImage: "square.grid.2x2") }
+                .tag(TTAppTab.discover)
+                .toolbar(.hidden, for: .tabBar)
 
             MapScreen()
-                .tabItem { Label("Map", systemImage: "map") }
+                .tag(TTAppTab.map)
+                .toolbar(.hidden, for: .tabBar)
 
             PassportView()
-                .tabItem { Label("Passport", systemImage: "rosette") }
+                .tag(TTAppTab.passport)
+                .toolbar(.hidden, for: .tabBar)
 
             SavedView()
-                .tabItem { Label("Saved", systemImage: "heart") }
+                .tag(TTAppTab.saved)
+                .toolbar(.hidden, for: .tabBar)
 
             CheckInsView()
-                .tabItem { Label("Check-ins", systemImage: "mappin.circle") }
+                .tag(TTAppTab.checkins)
+                .toolbar(.hidden, for: .tabBar)
+        }
+        .tint(TTTheme.accent)
+        .background(TTBackground())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            TTTabBar(selection: $selection)
         }
     }
 }

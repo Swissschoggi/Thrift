@@ -54,8 +54,11 @@ struct DiscoverView: View {
                     .refreshable {
                         store.searchNearby()
                         store.syncCommunity()
+                        store.syncReports(for: store.visibleShops, force: true)
                     }
             }
+                .background(TTBackground())
+                .toolbarBackground(.hidden, for: .navigationBar)
                 .navigationTitle("ThriftTap")
                 .sheet(item: $activeSheet) { sheet in
                     switch sheet {
@@ -141,15 +144,17 @@ struct DiscoverView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(TTTheme.accent)
 
             TextField("Search thrift, vintage, flea markets…", text: $store.searchText)
                 .focused($searchFocused)
                 .submitLabel(.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .foregroundStyle(TTTheme.ink)
                 .onSubmit {
                     store.recordSearch(store.searchText)
                     searchFocused = false
@@ -158,20 +163,28 @@ struct DiscoverView: View {
 
             if !store.searchText.isEmpty {
                 Button {
+                    Haptics.tap()
                     store.searchText = ""
                     placeSearch.clearResults()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTPressableStyle(scale: 0.85))
             }
         }
-        .padding(10)
-        .background(Color.secondary.opacity(0.1),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .strokeBorder(searchFocused ? TTTheme.accent.opacity(0.55) : TTTheme.stroke,
+                              lineWidth: searchFocused ? 1.6 : 1)
+        )
+        .shadow(color: .black.opacity(0.06), radius: 12, x: 0, y: 6)
         .padding(.horizontal)
         .padding(.top, 8)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: searchFocused)
     }
 
     private var suggestionsList: some View {
@@ -185,33 +198,42 @@ struct DiscoverView: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "mappin.circle.fill")
-                                .foregroundStyle(.brown)
+                                .foregroundStyle(TTTheme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(result.title)
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(TTTheme.ink)
                                 Text(result.subtitle)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TTTheme.subtleInk)
                                     .lineLimit(1)
                             }
                             Spacer()
                         }
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TTPressableStyle(scale: 0.98))
 
-                    Divider()
+                    Rectangle()
+                        .fill(TTTheme.stroke)
+                        .frame(height: 1)
                         .padding(.leading, 40)
                 }
             }
         }
         .frame(maxHeight: 240)
-        .background(Color(UIColor.systemBackground))
+        .background(TTTheme.paper)
         .overlay(alignment: .bottom) {
-            Divider()
+            Rectangle().fill(TTTheme.stroke).frame(height: 1)
         }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
+        )
+        .padding(.horizontal)
+        .padding(.top, 6)
     }
 
     private var recentSearchesBar: some View {
@@ -219,18 +241,11 @@ struct DiscoverView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(store.recentSearches, id: \.self) { text in
-                        Button {
+                        TTPill(text, systemImage: "clock.arrow.circlepath") {
+                            Haptics.tap()
                             store.runSearch(text)
                             searchFocused = false
-                        } label: {
-                            Label(text, systemImage: "clock.arrow.circlepath")
-                                .font(.subheadline)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.brown.opacity(0.12), in: Capsule())
-                                .foregroundStyle(.primary)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal)
@@ -250,75 +265,69 @@ struct DiscoverView: View {
 
     private var searchPrompt: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                Image(systemName: "binoculars.fill")
-                    .font(.system(size: 48))
-                    .foregroundStyle(.brown)
+            VStack(spacing: 18) {
+                TTEmptyState(icon: "binoculars.fill",
+                             title: "Find thrift near you",
+                             message: "Search for a shop, a neighborhood, or something you're hunting for.") {
+                    VStack(spacing: 10) {
+                        Button {
+                            searchFocused = true
+                        } label: {
+                            Label("Start Searching", systemImage: "magnifyingglass")
+                        }
+                        .buttonStyle(TTPrimaryButtonStyle())
 
-                Text("Find thrift near you")
-                    .font(.title2.bold())
-
-                Text("Search for a shop, a neighborhood, or something you're hunting for.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-
-                Button {
-                    searchFocused = true
-                } label: {
-                    Label("Start Searching", systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity)
+                        Button {
+                            Haptics.tap()
+                            store.runSearch("thrift")
+                        } label: {
+                            Label("Find Thrift Nearby", systemImage: "location.fill")
+                        }
+                        .buttonStyle(TTSecondaryButtonStyle())
+                    }
+                    .padding(.top, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.brown)
-                .padding(.horizontal, 32)
-
-                Button {
-                    store.runSearch("thrift")
-                } label: {
-                    Label("Find Thrift Nearby", systemImage: "location.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .tint(.brown)
-                .padding(.horizontal, 32)
 
                 if !store.recentSearches.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Recent searches")
-                                .font(.headline)
-                            Spacer()
-                            Button("Clear") { store.clearRecentSearches() }
-                                .font(.caption)
-                        }
-
-                        ForEach(store.recentSearches, id: \.self) { text in
-                            Button {
-                                store.runSearch(text)
-                                searchFocused = false
-                            } label: {
-                                HStack {
-                                    Label(text, systemImage: "clock.arrow.circlepath")
-                                    Spacer()
-                                    Image(systemName: "arrow.up.left")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                TTSectionHeader(title: "Recent searches")
+                                Spacer()
+                                Button("Clear") {
+                                    Haptics.tap()
+                                    store.clearRecentSearches()
                                 }
-                                .contentShape(Rectangle())
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(TTTheme.accent)
                             }
-                            .buttonStyle(.plain)
 
-                            Divider()
+                            ForEach(store.recentSearches, id: \.self) { text in
+                                Button {
+                                    Haptics.tap()
+                                    store.runSearch(text)
+                                    searchFocused = false
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "clock.arrow.circlepath")
+                                            .foregroundStyle(TTTheme.accent)
+                                        Text(text)
+                                            .foregroundStyle(TTTheme.ink)
+                                        Spacer()
+                                        Image(systemName: "arrow.up.left")
+                                            .font(.caption)
+                                            .foregroundStyle(TTTheme.subtleInk)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(TTPressableStyle(scale: 0.98))
+                            }
                         }
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 12)
+                    .padding(.horizontal, 18)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 40)
+            .padding(.top, 24)
             .padding(.bottom, 24)
         }
     }
@@ -414,41 +423,43 @@ struct DiscoverView: View {
             }
         } else if store.searchOrigin == nil && store.customShops.isEmpty {
             if let error = store.errorMessage {
-                ContentUnavailableView {
-                    Label("Location unavailable", systemImage: "location.slash")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Try Again") { store.start() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.brown)
-                    Button("Search an Area") { activeSheet = .searchArea }
+                TTEmptyState(icon: "location.slash",
+                             title: "Location unavailable",
+                             message: error) {
+                    VStack(spacing: 10) {
+                        Button("Try Again") { store.start() }
+                            .buttonStyle(TTPrimaryButtonStyle())
+                        Button("Search an Area") { activeSheet = .searchArea }
+                            .buttonStyle(TTSecondaryButtonStyle())
+                    }
+                    .padding(.top, 4)
                 }
             } else {
-                ProgressView("Getting your location…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                TTLoadingView(message: "Getting your location…")
             }
         } else if store.isLoading && store.visibleShops.isEmpty {
-            ProgressView("Finding thrift stores near you…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            TTLoadingView(message: "Finding thrift stores near you…")
         } else if store.visibleShops.isEmpty
                     && store.hasSearched
                     && !store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            ContentUnavailableView {
-                Label("No shops found", systemImage: "magnifyingglass")
-            } description: {
-                Text(store.errorMessage ?? "Try a different search or adjust your filters.")
-            } actions: {
-                Button("Add a Shop") { activeSheet = .addShop }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.brown)
-                if store.selectedTagID != nil {
-                    Button("Show All") { store.selectTag(nil) }
+            TTEmptyState(icon: "magnifyingglass",
+                         title: "No shops found",
+                         message: store.errorMessage ?? "Try a different search or adjust your filters.") {
+                VStack(spacing: 10) {
+                    Button("Add a Shop") { activeSheet = .addShop }
+                        .buttonStyle(TTPrimaryButtonStyle())
+                    if store.selectedTagID != nil {
+                        Button("Show All") { store.selectTag(nil) }
+                            .buttonStyle(TTSecondaryButtonStyle())
+                    }
+                    if store.hasActiveFilters {
+                        Button("Clear Filters") { store.resetFilters() }
+                            .buttonStyle(TTSecondaryButtonStyle())
+                    }
+                    Button("Search Again") { store.searchNearby() }
+                        .buttonStyle(TTSecondaryButtonStyle())
                 }
-                if store.hasActiveFilters {
-                    Button("Clear Filters") { store.resetFilters() }
-                }
-                Button("Search Again") { store.searchNearby() }
+                .padding(.top, 4)
             }
         } else if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     && store.visibleShops.isEmpty {
@@ -493,39 +504,47 @@ struct DiscoverView: View {
                 ForEach(store.visibleShops) { shop in
                     ShopRow(shop: shop)
                         .onTapGesture { activeSheet = .shop(shop) }
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 }
             }
             .padding()
+            .animation(.spring(response: 0.45, dampingFraction: 0.85),
+                       value: store.visibleShops.map(\.id))
         }
     }
 
     private var resultsHeader: some View {
-        HStack {
-            Text("\(store.visibleShops.count) \(store.visibleShops.count == 1 ? "shop" : "shops")")
-                .font(.subheadline.weight(.semibold))
-            if store.isLoadingExternal {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel("Indexing flea markets")
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(store.visibleShops.count) \(store.visibleShops.count == 1 ? "shop" : "shops")")
+                    .font(.headline)
+                    .foregroundStyle(TTTheme.ink)
+                    .contentTransition(.numericText())
+                    .animation(.spring(response: 0.4, dampingFraction: 0.8),
+                               value: store.visibleShops.count)
+                if store.isLoadingExternal {
+                    Text("Indexing flea markets…")
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
             }
             Spacer()
-            Menu {
-                Picker("Sort", selection: Binding(
-                    get: { store.sortOption },
-                    set: { store.setSort($0) }
-                )) {
-                    ForEach(ShopSort.allCases) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-            } label: {
-                Label(store.sortOption.rawValue, systemImage: "arrow.up.arrow.down")
-                    .font(.caption)
+            TTPill(store.sortOption.rawValue, systemImage: "arrow.up.arrow.down") {
+                cycleSort()
             }
             .accessibilityLabel("Sort shops, currently \(store.sortOption.rawValue)")
         }
         .padding(.horizontal)
         .padding(.top, 4)
+    }
+
+    private func cycleSort() {
+        let options = ShopSort.allCases
+        guard let index = options.firstIndex(of: store.sortOption) else { return }
+        let next = options[(index + 1) % options.count]
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+            store.setSort(next)
+        }
     }
 }
 
@@ -533,14 +552,12 @@ struct LocationPermissionView: View {
     let openSettings: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Location Needed", systemImage: "location.slash")
-        } description: {
-            Text("ThriftTap uses your location to find thrift and vintage shops near you. Turn on location access in Settings to continue.")
-        } actions: {
+        TTEmptyState(icon: "location.slash",
+                     title: "Location Needed",
+                     message: "ThriftTap uses your location to find thrift and vintage shops near you. Turn on location access in Settings to continue.") {
             Button("Open Settings", action: openSettings)
-                .buttonStyle(.borderedProminent)
-                .tint(.brown)
+                .buttonStyle(TTPrimaryButtonStyle())
+                .padding(.top, 4)
         }
     }
 }
@@ -549,15 +566,15 @@ struct CustomCategoryChipRow: View {
     @EnvironmentObject var store: ShopStore
     var onOpenFilters: (() -> Void)? = nil
 
-    private var orderedCategories: [ShopTag] {
-        store.availableCategories.sorted {
-            let left = store.shopCount(for: $0)
-            let right = store.shopCount(for: $1)
-            if left == right {
-                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+    private var orderedCategories: [(tag: ShopTag, count: Int)] {
+        store.availableCategories
+            .map { (tag: $0, count: store.shopCount(for: $0)) }
+            .sorted {
+                if $0.count == $1.count {
+                    return $0.tag.name.localizedCaseInsensitiveCompare($1.tag.name) == .orderedAscending
+                }
+                return $0.count > $1.count
             }
-            return left > right
-        }
     }
 
     var body: some View {
@@ -598,9 +615,9 @@ struct CustomCategoryChipRow: View {
                     .frame(height: 18)
                     .padding(.horizontal, 2)
 
-                ForEach(orderedCategories) { category in
-                    let count = store.shopCount(for: category)
-                    chip(title: count > 0 ? "\(category.name) \(count)" : category.name,
+                ForEach(orderedCategories, id: \.tag.id) { item in
+                    let category = item.tag
+                    chip(title: item.count > 0 ? "\(category.name) \(item.count)" : category.name,
                          systemImage: nil,
                          isActive: store.selectedTagID == category.id) {
                         store.selectTag(store.selectedTagID == category.id ? nil : category.id)
@@ -616,19 +633,6 @@ struct CustomCategoryChipRow: View {
                       systemImage: String?,
                       isActive: Bool,
                       action: @escaping () -> Void) -> some View {
-        HStack(spacing: 5) {
-            if let systemImage {
-                Image(systemName: systemImage)
-            }
-            Text(title)
-        }
-        .font(.subheadline.weight(isActive ? .semibold : .regular))
-        .padding(.horizontal, 13)
-        .padding(.vertical, 6)
-        .background(isActive ? Color.brown : Color.brown.opacity(0.12), in: Capsule())
-        .foregroundStyle(isActive ? .white : .primary)
-        .contentShape(Capsule())
-        .onTapGesture(perform: action)
-        .accessibilityAddTraits(.isButton)
+        TTPill(title, systemImage: systemImage, isSelected: isActive, action: action)
     }
 }
