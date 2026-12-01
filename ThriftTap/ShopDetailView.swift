@@ -4,6 +4,7 @@ import UIKit
 
 struct ShopDetailView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let shop: Shop
@@ -18,6 +19,7 @@ struct ShopDetailView: View {
 
     @State private var activeSheet: DetailSheet?
     @State private var showingDeleteConfirmation = false
+    @State private var showingLogin = false
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -120,6 +122,9 @@ struct ShopDetailView: View {
                     ShopIssueReportView(shop: current)
                         .environmentObject(store)
                 }
+            }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -347,8 +352,10 @@ struct ShopDetailView: View {
             TTFlowLayout(spacing: 8, lineSpacing: 8) {
                 ForEach(store.availableCategories) { category in
                     TTPill(category.name, isSelected: store.isTagged(current, with: category)) {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                            store.toggleTag(category, for: current)
+                        requireAccount {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                store.toggleTag(category, for: current)
+                            }
                         }
                     }
                 }
@@ -361,7 +368,11 @@ struct ShopDetailView: View {
             HStack(spacing: 12) {
                 TTStarRating(rating: Binding(
                     get: { store.rating(for: current) ?? 0 },
-                    set: { store.setRating($0, for: current) }
+                    set: { value in
+                        requireAccount {
+                            store.setRating(value, for: current)
+                        }
+                    }
                 ))
                 Spacer()
                 if let rating = store.rating(for: current) {
@@ -383,8 +394,10 @@ struct ShopDetailView: View {
                     TTPill(amenity.name,
                            systemImage: amenity.icon,
                            isSelected: store.hasAmenity(amenity, for: current)) {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                            store.toggleAmenity(amenity, for: current)
+                        requireAccount {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                store.toggleAmenity(amenity, for: current)
+                            }
                         }
                     }
                 }
@@ -398,9 +411,11 @@ struct ShopDetailView: View {
                 ForEach(ShopPriceTier.allCases) { tier in
                     TTPill("\(tier.symbol) \(tier.rawValue)",
                            isSelected: store.priceTier(for: current) == tier) {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                            store.setPriceTier(store.priceTier(for: current) == tier ? nil : tier,
-                                               for: current)
+                        requireAccount {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                store.setPriceTier(store.priceTier(for: current) == tier ? nil : tier,
+                                                   for: current)
+                            }
                         }
                     }
                 }
@@ -498,7 +513,9 @@ struct ShopDetailView: View {
     private var saveCheckInActions: some View {
         HStack(spacing: 10) {
             Button {
-                store.toggleSaved(current)
+                requireAccount {
+                    store.toggleSaved(current)
+                }
             } label: {
                 Label(store.isSaved(current) ? "Saved" : "Save",
                       systemImage: store.isSaved(current) ? "heart.fill" : "heart")
@@ -507,7 +524,9 @@ struct ShopDetailView: View {
             .buttonStyle(TTSecondaryButtonStyle())
 
             Button {
-                activeSheet = .checkIn
+                requireAccount {
+                    activeSheet = .checkIn
+                }
             } label: {
                 Label(store.isCheckedIn(current) ? "Check In Again" : "Check In",
                       systemImage: "mappin.circle")
@@ -553,7 +572,9 @@ struct ShopDetailView: View {
     private var tripShareActions: some View {
         HStack(spacing: 10) {
             Button {
-                store.toggleTrip(current)
+                requireAccount {
+                    store.toggleTrip(current)
+                }
             } label: {
                 Label(store.isInTrip(current) ? "In Trip" : "Add to Trip",
                       systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
@@ -574,7 +595,9 @@ struct ShopDetailView: View {
         if store.isCustomShop(current) {
             HStack(spacing: 10) {
                 Button {
-                    activeSheet = .edit
+                    requireAccount {
+                        activeSheet = .edit
+                    }
                 } label: {
                     Label("Edit", systemImage: "pencil")
                         .frame(maxWidth: .infinity)
@@ -582,7 +605,9 @@ struct ShopDetailView: View {
                 .buttonStyle(TTSecondaryButtonStyle())
 
                 Button(role: .destructive) {
-                    showingDeleteConfirmation = true
+                    requireAccount {
+                        showingDeleteConfirmation = true
+                    }
                 } label: {
                     Label("Remove", systemImage: "trash")
                         .frame(maxWidth: .infinity)
@@ -594,13 +619,24 @@ struct ShopDetailView: View {
 
     private var reportAction: some View {
         Button {
-            Haptics.tap()
-            activeSheet = .issue
+            requireAccount {
+                Haptics.tap()
+                activeSheet = .issue
+            }
         } label: {
             Label("Report Wrong or Outdated Info", systemImage: "exclamationmark.bubble")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(TTSecondaryButtonStyle())
+    }
+
+    private func requireAccount(_ action: () -> Void) {
+        guard session.isLoggedIn else {
+            Haptics.tap()
+            showingLogin = true
+            return
+        }
+        action()
     }
 
     private func openDirections(mode: String) {

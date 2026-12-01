@@ -8,9 +8,11 @@ struct AddShopView: View {
     let onSaved: ((Shop) -> Void)?
 
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
     @StateObject private var searchService = PlaceSearchService()
+    @State private var showingLogin = false
 
     @State private var name: String
     @State private var address: String
@@ -87,6 +89,9 @@ struct AddShopView: View {
                         }
                     }
                 )
+            }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
             }
             .alert("Shop may already exist", isPresented: $showingDuplicateAlert) {
                 Button("Add Anyway") { }
@@ -373,6 +378,11 @@ struct AddShopView: View {
     }
 
     private func save() {
+        guard session.isLoggedIn else {
+            showingLogin = true
+            return
+        }
+
         guard let coordinate else { return }
 
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)

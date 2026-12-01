@@ -3,11 +3,20 @@ import UIKit
 
 struct PassportView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
 
     @State private var showingNameEditor = false
+    @State private var showingLogin = false
+    @State private var showingAccount = false
     @State private var nameDraft = ""
 
     private let milestones = [5, 10, 25, 50, 100, 250]
+
+    private var displayName: String {
+        let accountName = session.currentUser?.username ?? ""
+        if !accountName.isEmpty { return accountName }
+        return store.displayName.isEmpty ? "Thrift Explorer" : store.displayName
+    }
 
     private var stats: ShopStats {
         store.stats
@@ -26,7 +35,7 @@ struct PassportView: View {
     }
 
     private var shareSummary: String {
-        let name = store.displayName.isEmpty ? "Thrift Explorer" : store.displayName
+        let name = displayName
         return """
         \(name)'s ThriftTap passport
         Level \(stats.levelIndex + 1) · \(stats.levelName) (\(stats.points) XP)
@@ -35,7 +44,7 @@ struct PassportView: View {
     }
 
     private var initials: String {
-        let name = store.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "TE" }
         let letters = name.split(separator: " ").prefix(2).compactMap { $0.first }
         return String(letters).uppercased()
@@ -65,14 +74,48 @@ struct PassportView: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        if session.isLoggedIn {
+                            showingAccount = true
+                        } else {
+                            showingLogin = true
+                        }
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                    .accessibilityLabel("Account")
+                }
+            }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
+            }
+            .sheet(isPresented: $showingAccount) {
+                AccountView()
             }
             .alert("Your Name", isPresented: $showingNameEditor) {
                 TextField("Name", text: $nameDraft)
-                Button("Save") { store.setDisplayName(nameDraft) }
+                Button("Save") { saveName() }
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("This name shows on your passport.")
+                Text(session.isLoggedIn
+                     ? "This name is saved to your account and shown on your passport."
+                     : "This name shows on your passport.")
             }
+        }
+    }
+
+    private func saveName() {
+        let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if session.isLoggedIn {
+            Task {
+                try? await session.updateUsername(trimmed)
+                store.setDisplayName(trimmed)
+            }
+        } else {
+            store.setDisplayName(trimmed)
         }
     }
 
@@ -88,25 +131,34 @@ struct PassportView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.displayName.isEmpty ? "Thrift Explorer" : store.displayName)
+                Text(displayName)
                     .font(.headline)
-                Text("Level \(stats.levelIndex + 1) · \(stats.levelName)")
+                Text(session.currentUser?.email ?? "Level \(stats.levelIndex + 1) · \(stats.levelName)")
                     .font(.caption)
                     .foregroundStyle(TTTheme.subtleInk)
+                    .lineLimit(1)
             }
 
             Spacer()
 
-            Button {
-                nameDraft = store.displayName
-                showingNameEditor = true
-            } label: {
-                Image(systemName: "pencil.circle")
-                    .font(.title3)
-                    .foregroundStyle(.brown)
+            if session.isLoggedIn {
+                Button {
+                    nameDraft = displayName
+                    showingNameEditor = true
+                } label: {
+                    Image(systemName: "pencil.circle")
+                        .font(.title3)
+                        .foregroundStyle(.brown)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Edit name")
+            } else {
+                Button("Sign In") {
+                    showingLogin = true
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.accent)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Edit name")
         }
         .padding()
         .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

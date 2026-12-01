@@ -39,6 +39,7 @@ extension Shop {
 
 enum SupabaseError: LocalizedError, Sendable {
     case notConfigured
+    case notSignedIn
     case invalidURL
     case requestFailed(Int, String)
 
@@ -46,6 +47,8 @@ enum SupabaseError: LocalizedError, Sendable {
         switch self {
         case .notConfigured:
             return "The community backend is not configured."
+        case .notSignedIn:
+            return "Sign in to add shops, rate places, and share reports."
         case .invalidURL:
             return "The community backend URL is invalid."
         case .requestFailed(let status, let message):
@@ -80,7 +83,8 @@ final class SupabaseService: @unchecked Sendable {
     }
 
     private func makeRequest(path: String,
-                             queryItems: [URLQueryItem]) throws -> URLRequest {
+                             queryItems: [URLQueryItem],
+                             token: String? = nil) throws -> URLRequest {
         guard isConfigured else { throw SupabaseError.notConfigured }
         guard var components = URLComponents(string: "\(SupabaseConfig.projectURL)/\(path)") else {
             throw SupabaseError.invalidURL
@@ -90,11 +94,32 @@ final class SupabaseService: @unchecked Sendable {
         }
         guard let url = components.url else { throw SupabaseError.invalidURL }
 
+        let bearer = token ?? AuthTokenStore.shared.accessToken ?? SupabaseConfig.anonKey
+
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(SupabaseConfig.anonKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         return request
+    }
+
+    /// Returns a usable access token, refreshing it first when it is close to
+    /// expiry. Throws `.notSignedIn` when there is no session at all.
+    private func authorizedToken() async throws -> String {
+        if let stored = AuthTokenStore.shared.accessToken {
+            if let expiresAt = AuthTokenStore.shared.expiresAt,
+               Date().addingTimeInterval(60) >= expiresAt,
+               let refreshed = try? await SupabaseAuthService.shared.refreshSession() {
+                return refreshed.tokens.accessToken
+            }
+            return stored
+        }
+
+        if let refreshed = try? await SupabaseAuthService.shared.refreshSession() {
+            return refreshed.tokens.accessToken
+        }
+
+        throw SupabaseError.notSignedIn
     }
 
     private func validate(response: URLResponse, data: Data) throws {
@@ -136,7 +161,10 @@ final class SupabaseService: @unchecked Sendable {
                            deviceID: String,
                            reason: String,
                            note: String?) async throws {
-        var request = try makeRequest(path: "rest/v1/shop_issue_reports", queryItems: [])
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/shop_issue_reports",
+                                      queryItems: [],
+                                      token: token)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
@@ -153,9 +181,11 @@ final class SupabaseService: @unchecked Sendable {
     }
 
     func upsertShop(_ shop: Shop) async throws {
+        let token = try await authorizedToken()
         var request = try makeRequest(
             path: "rest/v1/community_shops",
-            queryItems: [URLQueryItem(name: "on_conflict", value: "id")]
+            queryItems: [URLQueryItem(name: "on_conflict", value: "id")],
+            token: token
         )
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -167,9 +197,11 @@ final class SupabaseService: @unchecked Sendable {
     }
 
     func submitReport(_ report: NewShopReport) async throws {
+        let token = try await authorizedToken()
         var request = try makeRequest(
             path: "rest/v1/shop_reports",
-            queryItems: [URLQueryItem(name: "on_conflict", value: "shop_id,device_id")]
+            queryItems: [URLQueryItem(name: "on_conflict", value: "shop_id,user_id")],
+            token: token
         )
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -179,12 +211,95 @@ final class SupabaseService: @unchecked Sendable {
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response: response, data: data)
     }
+
+    // MARK: - Profiles
+
+    func fetchProfile(userID: UUID) async throws -> RemoteProfile {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/profiles",
+            queryItems: [
+                URLQueryItem(name: "select", value: "id,display_name,avatar_url"),
+                URLQueryItem(name: "id", value: "eq.\(userID.uuidString)"),
+                URLQueryItem(name: "limit", value: "1")
+            ],
+            token: token
+        )
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+
+        let profiles = try JSONDecoder().decode([RemoteProfile].self, from: data)
+        guard let profile = profiles.first else {
+            throw SupabaseError.requestFailed(404, "Profile not found")
+        }
+        return profile
+    }
+
+    func updateProfileDisplayName(userID: UUID, displayName: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/profiles",
+            queryItems: [URLQueryItem(name: "on_conflict", value: "id")],
+            token: token
+        )
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("resolution=merge-duplicates,return=minimal",
+                         forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            ProfileUpsert(id: userID, displayName: displayName)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func deleteAccount() async throws {
+        guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/delete-account") else {
+            throw SupabaseError.invalidURL
+        }
+
+        let token = try await authorizedToken()
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+}
+
+struct RemoteProfile: Codable, Sendable {
+    let id: UUID
+    let displayName: String?
+    let avatarURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case displayName = "display_name"
+        case avatarURL = "avatar_url"
+    }
+}
+
+private struct ProfileUpsert: Encodable {
+    let id: UUID
+    let displayName: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case displayName = "display_name"
+    }
 }
 
 struct RemoteShopReport: Codable, Identifiable, Sendable {
     let id: String
     let shopID: String
     let deviceID: String?
+    let userID: String?
     let rating: Int?
     let priceTier: String?
     let categories: [String]?
@@ -194,6 +309,7 @@ struct RemoteShopReport: Codable, Identifiable, Sendable {
         case id, rating, categories, amenities
         case shopID = "shop_id"
         case deviceID = "device_id"
+        case userID = "user_id"
         case priceTier = "price_tier"
     }
 }
@@ -203,6 +319,7 @@ extension ShopReport {
         self.init(id: remote.id,
                   shopID: remote.shopID,
                   deviceID: remote.deviceID,
+                  userID: remote.userID,
                   rating: remote.rating,
                   priceTier: remote.priceTier.flatMap(ShopPriceTier.init(rawValue:)),
                   categories: remote.categories ?? [],

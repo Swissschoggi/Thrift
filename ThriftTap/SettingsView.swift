@@ -4,9 +4,12 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
     @State private var exportURL: URL?
+    @State private var showingLogin = false
+    @State private var showingAccount = false
     @State private var showingImporter = false
     @State private var showingResetConfirmation = false
     @State private var showingOnboarding = false
@@ -25,6 +28,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                accountSection
                 searchSection
                 if !store.recentSearches.isEmpty {
                     historySection
@@ -50,6 +54,12 @@ struct SettingsView: View {
                           allowedContentTypes: [.json]) { result in
                 handleImport(result)
             }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
+            }
+            .sheet(isPresented: $showingAccount) {
+                AccountView()
+            }
             .alert("Import", isPresented: $showingImportResult) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -64,6 +74,43 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showingOnboarding) {
                 OnboardingView { showingOnboarding = false }
+            }
+        }
+    }
+
+    private var accountSection: some View {
+        Section("Account") {
+            if let user = session.currentUser {
+                HStack {
+                    Label(user.username, systemImage: "person.crop.circle.fill")
+                    Spacer()
+                    Text(user.email)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Button {
+                    showingAccount = true
+                } label: {
+                    Label("Manage Account", systemImage: "gearshape")
+                }
+
+                Button(role: .destructive) {
+                    Task { await session.logout() }
+                } label: {
+                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            } else {
+                Button {
+                    showingLogin = true
+                } label: {
+                    Label("Sign In or Create Account", systemImage: "person.crop.circle.badge.plus")
+                }
+
+                Text("An account is required to add shops and share ratings, categories, and amenities.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
     }

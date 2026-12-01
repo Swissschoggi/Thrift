@@ -59,6 +59,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var shopTags: [String: [String]] = [:]
     @Published private(set) var shopNotes: [String: String] = [:]
     @Published private(set) var tripShopIDs: [String] = []
+    @Published private(set) var tripShopCache: [Shop] = []
 
     @Published private(set) var communityShops: [Shop] = []
     @Published private(set) var externalShops: [Shop] = []
@@ -128,6 +129,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private let taggedKey = "thrifttap.v4.taggedShops"
     private let notesKey = "thrifttap.v4.shopNotes"
     private let tripKey = "thrifttap.v4.trip"
+    private let tripCacheKey = "thrifttap.v4.tripCache"
     private let settingsKey = "thrifttap.v4.settings"
     private let recentSearchesKey = "thrifttap.v4.recentSearches"
     private let ratingsKey = "thrifttap.v4.ratings"
@@ -668,8 +670,16 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             || rating != nil
             || priceTier != nil
 
+        let currentUserID = AuthTokenStore.shared.userID?.uuidString
+
         var result = ShopConsensus()
-        for report in communityReportsByShop[shop.id] ?? [] where report.deviceID != deviceID {
+        for report in communityReportsByShop[shop.id] ?? [] {
+            if let currentUserID, report.userID == currentUserID {
+                continue
+            }
+            if report.userID == nil, report.deviceID == deviceID {
+                continue
+            }
             result.add(report)
         }
 
@@ -677,6 +687,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             result.add(ShopReport(id: "local:\(shop.id)",
                                   shopID: shop.id,
                                   deviceID: deviceID,
+                                  userID: currentUserID,
                                   rating: rating,
                                   priceTier: priceTier,
                                   categories: categories,
@@ -870,6 +881,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         taggedShops.removeAll { $0.id == shop.id }
         visits.removeAll { $0.shop.id == shop.id }
         tripShopIDs.removeAll { $0 == shop.id }
+        tripShopCache.removeAll { $0.id == shop.id }
         shopTags[shop.id] = nil
         shopNotes[shop.id] = nil
         shopRatings[shop.id] = nil
@@ -880,6 +892,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistTaggedShops()
         persistVisits()
         persistTrip()
+        persistTripCache()
         persistShopTags()
         persistNotes()
         persistRatings()
@@ -1177,11 +1190,18 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     // MARK: - Trip
 
     var tripShops: [Shop] {
-        tripShopIDs.compactMap { shop(withID: $0) }
+        tripShopIDs.compactMap { id in
+            tripShopCache.first { $0.id == id } ?? shop(withID: id)
+        }
     }
 
     func isInTrip(_ shop: Shop) -> Bool {
         tripShopIDs.contains(shop.id)
+    }
+
+    private func cacheTripShop(_ shop: Shop) {
+        guard !tripShopCache.contains(where: { $0.id == shop.id }) else { return }
+        tripShopCache.append(shop)
     }
 
     func toggleTrip(_ shop: Shop) {
@@ -1190,10 +1210,40 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             recordActivity(.trip, shop: shop, detail: "Removed from trip")
         } else {
             tripShopIDs.append(shop.id)
+            cacheTripShop(shop)
             recordActivity(.trip, shop: shop, detail: "Added to trip")
         }
         persistTrip()
+        persistTripCache()
         Haptics.tap()
+    }
+
+    /// Replaces the current trip with a generated route. Generated stops can
+    /// come from MapKit results that are not in any of the live collections,
+    /// so a snapshot is cached to keep the trip valid across launches.
+    func applyGeneratedTrip(_ shops: [Shop], areaLabel: String) {
+        for shop in shops {
+            cacheTripShop(shop)
+        }
+        tripShopIDs = shops.map(\.id)
+        tripShopCache = tripShopCache.filter { tripShopIDs.contains($0.id) }
+        persistTrip()
+        persistTripCache()
+
+        let item = ActivityItem(
+            id: UUID().uuidString,
+            kind: .trip,
+            shopID: shops.first?.id,
+            shopName: shops.isEmpty ? "Generated trip" : "\(shops.count)-stop trip",
+            detail: areaLabel,
+            date: Date()
+        )
+        activity.insert(item, at: 0)
+        if activity.count > 100 {
+            activity = Array(activity.prefix(100))
+        }
+        persistActivity()
+        Haptics.success()
     }
 
     func removeFromTrip(_ shop: Shop) {
@@ -1230,6 +1280,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.shopTags = shopTags
         backup.shopNotes = shopNotes
         backup.tripShopIDs = tripShopIDs
+        backup.tripShopCache = tripShopCache
         backup.searchRadiusKm = searchRadiusKm
         backup.filterMaxDistanceKm = filterMaxDistanceKm
         backup.filterRequirePhone = filterRequirePhone
@@ -1283,6 +1334,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         shopTags = backup.shopTags
         shopNotes = backup.shopNotes
         tripShopIDs = backup.tripShopIDs
+        tripShopCache = backup.tripShopCache
         searchRadiusKm = min(max(backup.searchRadiusKm, 1), 200)
         filterMaxDistanceKm = max(0, backup.filterMaxDistanceKm)
         filterRequirePhone = backup.filterRequirePhone
@@ -1325,6 +1377,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         shopTags = [:]
         shopNotes = [:]
         tripShopIDs = []
+        tripShopCache = []
         communityShops = []
         externalShops = []
         externalShopTags = [:]
@@ -1378,7 +1431,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private var allKeys: [String] {
         [
             savedKey, visitsKey, customKey, tagsKey, taggedKey,
-            notesKey, tripKey, settingsKey, recentSearchesKey,
+            notesKey, tripKey, tripCacheKey, settingsKey, recentSearchesKey,
             ratingsKey, amenitiesKey, priceTiersKey, activityKey, profileKey
         ] + legacyKeys
     }
@@ -1415,6 +1468,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if let data = UserDefaults.standard.data(forKey: tripKey),
            let stored = try? decoder.decode([String].self, from: data) {
             tripShopIDs = stored
+        }
+        if let data = UserDefaults.standard.data(forKey: tripCacheKey),
+           let stored = try? decoder.decode([Shop].self, from: data) {
+            tripShopCache = stored
         }
         if let data = UserDefaults.standard.data(forKey: recentSearchesKey),
            let stored = try? decoder.decode([String].self, from: data) {
@@ -1472,6 +1529,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistTaggedShops()
         persistNotes()
         persistTrip()
+        persistTripCache()
         persistRatings()
         persistAmenities()
         persistPriceTiers()
@@ -1513,6 +1571,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private func persistTrip() {
         guard let data = try? JSONEncoder().encode(tripShopIDs) else { return }
         UserDefaults.standard.set(data, forKey: tripKey)
+    }
+
+    private func persistTripCache() {
+        guard let data = try? JSONEncoder().encode(tripShopCache) else { return }
+        UserDefaults.standard.set(data, forKey: tripCacheKey)
     }
 
     private func persistRecentSearches() {

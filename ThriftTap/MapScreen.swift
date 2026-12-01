@@ -4,11 +4,15 @@ import CoreLocation
 
 struct MapScreen: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedShop: Shop?
     @State private var showingAddShop = false
     @State private var showingFilters = false
     @State private var showingTrip = false
+    @State private var showingTripGenerator = false
+    @State private var showingLogin = false
+    @State private var showingAccount = false
     @State private var visibleRegion: MKCoordinateRegion?
 
     var body: some View {
@@ -53,7 +57,11 @@ struct MapScreen: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 Button {
-                    showingAddShop = true
+                    if session.isLoggedIn {
+                        showingAddShop = true
+                    } else {
+                        showingLogin = true
+                    }
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 20, weight: .semibold))
@@ -117,6 +125,17 @@ struct MapScreen: View {
                             Label(store.tripShopIDs.isEmpty ? "My Trip" : "My Trip (\(store.tripShopIDs.count))",
                                   systemImage: "map")
                         }
+                        Button {
+                            showingTripGenerator = true
+                        } label: {
+                            Label("Generate a Trip", systemImage: "wand.and.stars")
+                        }
+                        Button {
+                            showingAccount = true
+                        } label: {
+                            Label(session.isLoggedIn ? "Account" : "Sign In",
+                                  systemImage: "person.crop.circle")
+                        }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -137,6 +156,19 @@ struct MapScreen: View {
             }
             .sheet(isPresented: $showingTrip) {
                 TripView()
+            }
+            .sheet(isPresented: $showingTripGenerator) {
+                TripGeneratorView()
+            }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
+            }
+            .sheet(isPresented: $showingAccount) {
+                if session.isLoggedIn {
+                    AccountView()
+                } else {
+                    LoginView()
+                }
             }
             .task {
                 store.start()

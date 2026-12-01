@@ -9,8 +9,11 @@ struct DiscoverView: View {
         case addShop
         case filters
         case trip
+        case tripGenerator
         case settings
         case searchArea
+        case login
+        case account
 
         var id: String {
             switch self {
@@ -18,13 +21,17 @@ struct DiscoverView: View {
             case .addShop: return "add"
             case .filters: return "filters"
             case .trip: return "trip"
+            case .tripGenerator: return "tripGenerator"
             case .settings: return "settings"
             case .searchArea: return "searchArea"
+            case .login: return "login"
+            case .account: return "account"
             }
         }
     }
 
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var session: UserSession
     @Environment(\.openURL) private var openURL
     @AppStorage("thrifttap.onboardingComplete") private var onboardingComplete = false
 
@@ -70,6 +77,8 @@ struct DiscoverView: View {
                         FiltersView()
                     case .trip:
                         TripView()
+                    case .tripGenerator:
+                        TripGeneratorView()
                     case .settings:
                         SettingsView()
                     case .searchArea:
@@ -81,6 +90,10 @@ struct DiscoverView: View {
                                 store.setSearchCenter(coordinate: coordinate, label: label)
                             }
                         )
+                    case .login:
+                        LoginView()
+                    case .account:
+                        AccountView()
                     }
                 }
                 .alert("Reset App Data?", isPresented: $showingResetConfirmation) {
@@ -95,7 +108,7 @@ struct DiscoverView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            activeSheet = .addShop
+                            activeSheet = session.isLoggedIn ? .addShop : .login
                         } label: {
                             Image(systemName: "plus")
                         }
@@ -359,6 +372,12 @@ struct DiscoverView: View {
             }
 
             Button {
+                activeSheet = .tripGenerator
+            } label: {
+                Label("Generate a Trip", systemImage: "wand.and.stars")
+            }
+
+            Button {
                 if let shop = store.visibleShops.randomElement() {
                     activeSheet = .shop(shop)
                 }
@@ -368,6 +387,13 @@ struct DiscoverView: View {
             .disabled(store.visibleShops.isEmpty)
 
             Divider()
+
+            Button {
+                activeSheet = session.isLoggedIn ? .account : .login
+            } label: {
+                Label(session.isLoggedIn ? "Account" : "Sign In",
+                      systemImage: "person.crop.circle")
+            }
 
             Button {
                 activeSheet = .searchArea

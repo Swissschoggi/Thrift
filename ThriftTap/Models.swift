@@ -179,6 +179,7 @@ struct AppBackup: Codable, Sendable {
     var shopTags: [String: [String]] = [:]
     var shopNotes: [String: String] = [:]
     var tripShopIDs: [String] = []
+    var tripShopCache: [Shop] = []
     var searchRadiusKm: Int = 25
     var filterMaxDistanceKm: Int = 0
     var filterRequirePhone: Bool = false
@@ -204,7 +205,7 @@ struct AppBackup: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case savedShops, visits, customShops, taggedShops, shopTags, shopNotes
-        case tripShopIDs, searchRadiusKm, filterMaxDistanceKm
+        case tripShopIDs, tripShopCache, searchRadiusKm, filterMaxDistanceKm
         case filterRequirePhone, filterRequireWebsite, filterOnlyCustom
         case filterOnlySaved, filterOnlyVisited, filterOnlyTrip
         case sortOption, filterMinRating, filterPriceTier, filterAmenities, selectedTagID
@@ -224,6 +225,7 @@ struct AppBackup: Codable, Sendable {
         shopTags = try container.decodeIfPresent([String: [String]].self, forKey: .shopTags) ?? [:]
         shopNotes = try container.decodeIfPresent([String: String].self, forKey: .shopNotes) ?? [:]
         tripShopIDs = try container.decodeIfPresent([String].self, forKey: .tripShopIDs) ?? []
+        tripShopCache = try container.decodeIfPresent([Shop].self, forKey: .tripShopCache) ?? []
         searchRadiusKm = try container.decodeIfPresent(Int.self, forKey: .searchRadiusKm) ?? 25
         filterMaxDistanceKm = try container.decodeIfPresent(Int.self, forKey: .filterMaxDistanceKm) ?? 0
         filterRequirePhone = try container.decodeIfPresent(Bool.self, forKey: .filterRequirePhone) ?? false
@@ -257,6 +259,7 @@ struct AppBackup: Codable, Sendable {
         try container.encode(shopTags, forKey: .shopTags)
         try container.encode(shopNotes, forKey: .shopNotes)
         try container.encode(tripShopIDs, forKey: .tripShopIDs)
+        try container.encode(tripShopCache, forKey: .tripShopCache)
         try container.encode(searchRadiusKm, forKey: .searchRadiusKm)
         try container.encode(filterMaxDistanceKm, forKey: .filterMaxDistanceKm)
         try container.encode(filterRequirePhone, forKey: .filterRequirePhone)
@@ -408,6 +411,7 @@ struct ShopReport: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String
     let deviceID: String?
+    let userID: String?
     let rating: Int?
     let priceTier: ShopPriceTier?
     let categories: [String]

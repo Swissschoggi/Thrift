@@ -28,6 +28,11 @@
 		E1113067FCDEFA43F0837E36 /* AddShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2077414EE2D6361D8E2DAB4B /* AddShopView.swift */; };
 		F96D24D7E8B5D41416A8DAB7 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789E76B55C4B39F44945FEED /* Haptics.swift */; };
 		FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */; };
+		C1A2B3D4E5F60718293A4B01 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B01 /* KeychainService.swift */; };
+		C1A2B3D4E5F60718293A4B02 /* SupabaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B02 /* SupabaseAuthService.swift */; };
+		C1A2B3D4E5F60718293A4B03 /* UserSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B03 /* UserSession.swift */; };
+		C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */; };
+		C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -53,6 +58,13 @@
 		C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationPickerView.swift; sourceTree = "<group>"; };
 		C9198F8F56BAE20B1BE9E7E0 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		FB252E1BF648D650DC51996F /* ThriftTapApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftTapApp.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B01 /* KeychainService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B02 /* SupabaseAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseAuthService.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B03 /* UserSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UserSession.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AuthViews.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripGenerator.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B06 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B07 /* ThriftTap.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ThriftTap.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,6 +127,13 @@
 				5476931E302957F531528C7A /* SupabaseConfig.swift */,
 				AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */,
 				9B0671FA8276A576A682C358 /* PassportView.swift */,
+				D1A2B3C4D5E6F708192A3B01 /* KeychainService.swift */,
+				D1A2B3C4D5E6F708192A3B02 /* SupabaseAuthService.swift */,
+				D1A2B3C4D5E6F708192A3B03 /* UserSession.swift */,
+				D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */,
+				D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */,
+				D1A2B3C4D5E6F708192A3B06 /* Info.plist */,
+				D1A2B3C4D5E6F708192A3B07 /* ThriftTap.entitlements */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -211,6 +230,11 @@
 				65A1CCF26E7678D82F96B974 /* SupabaseConfig.swift in Sources */,
 				771F9B73AB261A3F99E42063 /* SupabaseService.swift in Sources */,
 				16F62CA2278CF6CBFBCC3837 /* PassportView.swift in Sources */,
+				C1A2B3D4E5F60718293A4B01 /* KeychainService.swift in Sources */,
+				C1A2B3D4E5F60718293A4B02 /* SupabaseAuthService.swift in Sources */,
+				C1A2B3D4E5F60718293A4B03 /* UserSession.swift in Sources */,
+				C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */,
+				C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,7 +369,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = ThriftTap/ThriftTap.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ThriftTap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ThriftTap;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "ThriftTap uses your location to show nearby thrift and vintage shops on the map.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -378,7 +404,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = ThriftTap/ThriftTap.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ThriftTap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ThriftTap;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "ThriftTap uses your location to show nearby thrift and vintage shops on the map.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

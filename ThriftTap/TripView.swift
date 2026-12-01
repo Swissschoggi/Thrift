@@ -7,6 +7,7 @@ struct TripView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showingMapError = false
+    @State private var showingGenerator = false
 
     var body: some View {
         NavigationStack {
@@ -14,7 +15,15 @@ struct TripView: View {
                 if store.tripShops.isEmpty {
                     TTEmptyState(icon: "map",
                                  title: "No stops yet",
-                                 message: "Add shops to your trip from any shop's detail screen or long-press menu.")
+                                 message: "Add shops from any shop's detail screen, or let ThriftTap build a route for what you want to shop.") {
+                        Button {
+                            showingGenerator = true
+                        } label: {
+                            Label("Generate a Trip", systemImage: "wand.and.stars")
+                        }
+                        .buttonStyle(TTPrimaryButtonStyle())
+                        .padding(.top, 4)
+                    }
                 } else {
                     List {
                         ForEach(store.tripShops) { shop in
@@ -53,23 +62,34 @@ struct TripView: View {
                 }
                 ToolbarItem(placement: .bottomBar) {
                     if !store.tripShops.isEmpty {
-                        HStack {
+                        HStack(spacing: 10) {
+                            Button {
+                                showingGenerator = true
+                            } label: {
+                                Label("Generate", systemImage: "wand.and.stars")
+                            }
+                            .buttonStyle(TTSecondaryButtonStyle())
+
                             ShareLink(item: shareText) {
                                 Label("Share", systemImage: "square.and.arrow.up")
                             }
                             .buttonStyle(TTSecondaryButtonStyle())
-                            Spacer()
+
                             Button {
                                 openInMaps()
                             } label: {
-                                Label("Open in Maps", systemImage: "map")
+                                Label("Maps", systemImage: "map")
                             }
+                            .buttonStyle(TTSecondaryButtonStyle())
                         }
                     }
                 }
             }
             .alert("Couldn't open Maps", isPresented: $showingMapError) {
                 Button("OK", role: .cancel) { }
+            }
+            .sheet(isPresented: $showingGenerator) {
+                TripGeneratorView()
             }
         }
     }

@@ -3,12 +3,32 @@ import SwiftUI
 @main
 struct ThriftTapApp: App {
     @StateObject private var store = ShopStore()
+    @StateObject private var session = UserSession()
 
     var body: some Scene {
         WindowGroup {
             RootTabView()
                 .environmentObject(store)
+                .environmentObject(session)
                 .tint(Color("AccentBrown"))
+                .task {
+                    await session.refreshProfile()
+                }
+                .onReceive(session.$currentUser) { user in
+                    if let user, !user.username.isEmpty {
+                        store.setDisplayName(user.username)
+                    }
+                }
+                .onOpenURL { url in
+                    Task {
+                        if url.host == "reset-password",
+                           url.fragment?.contains("access_token") == true {
+                            _ = await session.handlePasswordReset(url: url)
+                        } else if url.host == "auth", url.path == "/callback" {
+                            try? await session.signInWithGoogle(callbackURL: url)
+                        }
+                    }
+                }
         }
     }
 }
