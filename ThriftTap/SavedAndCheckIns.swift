@@ -3,6 +3,16 @@ import SwiftUI
 struct SavedView: View {
     @EnvironmentObject var store: ShopStore
     @State private var presentedShop: Shop?
+    @State private var searchText = ""
+
+    private var filteredShops: [Shop] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return store.savedShops }
+        return store.savedShops.filter { shop in
+            shop.name.localizedCaseInsensitiveContains(query)
+                || shop.address.localizedCaseInsensitiveContains(query)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -11,10 +21,14 @@ struct SavedView: View {
                     ContentUnavailableView("No saved shops yet",
                                             systemImage: "heart",
                                             description: Text("Tap the heart on a shop to keep it here for later."))
+                } else if filteredShops.isEmpty {
+                    ContentUnavailableView("No matches",
+                                            systemImage: "magnifyingglass",
+                                            description: Text("No saved shops match \"\(searchText)\"."))
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            ForEach(store.savedShops) { shop in
+                            ForEach(filteredShops) { shop in
                                 ShopRow(shop: shop)
                                     .onTapGesture { presentedShop = shop }
                             }
@@ -24,6 +38,7 @@ struct SavedView: View {
                 }
             }
             .navigationTitle("Saved")
+            .searchable(text: $searchText, prompt: "Search saved shops")
             .toolbar {
                 if !store.savedShops.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -43,6 +58,17 @@ struct CheckInsView: View {
     @State private var editingVisit: Visit?
     @State private var noteDraft = ""
     @State private var showingNoteEditor = false
+    @State private var searchText = ""
+
+    private var filteredVisits: [Visit] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return store.visits }
+        return store.visits.filter { visit in
+            visit.shop.name.localizedCaseInsensitiveContains(query)
+                || visit.shop.address.localizedCaseInsensitiveContains(query)
+                || (visit.note?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,10 +77,14 @@ struct CheckInsView: View {
                     ContentUnavailableView("No check-ins yet",
                                             systemImage: "mappin.circle",
                                             description: Text("Visit a shop and check in to log it here."))
+                } else if filteredVisits.isEmpty {
+                    ContentUnavailableView("No matches",
+                                            systemImage: "magnifyingglass",
+                                            description: Text("No check-ins match \"\(searchText)\"."))
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            ForEach(store.visits) { visit in
+                            ForEach(filteredVisits) { visit in
                                 VStack(alignment: .leading, spacing: 6) {
                                     ShopRow(shop: visit.shop)
                                         .onTapGesture { presentedShop = visit.shop }
@@ -95,6 +125,7 @@ struct CheckInsView: View {
                 }
             }
             .navigationTitle("Check-ins")
+            .searchable(text: $searchText, prompt: "Search check-ins")
             .toolbar {
                 if !store.visits.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {

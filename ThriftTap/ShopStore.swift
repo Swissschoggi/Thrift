@@ -13,6 +13,10 @@ private struct StoredSettings: Codable {
     var filterOnlyVisited = false
     var filterOnlyTrip = false
     var sortOption: ShopSort = .distance
+    var filterMinRating: Int?
+    var filterPriceTier: ShopPriceTier?
+    var filterAmenities: [String]?
+    var selectedTagID: String?
     var searchCenterLatitude: Double?
     var searchCenterLongitude: Double?
     var searchCenterLabel: String?
@@ -33,6 +37,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var tripShopIDs: [String] = []
 
     @Published private(set) var communityShops: [Shop] = []
+    @Published private(set) var externalShops: [Shop] = []
+    @Published private(set) var externalShopTags: [String: [String]] = [:]
+    @Published private(set) var isLoadingExternal = false
     @Published private(set) var isSyncing = false
     @Published private(set) var syncError: String?
     @Published private(set) var lastSyncedAt: Date?
@@ -44,6 +51,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var filterOnlySaved = false
     @Published private(set) var filterOnlyVisited = false
     @Published private(set) var filterOnlyTrip = false
+    @Published private(set) var filterMinRating = 0
+    @Published private(set) var filterPriceTier: ShopPriceTier?
+    @Published private(set) var filterAmenities: [String] = []
     @Published private(set) var sortOption: ShopSort = .distance
     @Published private(set) var searchRadiusKm = 25
     @Published private(set) var recentSearches: [String] = []
@@ -182,6 +192,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         let queries = resolvedQueries
         guard !queries.isEmpty else {
             shops = []
+            externalShops = []
+            externalShopTags = [:]
+            externalCacheKey = nil
+            externalCacheDate = nil
+            externalFetchInFlightKey = nil
+            externalRequestToken = UUID()
+            isLoadingExternal = false
             hasSearched = false
             errorMessage = nil
             isLoading = false
@@ -192,6 +209,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         currentSearchID = searchID
         isLoading = true
         errorMessage = nil
+
+        fetchExternalShops(around: origin.coordinate, radiusMeters: searchRadiusMeters)
 
         let region = MKCoordinateRegion(center: origin.coordinate,
                                         latitudinalMeters: searchRadiusMeters * 2,
@@ -234,6 +253,57 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 self.errorMessage = failures.isEmpty
                     ? "No thrift shops matched nearby."
                     : "Couldn't reach the maps service. Check your connection and try again."
+            }
+        }
+    }
+
+    private var externalCacheKey: String?
+    private var externalCacheDate: Date?
+    private var externalFetchInFlightKey: String?
+    private var externalRequestToken = UUID()
+
+    private func fetchExternalShops(around coordinate: CLLocationCoordinate2D,
+                                    radiusMeters: CLLocationDistance) {
+        let latitude = (coordinate.latitude * 100).rounded() / 100
+        let longitude = (coordinate.longitude * 100).rounded() / 100
+        let key = "\(latitude),\(longitude),\(Int(radiusMeters))"
+
+        if key == externalCacheKey,
+           let externalCacheDate,
+           Date().timeIntervalSince(externalCacheDate) < 600 {
+            return
+        }
+        if key == externalFetchInFlightKey { return }
+
+        externalFetchInFlightKey = key
+        let token = UUID()
+        externalRequestToken = token
+        isLoadingExternal = true
+
+        Task { [weak self] in
+            do {
+                let results = try await OpenStreetMapService.shared.fetchSecondHandShops(
+                    around: coordinate,
+                    radiusMeters: radiusMeters
+                )
+                await MainActor.run {
+                    guard let self, self.externalRequestToken == token else { return }
+                    self.externalFetchInFlightKey = nil
+                    self.externalCacheKey = key
+                    self.externalCacheDate = Date()
+                    self.externalShops = results.map(\.shop)
+                    self.externalShopTags = Dictionary(
+                        results.map { ($0.shop.id, $0.categoryIDs) },
+                        uniquingKeysWith: { $0 + $1 }
+                    )
+                    self.isLoadingExternal = false
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self, self.externalRequestToken == token else { return }
+                    self.externalFetchInFlightKey = nil
+                    self.isLoadingExternal = false
+                }
             }
         }
     }
@@ -295,6 +365,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if filterOnlySaved { count += 1 }
         if filterOnlyVisited { count += 1 }
         if filterOnlyTrip { count += 1 }
+        if filterMinRating > 0 { count += 1 }
+        if filterPriceTier != nil { count += 1 }
+        if !filterAmenities.isEmpty { count += 1 }
+        if selectedTagID != nil { count += 1 }
         if sortOption != .distance { count += 1 }
         return count
     }
@@ -306,7 +380,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                       onlySaved: Bool,
                       onlyVisited: Bool,
                       onlyTrip: Bool,
-                      sort: ShopSort) {
+                      sort: ShopSort,
+                      minRating: Int = 0,
+                      priceTier: ShopPriceTier? = nil,
+                      amenities: [String] = []) {
         filterMaxDistanceKm = max(0, maxDistanceKm)
         filterRequirePhone = requirePhone
         filterRequireWebsite = requireWebsite
@@ -315,10 +392,14 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlyVisited = onlyVisited
         filterOnlyTrip = onlyTrip
         sortOption = sort
+        filterMinRating = min(max(minRating, 0), 5)
+        filterPriceTier = priceTier
+        filterAmenities = amenities
         persistSettings()
     }
 
     func resetFilters() {
+        selectedTagID = nil
         applyFilters(maxDistanceKm: 0,
                      requirePhone: false,
                      requireWebsite: false,
@@ -329,26 +410,66 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                      sort: .distance)
     }
 
+    func setSort(_ sort: ShopSort) {
+        guard sort != sortOption else { return }
+        sortOption = sort
+        persistSettings()
+        Haptics.tap()
+    }
+
+    func selectTag(_ id: String?) {
+        guard selectedTagID != id else { return }
+        selectedTagID = id
+        persistSettings()
+        Haptics.tap()
+    }
+
+    func toggleOnlySaved() {
+        filterOnlySaved.toggle()
+        persistSettings()
+        Haptics.tap()
+    }
+
+    func toggleOnlyVisited() {
+        filterOnlyVisited.toggle()
+        persistSettings()
+        Haptics.tap()
+    }
+
+    func toggleOnlyTrip() {
+        filterOnlyTrip.toggle()
+        persistSettings()
+        Haptics.tap()
+    }
+
     // MARK: - Visible results
 
     var visibleShops: [Shop] {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matchingCustom = customShops.filter { shop in
+        func matchesText(_ shop: Shop) -> Bool {
             text.isEmpty
                 || shop.name.localizedCaseInsensitiveContains(text)
                 || shop.address.localizedCaseInsensitiveContains(text)
         }
 
+        let matchingCustom = customShops.filter(matchesText)
+        let origin = searchOrigin
+        let nearbyCommunity = origin.map { origin in
+            communityShops.filter { $0.distance(from: origin) <= searchRadiusMeters }
+        } ?? []
+        let matchingExternal = (origin == nil || text.isEmpty) ? [] : externalShops.filter(matchesText)
+        let searchResults = text.isEmpty ? [] : shops
+
         let pool = selectedTagID == nil
-            ? matchingCustom + communityShops + shops
-            : matchingCustom + communityShops + shops + taggedShops
+            ? matchingCustom + matchingExternal + nearbyCommunity + searchResults
+            : matchingCustom + matchingExternal + nearbyCommunity + searchResults + taggedShops
 
         var seen = Set<String>()
         var merged = pool.filter { seen.insert($0.id).inserted }
 
         if let selectedTagID,
            availableCategories.contains(where: { $0.id == selectedTagID }) {
-            merged = merged.filter { (shopTags[$0.id] ?? []).contains(selectedTagID) }
+            merged = merged.filter { effectiveTagIDs(for: $0).contains(selectedTagID) }
         }
 
         if filterMaxDistanceKm > 0, let origin = searchOrigin {
@@ -360,6 +481,16 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
         if filterRequireWebsite {
             merged = merged.filter { $0.websiteURLString?.isEmpty == false }
+        }
+        if filterMinRating > 0 {
+            merged = merged.filter { (shopRatings[$0.id] ?? 0) >= filterMinRating }
+        }
+        if let filterPriceTier {
+            merged = merged.filter { shopPriceTiers[$0.id] == filterPriceTier }
+        }
+        if !filterAmenities.isEmpty {
+            let required = Set(filterAmenities)
+            merged = merged.filter { required.isSubset(of: Set(shopAmenities[$0.id] ?? [])) }
         }
         if filterOnlyCustom {
             let customIDs = Set(customShops.map(\.id))
@@ -396,6 +527,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     func shop(withID id: String) -> Shop? {
         if let shop = customShops.first(where: { $0.id == id }) { return shop }
         if let shop = communityShops.first(where: { $0.id == id }) { return shop }
+        if let shop = externalShops.first(where: { $0.id == id }) { return shop }
         if let shop = shops.first(where: { $0.id == id }) { return shop }
         if let shop = taggedShops.first(where: { $0.id == id }) { return shop }
         if let shop = savedShops.first(where: { $0.id == id }) { return shop }
@@ -406,7 +538,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                     excludingID: String? = nil,
                     radius: CLLocationDistance = 120) -> Shop? {
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        let candidates = customShops + communityShops + shops + taggedShops + savedShops
+        let candidates = customShops + communityShops + externalShops + shops + taggedShops + savedShops
         return candidates.first { shop in
             shop.id != excludingID
                 && CLLocation(latitude: shop.latitude, longitude: shop.longitude)
@@ -422,6 +554,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     func isCommunityShop(_ shop: Shop) -> Bool {
         communityShops.contains { $0.id == shop.id }
+    }
+
+    func isExternalShop(_ shop: Shop) -> Bool {
+        externalShops.contains { $0.id == shop.id }
     }
 
     func syncCommunity() {
@@ -551,21 +687,22 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     func categories(for shop: Shop) -> [ShopTag] {
-        let ids = Set(shopTags[shop.id] ?? [])
+        let ids = effectiveTagIDs(forShopID: shop.id)
         return availableCategories.filter { ids.contains($0.id) }
     }
 
     func isTagged(_ shop: Shop, with category: ShopTag) -> Bool {
-        shopTags[shop.id]?.contains(category.id) ?? false
+        effectiveTagIDs(forShopID: shop.id).contains(category.id)
     }
 
     func toggleTag(_ category: ShopTag, for shop: Shop) {
-        var ids = shopTags[shop.id] ?? []
+        var ids = Array(effectiveTagIDs(forShopID: shop.id))
         if let index = ids.firstIndex(of: category.id) {
             ids.remove(at: index)
         } else {
             ids.append(category.id)
         }
+        externalShopTags[shop.id]?.removeAll { $0 == category.id }
 
         if ids.isEmpty {
             shopTags[shop.id] = nil
@@ -584,7 +721,18 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     func shopCount(for category: ShopTag) -> Int {
-        shopTags.values.filter { $0.contains(category.id) }.count
+        let known = Set(shopTags.keys).union(externalShopTags.keys)
+        return known.reduce(0) { count, shopID in
+            count + (effectiveTagIDs(forShopID: shopID).contains(category.id) ? 1 : 0)
+        }
+    }
+
+    private func effectiveTagIDs(forShopID id: String) -> Set<String> {
+        Set(shopTags[id] ?? []).union(externalShopTags[id] ?? [])
+    }
+
+    private func effectiveTagIDs(for shop: Shop) -> [String] {
+        Array(effectiveTagIDs(forShopID: shop.id))
     }
 
     // MARK: - Ratings & attributes
@@ -849,6 +997,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.filterOnlyVisited = filterOnlyVisited
         backup.filterOnlyTrip = filterOnlyTrip
         backup.sortOption = sortOption
+        backup.filterMinRating = filterMinRating
+        backup.filterPriceTier = filterPriceTier
+        backup.filterAmenities = filterAmenities
+        backup.selectedTagID = selectedTagID
         backup.recentSearches = recentSearches
         backup.shopRatings = shopRatings
         backup.shopAmenities = shopAmenities
@@ -898,6 +1050,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlyVisited = backup.filterOnlyVisited
         filterOnlyTrip = backup.filterOnlyTrip
         sortOption = backup.sortOption
+        filterMinRating = min(max(backup.filterMinRating, 0), 5)
+        filterPriceTier = backup.filterPriceTier
+        filterAmenities = backup.filterAmenities
+        selectedTagID = backup.selectedTagID
         recentSearches = backup.recentSearches
         shopRatings = backup.shopRatings
         shopAmenities = backup.shopAmenities
@@ -928,6 +1084,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         shopNotes = [:]
         tripShopIDs = []
         communityShops = []
+        externalShops = []
+        externalShopTags = [:]
+        externalCacheKey = nil
+        externalCacheDate = nil
+        externalFetchInFlightKey = nil
+        externalRequestToken = UUID()
+        isLoadingExternal = false
         selectedTagID = nil
         searchText = ""
         shops = []
@@ -947,6 +1110,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlySaved = false
         filterOnlyVisited = false
         filterOnlyTrip = false
+        filterMinRating = 0
+        filterPriceTier = nil
+        filterAmenities = []
         sortOption = .distance
         recentSearches = []
         shopRatings = [:]
@@ -1035,6 +1201,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             filterOnlyVisited = stored.filterOnlyVisited
             filterOnlyTrip = stored.filterOnlyTrip
             sortOption = stored.sortOption
+            filterMinRating = min(max(stored.filterMinRating ?? 0, 0), 5)
+            filterPriceTier = stored.filterPriceTier
+            filterAmenities = stored.filterAmenities ?? []
+            selectedTagID = stored.selectedTagID
             if let latitude = stored.searchCenterLatitude,
                let longitude = stored.searchCenterLongitude {
                 searchCenter = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -1136,6 +1306,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         settings.filterOnlyVisited = filterOnlyVisited
         settings.filterOnlyTrip = filterOnlyTrip
         settings.sortOption = sortOption
+        settings.filterMinRating = filterMinRating
+        settings.filterPriceTier = filterPriceTier
+        settings.filterAmenities = filterAmenities
+        settings.selectedTagID = selectedTagID
         settings.searchCenterLatitude = searchCenter?.latitude
         settings.searchCenterLongitude = searchCenter?.longitude
         settings.searchCenterLabel = searchCenterLabel

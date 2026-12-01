@@ -188,6 +188,10 @@ struct AppBackup: Codable {
     var filterOnlyVisited: Bool = false
     var filterOnlyTrip: Bool = false
     var sortOption: ShopSort = .distance
+    var filterMinRating: Int = 0
+    var filterPriceTier: ShopPriceTier?
+    var filterAmenities: [String] = []
+    var selectedTagID: String?
     var recentSearches: [String] = []
     var shopRatings: [String: Int] = [:]
     var shopAmenities: [String: [String]] = [:]
@@ -203,7 +207,8 @@ struct AppBackup: Codable {
         case tripShopIDs, searchRadiusKm, filterMaxDistanceKm
         case filterRequirePhone, filterRequireWebsite, filterOnlyCustom
         case filterOnlySaved, filterOnlyVisited, filterOnlyTrip
-        case sortOption, recentSearches
+        case sortOption, filterMinRating, filterPriceTier, filterAmenities, selectedTagID
+        case recentSearches
         case shopRatings, shopAmenities, shopPriceTiers, activity, displayName
         case searchCenterLatitude, searchCenterLongitude, searchCenterLabel
     }
@@ -228,6 +233,10 @@ struct AppBackup: Codable {
         filterOnlyVisited = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyVisited) ?? false
         filterOnlyTrip = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyTrip) ?? false
         sortOption = try container.decodeIfPresent(ShopSort.self, forKey: .sortOption) ?? .distance
+        filterMinRating = try container.decodeIfPresent(Int.self, forKey: .filterMinRating) ?? 0
+        filterPriceTier = try container.decodeIfPresent(ShopPriceTier.self, forKey: .filterPriceTier)
+        filterAmenities = try container.decodeIfPresent([String].self, forKey: .filterAmenities) ?? []
+        selectedTagID = try container.decodeIfPresent(String.self, forKey: .selectedTagID)
         recentSearches = try container.decodeIfPresent([String].self, forKey: .recentSearches) ?? []
         shopRatings = try container.decodeIfPresent([String: Int].self, forKey: .shopRatings) ?? [:]
         shopAmenities = try container.decodeIfPresent([String: [String]].self, forKey: .shopAmenities) ?? [:]
@@ -257,6 +266,10 @@ struct AppBackup: Codable {
         try container.encode(filterOnlyVisited, forKey: .filterOnlyVisited)
         try container.encode(filterOnlyTrip, forKey: .filterOnlyTrip)
         try container.encode(sortOption, forKey: .sortOption)
+        try container.encode(filterMinRating, forKey: .filterMinRating)
+        try container.encodeIfPresent(filterPriceTier, forKey: .filterPriceTier)
+        try container.encode(filterAmenities, forKey: .filterAmenities)
+        try container.encodeIfPresent(selectedTagID, forKey: .selectedTagID)
         try container.encode(recentSearches, forKey: .recentSearches)
         try container.encode(shopRatings, forKey: .shopRatings)
         try container.encode(shopAmenities, forKey: .shopAmenities)

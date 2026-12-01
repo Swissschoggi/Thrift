@@ -32,7 +32,7 @@ struct MapScreen: View {
                 .ignoresSafeArea(edges: .bottom)
 
                 VStack(spacing: 6) {
-                    CustomCategoryChipRow()
+                    CustomCategoryChipRow(onOpenFilters: { showingFilters = true })
                     if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
                         Text("Enable location access in Settings to find nearby shops.")
                             .font(.caption)

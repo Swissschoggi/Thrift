@@ -1,4 +1,6 @@
 import SwiftUI
+import MapKit
+import UIKit
 
 struct ShopRow: View {
     @EnvironmentObject var store: ShopStore
@@ -32,6 +34,30 @@ struct ShopRow: View {
                     }
                 }
                 Spacer(minLength: 8)
+                Menu {
+                    Button {
+                        openDirections(mode: MKLaunchOptionsDirectionsModeWalking)
+                    } label: {
+                        Label("Walking", systemImage: "figure.walk")
+                    }
+                    Button {
+                        openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
+                    } label: {
+                        Label("Driving", systemImage: "car")
+                    }
+                    Button {
+                        openDirections(mode: MKLaunchOptionsDirectionsModeTransit)
+                    } label: {
+                        Label("Transit", systemImage: "bus")
+                    }
+                } label: {
+                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.title3)
+                        .foregroundStyle(.brown)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Directions to \(shop.name)")
+
                 Button {
                     withAnimation(.snappy) { store.toggleSaved(shop) }
                 } label: {
@@ -69,8 +95,8 @@ struct ShopRow: View {
                     Label("Added by you", systemImage: "person.crop.circle")
                         .foregroundStyle(.brown)
                 }
-                if store.isCommunityShop(shop) && !store.isCustomShop(shop) {
-                    Label("Community", systemImage: "cloud")
+                if store.isExternalShop(shop) {
+                    Label("OSM", systemImage: "globe")
                         .foregroundStyle(.brown)
                 }
             }
@@ -100,6 +126,19 @@ struct ShopRow: View {
         )
         .contextMenu {
             Button {
+                openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
+            } label: {
+                Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+            }
+
+            Button {
+                store.checkIn(shop)
+            } label: {
+                Label(store.isCheckedIn(shop) ? "Check In Again" : "Check In",
+                      systemImage: "mappin.circle")
+            }
+
+            Button {
                 store.toggleSaved(shop)
             } label: {
                 Label(store.isSaved(shop) ? "Remove from Saved" : "Save",
@@ -113,9 +152,27 @@ struct ShopRow: View {
                       systemImage: "map")
             }
 
+            if !shop.address.isEmpty {
+                Button {
+                    UIPasteboard.general.string = shop.address
+                    Haptics.tap()
+                } label: {
+                    Label("Copy Address", systemImage: "doc.on.doc")
+                }
+            }
+
             ShareLink(item: shareText) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
         }
+    }
+
+    private func openDirections(mode: String) {
+        let placemark = MKPlacemark(coordinate: shop.coordinate)
+        let item = MKMapItem(placemark: placemark)
+        item.name = shop.name
+        _ = item.openInMaps(launchOptions: [
+            MKLaunchOptionsDirectionsModeKey: mode
+        ])
     }
 }

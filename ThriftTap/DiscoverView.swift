@@ -47,6 +47,9 @@ struct DiscoverView: View {
                     recentSearchesBar
                 }
 
+                CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters })
+                    .padding(.vertical, 6)
+
                 content
                     .refreshable {
                         store.searchNearby()
@@ -97,7 +100,11 @@ struct DiscoverView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            store.searchNearby()
+                            if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                store.runSearch("thrift")
+                            } else {
+                                store.searchNearby()
+                            }
                         } label: {
                             Image(systemName: "arrow.clockwise")
                         }
@@ -421,13 +428,12 @@ struct DiscoverView: View {
                 ProgressView("Getting your location…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        } else if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && store.visibleShops.isEmpty {
-            searchPrompt
         } else if store.isLoading && store.visibleShops.isEmpty {
             ProgressView("Finding thrift stores near you…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if store.visibleShops.isEmpty && store.hasSearched {
+        } else if store.visibleShops.isEmpty
+                    && store.hasSearched
+                    && !store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             ContentUnavailableView {
                 Label("No shops found", systemImage: "magnifyingglass")
             } description: {
@@ -437,13 +443,16 @@ struct DiscoverView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.brown)
                 if store.selectedTagID != nil {
-                    Button("Show All") { store.selectedTagID = nil }
+                    Button("Show All") { store.selectTag(nil) }
                 }
                 if store.hasActiveFilters {
                     Button("Clear Filters") { store.resetFilters() }
                 }
                 Button("Search Again") { store.searchNearby() }
             }
+        } else if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && store.visibleShops.isEmpty {
+            searchPrompt
         } else {
             resultsList
         }
@@ -464,10 +473,6 @@ struct DiscoverView: View {
                 .padding(.top, 4)
             }
 
-            CustomCategoryChipRow()
-                .padding(.horizontal)
-                .padding(.top, 2)
-
             if store.hasActiveFilters {
                 HStack {
                     Label("\(store.activeFilterCount) filter\(store.activeFilterCount == 1 ? "" : "s") active",
@@ -482,6 +487,8 @@ struct DiscoverView: View {
                 .padding(.top, 2)
             }
 
+            resultsHeader
+
             LazyVStack(spacing: 12) {
                 ForEach(store.visibleShops) { shop in
                     ShopRow(shop: shop)
@@ -490,6 +497,35 @@ struct DiscoverView: View {
             }
             .padding()
         }
+    }
+
+    private var resultsHeader: some View {
+        HStack {
+            Text("\(store.visibleShops.count) \(store.visibleShops.count == 1 ? "shop" : "shops")")
+                .font(.subheadline.weight(.semibold))
+            if store.isLoadingExternal {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Indexing flea markets")
+            }
+            Spacer()
+            Menu {
+                Picker("Sort", selection: Binding(
+                    get: { store.sortOption },
+                    set: { store.setSort($0) }
+                )) {
+                    ForEach(ShopSort.allCases) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Label(store.sortOption.rawValue, systemImage: "arrow.up.arrow.down")
+                    .font(.caption)
+            }
+            .accessibilityLabel("Sort shops, currently \(store.sortOption.rawValue)")
+        }
+        .padding(.horizontal)
+        .padding(.top, 4)
     }
 }
 
@@ -511,24 +547,67 @@ struct LocationPermissionView: View {
 
 struct CustomCategoryChipRow: View {
     @EnvironmentObject var store: ShopStore
+    var onOpenFilters: (() -> Void)? = nil
+
+    private var orderedCategories: [ShopTag] {
+        store.availableCategories.sorted {
+            let left = store.shopCount(for: $0)
+            let right = store.shopCount(for: $1)
+            if left == right {
+                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            return left > right
+        }
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip(title: "All",
-                     systemImage: "line.3.horizontal.decrease.circle",
-                     isActive: store.selectedTagID == nil) {
-                    store.selectedTagID = nil
+                if let onOpenFilters {
+                    chip(title: store.activeFilterCount > 0 ? "Filters (\(store.activeFilterCount))" : "Filters",
+                         systemImage: "line.3.horizontal.decrease.circle",
+                         isActive: store.activeFilterCount > 0,
+                         action: onOpenFilters)
                 }
 
-                ForEach(store.availableCategories) { category in
-                    chip(title: category.name,
+                chip(title: "All",
+                     systemImage: nil,
+                     isActive: store.selectedTagID == nil) {
+                    store.selectTag(nil)
+                }
+
+                chip(title: "Saved",
+                     systemImage: "heart",
+                     isActive: store.filterOnlySaved) {
+                    store.toggleOnlySaved()
+                }
+
+                chip(title: "Visited",
+                     systemImage: "mappin.circle",
+                     isActive: store.filterOnlyVisited) {
+                    store.toggleOnlyVisited()
+                }
+
+                chip(title: "Trip",
+                     systemImage: "map",
+                     isActive: store.filterOnlyTrip) {
+                    store.toggleOnlyTrip()
+                }
+
+                Divider()
+                    .frame(height: 18)
+                    .padding(.horizontal, 2)
+
+                ForEach(orderedCategories) { category in
+                    let count = store.shopCount(for: category)
+                    chip(title: count > 0 ? "\(category.name) \(count)" : category.name,
                          systemImage: nil,
                          isActive: store.selectedTagID == category.id) {
-                        store.selectedTagID = store.selectedTagID == category.id ? nil : category.id
+                        store.selectTag(store.selectedTagID == category.id ? nil : category.id)
                     }
                 }
             }
+            .padding(.horizontal)
         }
     }
 
@@ -548,6 +627,8 @@ struct CustomCategoryChipRow: View {
         .padding(.vertical, 6)
         .background(isActive ? Color.brown : Color.brown.opacity(0.12), in: Capsule())
         .foregroundStyle(isActive ? .white : .primary)
+        .contentShape(Capsule())
         .onTapGesture(perform: action)
+        .accessibilityAddTraits(.isButton)
     }
 }

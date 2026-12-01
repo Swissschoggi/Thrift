@@ -79,6 +79,19 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Flea Market Index") {
+                    HStack {
+                        Label("OpenStreetMap", systemImage: "globe")
+                        Spacer()
+                        Text(store.isLoadingExternal ? "Indexing…" : "On")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Flea markets and second-hand shops are indexed from OpenStreetMap with each search.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Data") {
                     if let exportURL {
                         ShareLink(item: exportURL) {

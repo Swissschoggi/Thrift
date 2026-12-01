@@ -65,6 +65,7 @@ struct ShopDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    mapPreview
                     Divider()
                     info
                     Divider()
@@ -134,6 +135,37 @@ struct ShopDetailView: View {
         }
     }
 
+    private var mapPreview: some View {
+        Map(initialPosition: .region(MKCoordinateRegion(
+            center: current.coordinate,
+            latitudinalMeters: 900,
+            longitudinalMeters: 900
+        ))) {
+            Marker(current.name, coordinate: current.coordinate)
+                .tint(.brown)
+        }
+        .frame(height: 150)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            Button {
+                openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
+            } label: {
+                Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.thinMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.separator.opacity(0.4))
+                .allowsHitTesting(false)
+        )
+    }
+
     private var info: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !current.address.isEmpty {
@@ -152,8 +184,9 @@ struct ShopDetailView: View {
             if store.isCustomShop(current) {
                 Label("Added by you", systemImage: "person.crop.circle")
                     .foregroundStyle(.brown)
-            } else if store.isCommunityShop(current) {
-                Label("Shared by the community", systemImage: "cloud")
+            }
+            if store.isExternalShop(current) {
+                Label("Indexed from OpenStreetMap", systemImage: "globe")
                     .foregroundStyle(.brown)
             }
         }
