@@ -1,68 +1,88 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Thrift — Privacy Policy</title>
-  <style>
-    body { margin: 0; background: #f6f1e9; color: #3a2a1f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.65; }
-    main { max-width: 760px; margin: 0 auto; padding: 48px 24px; }
-    .card { background: #fffdf9; border: 1px solid #e6dccd; border-radius: 24px; padding: 36px; }
-    .wordmark { font-size: 28px; font-weight: 800; color: #8a5636; }
-    h1 { font-size: 30px; margin: 24px 0 6px; letter-spacing: -0.5px; }
-    h2 { font-size: 19px; margin: 28px 0 8px; }
-    p, li { color: #5d4a3c; }
-    .muted { color: #8c7a6b; font-size: 14px; }
-    a { color: #8a5636; }
-  </style>
+  <meta name="description" content="How Thrift collects, uses, stores and deletes your data." />
+  <link rel="canonical" href="https://thriftapp.info/privacy.html" />
+  <meta name="theme-color" content="#f6f1e9" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main>
-    <div class="card">
-      <div class="wordmark">Thrift</div>
-      <h1>Privacy Policy</h1>
-      <p class="muted">Effective date: December 1, 2026</p>
+  <div class="nav-wrap">
+    <div class="container">
+      <nav aria-label="Main">
+        <div class="logo"><a href="/"><img src="assets/icon.png" alt="" width="28" height="28" />Thrift</a></div>
+        <div class="nav-links static">
+          <a href="/">Home</a>
+          <a href="terms.html">Terms</a>
+          <a href="imprint.html">Imprint</a>
+        </div>
+      </nav>
+    </div>
+  </div>
 
-      <p>Thrift is a community app for discovering secondhand shops and sharing finds. This policy explains what we collect, why we collect it, and the choices you have.</p>
+  <main class="legal" id="main">
+    <div class="container">
+      <div class="card">
+        <a class="back" href="/">← Back to Thrift</a>
+        <div class="wordmark">Thrift</div>
+        <h1>Privacy Policy</h1>
+        <p class="muted">Effective date: December 1, 2026</p>
 
-      <h2>Information we collect</h2>
-      <ul>
-        <li><strong>Account data:</strong> your email address, display name, account ID, and sign-in provider. Apple or Google may process your sign-in.</li>
-        <li><strong>Content you create:</strong> shop photos and captions, likes, comments, photo reports, boards, wishlist items, shopping-list items, and price entries.</li>
-        <li><strong>Community reports:</strong> ratings, categories, amenities, price ranges, shop details, and issue reports. A random device identifier may be included with older reports.</li>
-        <li><strong>Location:</strong> used on your device to find nearby shops. Your coordinates are not stored on our servers by the app.</li>
-        <li><strong>Pinterest connection:</strong> if you connect Pinterest, we store access and refresh tokens on our servers so we can create boards and publish the photos you choose. We read your own boards to find or create the destination board. We do not read other users' pins or boards.</li>
-      </ul>
+        <p>Thrift is a community app for discovering secondhand shops and sharing finds. This policy explains what we collect, why we collect it, and the choices you have.</p>
 
-      <h2>How we use information</h2>
-      <ul>
-        <li>To provide accounts, sync your lists and boards, and show community content.</li>
-        <li>To publish photos to Pinterest only when you connect Pinterest and choose to publish.</li>
-        <li>To moderate reported content and keep the community safe.</li>
-        <li>To operate, debug, and improve the app.</li>
-      </ul>
+        <h2>Information we collect</h2>
+        <ul>
+          <li><strong>Account data:</strong> your email address, display name, account ID, and sign-in provider. Apple or Google may process your sign-in.</li>
+          <li><strong>Content you create:</strong> shop photos and captions, likes, comments, photo reports, boards, wishlist items, shopping-list items, and price entries.</li>
+          <li><strong>Community reports:</strong> ratings, categories, amenities, price ranges, shop details, and issue reports. A random device identifier may be included with older reports.</li>
+          <li><strong>Location:</strong> used on your device to find nearby shops. Your coordinates are not stored on our servers by the app.</li>
+          <li><strong>Pinterest connection:</strong> if you connect Pinterest, we store access and refresh tokens on our servers so we can create boards and publish the photos you choose. We read your own boards to find or create the destination board. We do not read other users’ pins or boards.</li>
+        </ul>
 
-      <h2>What is public</h2>
-      <p>Shop details, photo feeds, captions, likes, and comments are visible to other users. Photos are stored in a public storage bucket so they can be displayed in the app and published to Pinterest when you choose. Do not upload anything you want to keep private.</p>
+        <h2>How we use information</h2>
+        <ul>
+          <li>To provide accounts, sync your lists and boards, and show community content.</li>
+          <li>To publish photos to Pinterest only when you connect Pinterest and choose to publish.</li>
+          <li>To moderate reported content and keep the community safe.</li>
+          <li>To operate, debug, and improve the app.</li>
+        </ul>
 
-      <h2>Service providers</h2>
-      <p>We use Supabase for authentication, database, and file storage; Apple and Google for sign-in; Apple Maps and OpenStreetMap for shop search; and Pinterest when you connect and publish. These providers process data under their own policies.</p>
+        <h2>What is public</h2>
+        <p>Shop details, photo feeds, captions, likes, and comments are visible to other users. Photos are stored in a public storage bucket so they can be displayed in the app and published to Pinterest when you choose. Do not upload anything you want to keep private.</p>
 
-      <h2>Security</h2>
-      <p>We use row-level security, encrypted transport, and server-side storage for Pinterest tokens. No system is perfectly secure, but we work to protect your data.</p>
+        <h2>Service providers</h2>
+        <p>We use Supabase for authentication, database, and file storage; Apple and Google for sign-in; Apple Maps and OpenStreetMap for shop search; and Pinterest when you connect and publish. These providers process data under their own policies.</p>
 
-      <h2>Deletion and retention</h2>
-      <p>You can delete your account in the app under Account. Deleting your account removes your profile, photos (including stored image files), comments, likes, reports, boards, wishlist, shopping list, price entries, and Pinterest connection. Some public community data may remain briefly in backups or logs before normal retention removes it.</p>
+        <h2>Security</h2>
+        <p>We use row-level security, encrypted transport, and server-side storage for Pinterest tokens. No system is perfectly secure, but we work to protect your data.</p>
 
-      <h2>Children</h2>
-      <p>Thrift is not directed to children under 13 (or the minimum age required in your country). Do not create an account if you are below that age.</p>
+        <h2>Deletion and retention</h2>
+        <p>You can delete your account in the app under Account. Deleting your account removes your profile, photos (including stored image files), comments, likes, reports, boards, wishlist, shopping list, price entries, and Pinterest connection. Some public community data may remain briefly in backups or logs before normal retention removes it.</p>
 
-      <h2>Contact</h2>
-      <p>Privacy questions or deletion requests: <a href="https://github.com/Swissschoggi/Thrift/issues">open an issue on the Thrift repository</a>.</p>
+        <h2>Children</h2>
+        <p>Thrift is not directed to children under 13 (or the minimum age required in your country). Do not create an account if you are below that age.</p>
 
-      <h2>Changes</h2>
-      <p>We may update this policy. Material changes will be reflected by updating the effective date.</p>
+        <h2>Contact</h2>
+        <p>Privacy questions or deletion requests: <a href="mailto:support@thriftapp.info">support@thriftapp.info</a>.</p>
+
+        <h2>Changes</h2>
+        <p>We may update this policy. Material changes will be reflected by updating the effective date.</p>
+      </div>
     </div>
   </main>
+
+  <footer>
+    <div class="container">
+      <div class="row">
+        <div>© 2026 Thrift.</div>
+        <div class="links"><a href="/">Home</a><a href="terms.html">Terms</a><a href="imprint.html">Imprint</a></div>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

@@ -1,43 +1,445 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Thrift — find, plan, share secondhand finds</title>
-  <style>
-    :root { color-scheme: light; }
-    body { margin: 0; background: #f6f1e9; color: #3a2a1f; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; }
-    main { max-width: 680px; margin: 0 auto; padding: 56px 24px; }
-    .card { background: #fffdf9; border: 1px solid #e6dccd; border-radius: 24px; padding: 36px; box-shadow: 0 18px 60px rgba(76, 48, 25, 0.08); }
-    .wordmark { font-size: 30px; font-weight: 800; letter-spacing: -0.6px; color: #8a5636; }
-    h1 { font-size: 34px; line-height: 1.15; margin: 28px 0 12px; letter-spacing: -0.8px; }
-    p { margin: 0 0 16px; color: #5d4a3c; }
-    ul { padding-left: 20px; color: #5d4a3c; }
-    .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-    a.button { display: inline-block; padding: 12px 18px; border-radius: 14px; background: #8a5636; color: white; text-decoration: none; font-weight: 700; }
-    a.secondary { background: #fffdf9; color: #8a5636; border: 1px solid #d9cbb9; }
-    footer { margin-top: 28px; font-size: 13px; color: #9a8778; text-align: center; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Thrift – Discover secondhand shops, plan trips, share finds</title>
+  <meta name="description" content="Thrift is an iOS app for discovering thrift stores, flea markets, vintage and consignment shops. Save finds, plan shopping trips, track prices, and publish your favourite finds to Pinterest." />
+  <meta name="author" content="Thrift" />
+  <meta name="theme-color" content="#f6f1e9" />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+  <link rel="canonical" href="https://thriftapp.info/" />
+  <link rel="alternate" hreflang="en" href="https://thriftapp.info/" />
+  <link rel="alternate" hreflang="x-default" href="https://thriftapp.info/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Thrift" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Thrift – Discover secondhand shops, plan trips, share finds" />
+  <meta property="og:description" content="Find thrift stores, flea markets and vintage shops near you. Plan a route, track prices, and collect your favourite finds." />
+  <meta property="og:url" content="https://thriftapp.info/" />
+  <meta property="og:image" content="https://thriftapp.info/assets/og.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Thrift – secondhand, mapped." />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Thrift – secondhand, mapped." />
+  <meta name="twitter:description" content="Find thrift stores, plan shopping trips, and share your best finds." />
+  <meta name="twitter:image" content="https://thriftapp.info/assets/og.png" />
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://thriftapp.info/#website",
+        "url": "https://thriftapp.info/",
+        "name": "Thrift",
+        "description": "Discover secondhand shops, plan shopping trips and share finds.",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://thriftapp.info/#organization" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://thriftapp.info/#organization",
+        "name": "Thrift",
+        "url": "https://thriftapp.info/",
+        "email": "support@thriftapp.info",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://thriftapp.info/assets/icon.png",
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://thriftapp.info/#app",
+        "name": "Thrift",
+        "operatingSystem": "iOS",
+        "applicationCategory": "LifestyleApplication",
+        "description": "Find thrift stores and flea markets, plan shopping trips, track prices, and publish finds to Pinterest.",
+        "url": "https://thriftapp.info/",
+        "image": "https://thriftapp.info/assets/og.png",
+        "featureList": [
+          "Discover secondhand shops nearby",
+          "Plan shopping trips by area",
+          "Share photos of finds",
+          "Wishlist, shopping list and price tracker",
+          "Boards with optional Pinterest publishing"
+        ],
+        "isAccessibleForFree": true,
+        "inLanguage": "en",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/PreOrder"
+        },
+        "publisher": { "@id": "https://thriftapp.info/#organization" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://thriftapp.info/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is Thrift?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Thrift is an iOS app for finding thrift stores, flea markets, vintage shops and consignment stores. It helps you save finds, plan shopping routes, track prices and share photos of the things you discover."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Thrift free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Thrift is free to use. Shops cannot pay for placement in search results."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where does the shop information come from?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Shop details come from OpenStreetMap, Apple Maps and reports from people using the app. Community reports help keep categories, amenities and prices useful."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the Pinterest integration work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "If you connect Pinterest, Thrift can create a board and publish the photos you select as pins. Thrift only reads your own boards to find or create the destination board. It never reads other users' boards or pins."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do you track my location?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Thrift uses your location on your device to show nearby shops. Your coordinates are not stored on our servers. You can also search a different area without sharing your location."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
+
 <body>
-  <main>
-    <div class="card">
-      <div class="wordmark">Thrift</div>
-      <h1>Find secondhand shops. Plan the trip. Share the good stuff.</h1>
-      <p>Thrift is an iOS app for discovering thrift stores, flea markets, vintage shops, and consignment stores around you. Save finds, check in, build shopping routes, and post photos so the next thrifter knows what to expect.</p>
-      <ul>
-        <li>Map and list search for secondhand shops</li>
-        <li>Trip planning and generated routes by area and shopping preferences</li>
-        <li>Photo feeds, likes, comments, and community-reported shop details</li>
-        <li>Wishlist, shopping list, and personal price tracking</li>
-        <li>Boards with optional Pinterest publishing</li>
-      </ul>
-      <div class="links">
-        <a class="button" href="privacy.html">Privacy Policy</a>
-        <a class="button secondary" href="terms.html">Terms of Service</a>
-      </div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="nav-wrap">
+    <div class="container">
+      <nav aria-label="Main">
+        <div class="logo">
+          <a href="/">
+            <img src="assets/icon.png" alt="" width="28" height="28" />
+            Thrift
+          </a>
+        </div>
+        <button class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="nav-links" id="nav-links">
+          <a href="#app">App</a>
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#pinterest">Pinterest</a>
+          <a href="#faq">FAQ</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a class="nav-cta" href="#join">Get updates</a>
+        </div>
+      </nav>
     </div>
-    <footer>Thrift keeps the good stuff in circulation.</footer>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <header class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Secondhand, mapped</div>
+          <h1>Find the good stuff. Know where to go next.</h1>
+          <p class="lede">Thrift is an iOS app for thrift stores, flea markets, vintage shops and consignment stores. Discover what’s nearby, plan a route, keep a wishlist, and share the finds worth a detour.</p>
+          <div class="hero-actions">
+            <a class="button" href="#join">Get launch updates</a>
+            <a class="button secondary" href="#app">See the app</a>
+          </div>
+          <p class="hero-note">Built for people who would rather dig through a rack than scroll a feed. The iOS app is in development.</p>
+        </div>
+
+        <div class="trip-card" role="img" aria-label="Example Thrift trip with three shop stops and distances">
+          <div class="trip-head">
+            <div>
+              <div class="small">Saturday route</div>
+              <h3>Three stops, one afternoon</h3>
+            </div>
+            <span class="badge">Open now</span>
+          </div>
+          <ul class="stops">
+            <li>
+              <span class="stop-num">1</span>
+              <div><div class="stop-name">The Vintage Loft</div><div class="stop-meta">Clothing · Vintage</div></div>
+              <span class="stop-dist">1.2 km</span>
+            </li>
+            <li>
+              <span class="stop-num">2</span>
+              <div><div class="stop-name">Riverside Flea Market</div><div class="stop-meta">Flea market · Home</div></div>
+              <span class="stop-dist">2.8 km</span>
+            </li>
+            <li>
+              <span class="stop-num">3</span>
+              <div><div class="stop-name">Second Chance</div><div class="stop-meta">Charity · Books · Records</div></div>
+              <span class="stop-dist">4.1 km</span>
+            </li>
+          </ul>
+          <div class="trip-foot">
+            <span class="label">Made for</span>
+            <strong>Record crates &amp; denim</strong>
+          </div>
+          <p class="trip-note">Illustrative route.</p>
+        </div>
+      </div>
+      <div class="container">
+        <div class="category-strip" aria-label="Shop types">
+          <span>Thrift stores</span><span>Flea markets</span><span>Vintage</span><span>Consignment</span><span>Charity shops</span><span>Records</span><span>Furniture</span><span>Books</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="container" id="app">
+      <div class="showcase">
+        <div class="phone" aria-hidden="true">
+          <div class="phone-screen">
+            <div class="phone-top">
+              <div class="tiny">Thrift</div>
+              <h4>Find a shop worth the trip.</h4>
+              <div class="phone-search">Search thrift, vintage, flea…</div>
+            </div>
+            <div class="phone-list">
+              <div class="mini-card">
+                <div class="mini-thumb">♻</div>
+                <div>
+                  <h5>The Vintage Loft</h5>
+                  <p>1.2 km · Open now</p>
+                  <div class="mini-pills"><span>Vintage</span><span>Clothing</span></div>
+                </div>
+              </div>
+              <div class="mini-card">
+                <div class="mini-thumb">⌂</div>
+                <div>
+                  <h5>Riverside Flea Market</h5>
+                  <p>2.8 km · Sat only</p>
+                  <div class="mini-pills"><span>Flea</span><span>Home</span></div>
+                </div>
+              </div>
+              <div class="mini-card">
+                <div class="mini-thumb">♪</div>
+                <div>
+                  <h5>Second Chance</h5>
+                  <p>4.1 km · Charity</p>
+                  <div class="mini-pills"><span>Records</span><span>Books</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="phone-tabbar">
+              <span class="active">Discover</span><span>Map</span><span>Lists</span><span>Saved</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <h2>Less guesswork. More good finds.</h2>
+            <p>Thrift brings the useful parts together: what’s nearby, what’s actually worth visiting, what you’re hunting for, and what you paid last time.</p>
+          </div>
+          <div class="feature-rows">
+            <div class="feature-row">
+              <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+              <div class="f-name">Find shops near you</div>
+              <p>Search by area or use your location. Filter by category, price range, amenities, rating, or whether a shop is open right now.</p>
+            </div>
+            <div class="feature-row">
+              <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12"/><path d="M8 5v14M8 9h8M8 13h8M8 17h5"/></svg></div>
+              <div class="f-name">Plan a trip that makes sense</div>
+              <p>Pick an area, choose what you want to shop for, and generate a route. Thrift orders the stops so you’re not zig-zagging across town.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" id="features">
+      <div class="split">
+        <div class="section-head">
+          <div class="eyebrow">Made for the hunt</div>
+          <h2>Everything you need before, during, and after the trip.</h2>
+          <p>No hype, no paid placement. Just the tools that make a secondhand afternoon more productive.</p>
+        </div>
+        <div class="feature-rows">
+          <div class="feature-row">
+            <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+            <div class="f-name">Photo feed &amp; shop photos</div>
+            <p>See what a shop actually looks like inside. Add captions, like and comment on finds, and report anything that doesn’t belong.</p>
+          </div>
+          <div class="feature-row">
+            <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-3-6 3V4Z"/><path d="M9 9h6"/></svg></div>
+            <div class="f-name">Wishlist &amp; shopping list</div>
+            <p>Keep a running list of what you’re hunting for. Add quantities and estimated prices, then check things off as you find them.</p>
+          </div>
+          <div class="feature-row">
+            <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/><path d="M12 8v4l2.5 1.5"/></svg></div>
+            <div class="f-name">Price tracker</div>
+            <p>Log what you see in shops. Compare a price later, remember where you saw it, and know when something is actually a good deal.</p>
+          </div>
+          <div class="feature-row">
+            <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"/><path d="M4 7V4h16v16h-3"/></svg></div>
+            <div class="f-name">Boards</div>
+            <p>Collect finds into boards for a room, an outfit, or a specific hunt. Board photos can also be published to Pinterest.</p>
+          </div>
+          <div class="feature-row">
+            <div class="f-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6a2 2 0 0 1 2-2h9l5 5v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 4v6h6"/></svg></div>
+            <div class="f-name">Community reports</div>
+            <p>Ratings, categories, amenities and price ranges reported by people who were there. Report outdated info so the next person isn’t misled.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" id="how">
+      <div class="section-head">
+        <div class="eyebrow">How it works</div>
+        <h2>From “where should I go?” to a route you can follow.</h2>
+        <p>Thrift is designed around a real shopping trip, not endless browsing.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="n">01</div>
+          <h3>Search an area</h3>
+          <p>Use your location or drop a pin somewhere else. Filter to the shops that match what you’re after.</p>
+        </div>
+        <div class="step">
+          <div class="n">02</div>
+          <h3>Generate a trip</h3>
+          <p>Choose categories, a budget, amenities and the number of stops. Thrift builds a sensible route inside your area.</p>
+        </div>
+        <div class="step">
+          <div class="n">03</div>
+          <h3>Go and share</h3>
+          <p>Open the route in Maps, check in when you arrive, log prices, and add photos so the next thrifter knows what to expect.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" id="pinterest">
+      <div class="pinterest-panel">
+        <div>
+          <div class="eyebrow">Boards &amp; Pinterest</div>
+          <h2>Turn a board into a Pinterest board.</h2>
+          <p>Save the things you’re hunting for into a Thrift board, then publish the photos you choose as Pins. Thrift creates the board for you and only touches the boards you own.</p>
+          <div class="hero-actions" style="margin-top:22px">
+            <a class="button" href="#join">Get launch updates</a>
+            <a class="button secondary" href="privacy.html">How data works</a>
+          </div>
+        </div>
+        <div class="pin-stack" aria-hidden="true">
+          <div class="pin a"><img src="assets/icon.png" alt="" loading="lazy" /><div class="pin-caption">Living room</div></div>
+          <div class="pin b"><img src="assets/icon.png" alt="" loading="lazy" /><div class="pin-caption">Denim</div></div>
+          <div class="pin c"><img src="assets/icon.png" alt="" loading="lazy" /><div class="pin-caption">Record crates</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container" id="faq">
+      <div class="section-head">
+        <div class="eyebrow">Questions</div>
+        <h2>The short version.</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>What is Thrift?</summary>
+          <p>Thrift is an iOS app for finding thrift stores, flea markets, vintage shops and consignment stores. It helps you save finds, plan shopping routes, track prices and share photos of the things you discover.</p>
+        </details>
+        <details>
+          <summary>Is Thrift free?</summary>
+          <p>Yes. Thrift is free to use. Shops cannot pay for placement in search results.</p>
+        </details>
+        <details>
+          <summary>Where does the shop information come from?</summary>
+          <p>Shop details come from OpenStreetMap, Apple Maps and reports from people using the app. Community reports help keep categories, amenities and prices useful.</p>
+        </details>
+        <details>
+          <summary>How does the Pinterest integration work?</summary>
+          <p>If you connect Pinterest, Thrift can create a board and publish the photos you select as Pins. Thrift only reads your own boards to find or create the destination board. It never reads other users’ boards or pins.</p>
+        </details>
+        <details>
+          <summary>Do you track my location?</summary>
+          <p>Thrift uses your location on your device to show nearby shops. Your coordinates are not stored on our servers. You can also search a different area without sharing your location.</p>
+        </details>
+        <details>
+          <summary>When is the app available?</summary>
+          <p>Thrift is in development for iOS. Join the launch update list and we’ll let you know when it’s ready.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="cta" id="join">
+      <div class="container">
+        <div class="cta-panel">
+          <h2>Built for the next find.</h2>
+          <p>Get a short note when Thrift is ready for iOS.</p>
+          <a class="button" href="mailto:support@thriftapp.info?subject=Thrift%20launch%20updates">Get launch updates</a>
+          <a class="button secondary" href="imprint.html">Contact &amp; imprint</a>
+          <p class="cta-note">No spam. No noise. Just the launch note.</p>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer>
+    <div class="container">
+      <div class="row">
+        <div>© 2026 Thrift. Built for secondhand.</div>
+        <div class="links">
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="imprint.html">Imprint</a>
+          <a href="mailto:support@thriftapp.info">support@thriftapp.info</a>
+        </div>
+      </div>
+      <div class="big-word" aria-hidden="true">Thrift</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('nav-toggle');
+      var links = document.getElementById('nav-links');
+      if (!toggle || !links) return;
+      toggle.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      links.addEventListener('click', function (event) {
+        if (event.target.tagName === 'A') {
+          links.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
