@@ -1,6 +1,6 @@
 import Foundation
 
-struct RemoteShop: Codable, Identifiable {
+struct RemoteShop: Codable, Identifiable, Sendable {
     let id: String
     let name: String
     let address: String?
@@ -37,7 +37,7 @@ extension Shop {
     }
 }
 
-enum SupabaseError: LocalizedError {
+enum SupabaseError: LocalizedError, Sendable {
     case notConfigured
     case invalidURL
     case requestFailed(Int, String)
@@ -69,8 +69,8 @@ final class SupabaseService: @unchecked Sendable {
                       ])
     }
 
-    private func get<T: Decodable>(_ path: String,
-                                   queryItems: [URLQueryItem]) async throws -> T {
+    private func get<T: Decodable & Sendable>(_ path: String,
+                                              queryItems: [URLQueryItem]) async throws -> T {
         var request = try makeRequest(path: path, queryItems: queryItems)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
@@ -181,7 +181,7 @@ final class SupabaseService: @unchecked Sendable {
     }
 }
 
-struct RemoteShopReport: Codable, Identifiable {
+struct RemoteShopReport: Codable, Identifiable, Sendable {
     let id: String
     let shopID: String
     let deviceID: String?
@@ -210,7 +210,7 @@ extension ShopReport {
     }
 }
 
-struct NewShopReport: Encodable {
+struct NewShopReport: Encodable, Sendable {
     let shopID: String
     let shopName: String
     let deviceID: String
@@ -239,7 +239,7 @@ struct NewShopReport: Encodable {
     }
 }
 
-struct NewRemoteShop: Encodable {
+struct NewRemoteShop: Encodable, Sendable {
     let id: String
     let name: String
     let address: String?
@@ -286,7 +286,7 @@ struct NewRemoteShop: Encodable {
     }
 }
 
-struct NewShopIssueReport: Encodable {
+struct NewShopIssueReport: Encodable, Sendable {
     let shopID: String
     let shopName: String
     let deviceID: String

@@ -22,6 +22,30 @@ private struct StoredSettings: Codable {
     var searchCenterLabel: String?
 }
 
+private final class ShopSearchCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [Shop] = []
+    private var errors: [any Error] = []
+
+    func add(_ shops: [Shop]) {
+        lock.lock()
+        items.append(contentsOf: shops)
+        lock.unlock()
+    }
+
+    func add(error: any Error) {
+        lock.lock()
+        errors.append(error)
+        lock.unlock()
+    }
+
+    func snapshot() -> (items: [Shop], errors: [any Error]) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (items, errors)
+    }
+}
+
 final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published var searchText = ""
     @Published var selectedTagID: String?
@@ -235,9 +259,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                                         latitudinalMeters: searchRadiusMeters * 2,
                                         longitudinalMeters: searchRadiusMeters * 2)
         let group = DispatchGroup()
-        let lock = NSLock()
-        var collected: [Shop] = []
-        var failures: [Error] = []
+        let collector = ShopSearchCollector()
+        let originLatitude = origin.coordinate.latitude
+        let originLongitude = origin.coordinate.longitude
 
         for query in queries {
             group.enter()
@@ -248,14 +272,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             let search = MKLocalSearch(request: request)
             search.start { response, error in
                 defer { group.leave() }
-                lock.lock()
-                defer { lock.unlock() }
                 if let error {
-                    failures.append(error)
+                    collector.add(error: error)
                     return
                 }
                 guard let items = response?.mapItems else { return }
-                collected.append(contentsOf: items.compactMap(Shop.init(mapItem:)))
+                collector.add(items.compactMap(Shop.init(mapItem:)))
             }
         }
 
@@ -264,14 +286,17 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             self.isLoading = false
             self.hasSearched = true
 
+            let snapshot = collector.snapshot()
+            let origin = CLLocation(latitude: originLatitude, longitude: originLongitude)
+
             var seen = Set<String>()
-            let unique = collected.filter { seen.insert($0.id).inserted }
+            let unique = snapshot.items.filter { seen.insert($0.id).inserted }
             let established = unique.filter(ShopClassifier.isEstablishedThrift)
             self.shops = established.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
             self.syncReports(for: self.shops)
 
             if established.isEmpty {
-                self.errorMessage = failures.isEmpty
+                self.errorMessage = snapshot.errors.isEmpty
                     ? "No established thrift shops or flea markets matched nearby."
                     : "Couldn't reach the maps service. Check your connection and try again."
             }
@@ -288,6 +313,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         let latitude = (coordinate.latitude * 100).rounded() / 100
         let longitude = (coordinate.longitude * 100).rounded() / 100
         let key = "\(latitude),\(longitude),\(Int(radiusMeters))"
+        let fetchLatitude = coordinate.latitude
+        let fetchLongitude = coordinate.longitude
 
         if key == externalCacheKey,
            let externalCacheDate,
@@ -304,7 +331,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         Task { [weak self] in
             do {
                 let results = try await OpenStreetMapService.shared.fetchSecondHandShops(
-                    around: coordinate,
+                    latitude: fetchLatitude,
+                    longitude: fetchLongitude,
                     radiusMeters: radiusMeters
                 )
                 await MainActor.run {
@@ -665,6 +693,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             ids = ids.filter { !reportsLoadedIDs.contains($0) }
         }
         guard !ids.isEmpty else { return }
+        let shopIDs = ids
 
         let token = UUID()
         reportsFetchToken = token
@@ -672,7 +701,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         Task { [weak self] in
             do {
-                let reports = try await SupabaseService.shared.fetchReports(shopIDs: ids)
+                let reports = try await SupabaseService.shared.fetchReports(shopIDs: shopIDs)
                 await MainActor.run {
                     guard let self, self.reportsFetchToken == token else { return }
                     var grouped: [String: [ShopReport]] = [:]
@@ -682,7 +711,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                     for (shopID, items) in grouped {
                         self.communityReportsByShop[shopID] = items
                     }
-                    self.reportsLoadedIDs.formUnion(ids)
+                    self.reportsLoadedIDs.formUnion(shopIDs)
                     self.isLoadingReports = false
                 }
             } catch {
@@ -694,35 +723,28 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    @MainActor
     func reportIssue(for shop: Shop,
                      reason: ShopIssueReason,
-                     note: String?,
-                     completion: ((Bool) -> Void)? = nil) {
+                     note: String?) async -> Bool {
         guard SupabaseService.shared.isConfigured else {
             issueReportError = "Data reports are unavailable right now."
-            completion?(false)
-            return
+            return false
         }
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let reportNote = (trimmed?.isEmpty ?? true) ? nil : trimmed
-        let device = deviceID
-        Task { [weak self] in
-            do {
-                try await SupabaseService.shared.submitIssueReport(shopID: shop.id,
-                                                                   shopName: shop.name,
-                                                                   deviceID: device,
-                                                                   reason: reason.rawValue,
-                                                                   note: reportNote)
-                await MainActor.run {
-                    self?.issueReportError = nil
-                    completion?(true)
-                }
-            } catch {
-                await MainActor.run {
-                    self?.issueReportError = error.localizedDescription
-                    completion?(false)
-                }
-            }
+
+        do {
+            try await SupabaseService.shared.submitIssueReport(shopID: shop.id,
+                                                               shopName: shop.name,
+                                                               deviceID: deviceID,
+                                                               reason: reason.rawValue,
+                                                               note: reportNote)
+            issueReportError = nil
+            return true
+        } catch {
+            issueReportError = error.localizedDescription
+            return false
         }
     }
 
@@ -1566,7 +1588,7 @@ extension ShopStore: CLLocationManagerDelegate {
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         if userLocation == nil && searchCenter == nil {
             errorMessage = error.localizedDescription
         }

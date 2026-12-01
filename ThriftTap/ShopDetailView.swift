@@ -99,8 +99,8 @@ struct ShopDetailView: View {
             }
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
-            .task {
-                store.syncReports(for: [current], force: true)
+            .task { [store, shop] in
+                store.syncReports(for: [shop], force: true)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -462,125 +462,145 @@ struct ShopDetailView: View {
 
     private var actions: some View {
         VStack(spacing: 12) {
-            Menu {
-                Button {
-                    openDirections(mode: MKLaunchOptionsDirectionsModeWalking)
-                } label: {
-                    Label("Walking", systemImage: "figure.walk")
-                }
-                Button {
-                    openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
-                } label: {
-                    Label("Driving", systemImage: "car")
-                }
-                Button {
-                    openDirections(mode: MKLaunchOptionsDirectionsModeTransit)
-                } label: {
-                    Label("Transit", systemImage: "bus")
-                }
+            directionsAction
+            saveCheckInActions
+            contactActions
+            tripShareActions
+            manageActions
+            reportAction
+        }
+    }
+
+    private var directionsAction: some View {
+        Menu {
+            Button {
+                openDirections(mode: MKLaunchOptionsDirectionsModeWalking)
             } label: {
-                Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                Label("Walking", systemImage: "figure.walk")
+            }
+            Button {
+                openDirections(mode: MKLaunchOptionsDirectionsModeDriving)
+            } label: {
+                Label("Driving", systemImage: "car")
+            }
+            Button {
+                openDirections(mode: MKLaunchOptionsDirectionsModeTransit)
+            } label: {
+                Label("Transit", systemImage: "bus")
+            }
+        } label: {
+            Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(TTPrimaryButtonStyle())
+    }
+
+    private var saveCheckInActions: some View {
+        HStack(spacing: 10) {
+            Button {
+                store.toggleSaved(current)
+            } label: {
+                Label(store.isSaved(current) ? "Saved" : "Save",
+                      systemImage: store.isSaved(current) ? "heart.fill" : "heart")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(TTPrimaryButtonStyle())
-
-            HStack(spacing: 10) {
-                Button {
-                    store.toggleSaved(current)
-                } label: {
-                    Label(store.isSaved(current) ? "Saved" : "Save",
-                          systemImage: store.isSaved(current) ? "heart.fill" : "heart")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
-
-                Button {
-                    activeSheet = .checkIn
-                } label: {
-                    Label(store.isCheckedIn(current) ? "Check In Again" : "Check In",
-                          systemImage: "mappin.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
-            }
-
-            HStack(spacing: 10) {
-                if let phoneURL {
-                    Button {
-                        openURL(phoneURL)
-                    } label: {
-                        Label("Call", systemImage: "phone.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(TTSecondaryButtonStyle())
-                }
-
-                if let websiteURL {
-                    Link(destination: websiteURL) {
-                        Label("Website", systemImage: "safari")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(TTSecondaryButtonStyle())
-                }
-
-                if !current.address.isEmpty {
-                    Button {
-                        UIPasteboard.general.string = current.address
-                        Haptics.tap()
-                    } label: {
-                        Label("Copy", systemImage: "doc.on.doc")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(TTSecondaryButtonStyle())
-                }
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    store.toggleTrip(current)
-                } label: {
-                    Label(store.isInTrip(current) ? "In Trip" : "Add to Trip",
-                          systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
-
-                ShareLink(item: shareText) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(TTSecondaryButtonStyle())
-            }
-
-            if store.isCustomShop(current) {
-                HStack(spacing: 10) {
-                    Button {
-                        activeSheet = .edit
-                    } label: {
-                        Label("Edit", systemImage: "pencil")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(TTSecondaryButtonStyle())
-
-                    Button(role: .destructive) {
-                        showingDeleteConfirmation = true
-                    } label: {
-                        Label("Remove", systemImage: "trash")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(TTSecondaryButtonStyle())
-                }
-            }
+            .buttonStyle(TTSecondaryButtonStyle())
 
             Button {
-                Haptics.tap()
-                activeSheet = .issue
+                activeSheet = .checkIn
             } label: {
-                Label("Report Wrong or Outdated Info", systemImage: "exclamationmark.bubble")
+                Label(store.isCheckedIn(current) ? "Check In Again" : "Check In",
+                      systemImage: "mappin.circle")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(TTSecondaryButtonStyle())
         }
+    }
+
+    private var contactActions: some View {
+        HStack(spacing: 10) {
+            if let phoneURL {
+                Button {
+                    openURL(phoneURL)
+                } label: {
+                    Label("Call", systemImage: "phone.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+
+            if let websiteURL {
+                Link(destination: websiteURL) {
+                    Label("Website", systemImage: "safari")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+
+            if !current.address.isEmpty {
+                Button {
+                    UIPasteboard.general.string = current.address
+                    Haptics.tap()
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var tripShareActions: some View {
+        HStack(spacing: 10) {
+            Button {
+                store.toggleTrip(current)
+            } label: {
+                Label(store.isInTrip(current) ? "In Trip" : "Add to Trip",
+                      systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(TTSecondaryButtonStyle())
+
+            ShareLink(item: shareText) {
+                Label("Share", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(TTSecondaryButtonStyle())
+        }
+    }
+
+    @ViewBuilder
+    private var manageActions: some View {
+        if store.isCustomShop(current) {
+            HStack(spacing: 10) {
+                Button {
+                    activeSheet = .edit
+                } label: {
+                    Label("Edit", systemImage: "pencil")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+
+                Button(role: .destructive) {
+                    showingDeleteConfirmation = true
+                } label: {
+                    Label("Remove", systemImage: "trash")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var reportAction: some View {
+        Button {
+            Haptics.tap()
+            activeSheet = .issue
+        } label: {
+            Label("Report Wrong or Outdated Info", systemImage: "exclamationmark.bubble")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(TTSecondaryButtonStyle())
     }
 
     private func openDirections(mode: String) {
@@ -708,8 +728,10 @@ private struct ShopIssueReportView: View {
 
                         Button {
                             Haptics.tap()
-                            store.reportIssue(for: shop, reason: reason, note: note) { success in
-                                reportSucceeded = success
+                            Task { @MainActor in
+                                reportSucceeded = await store.reportIssue(for: shop,
+                                                                          reason: reason,
+                                                                          note: note)
                                 showingResult = true
                             }
                         } label: {

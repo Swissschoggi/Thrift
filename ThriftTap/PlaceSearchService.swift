@@ -38,19 +38,19 @@ extension PlaceSearchService: MKLocalSearchCompleterDelegate {
         }
     }
 
-    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
+    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) {
         DispatchQueue.main.async {
             self.results = []
         }
     }
 }
 
-struct OSMShopResult {
+struct OSMShopResult: Sendable {
     let shop: Shop
     let categoryIDs: [String]
 }
 
-enum OpenStreetMapError: LocalizedError {
+enum OpenStreetMapError: LocalizedError, Sendable {
     case badResponse
     case requestFailed(Int)
 
@@ -64,7 +64,7 @@ enum OpenStreetMapError: LocalizedError {
     }
 }
 
-final class OpenStreetMapService {
+final class OpenStreetMapService: Sendable {
     static let shared = OpenStreetMapService()
 
     private let endpoints = [
@@ -75,15 +75,16 @@ final class OpenStreetMapService {
 
     private init() {}
 
-    func fetchSecondHandShops(around coordinate: CLLocationCoordinate2D,
+    func fetchSecondHandShops(latitude: Double,
+                              longitude: Double,
                               radiusMeters: CLLocationDistance) async throws -> [OSMShopResult] {
         let radius = Int(min(max(radiusMeters, 500), 50_000))
         let query = """
         [out:json][timeout:25];
         (
-          nwr["shop"~"^(second_hand|charity|antiques|flea_market|consignment|vintage)$"](around:\(radius),\(coordinate.latitude),\(coordinate.longitude));
-          nwr["amenity"="marketplace"]["marketplace"="flea_market"](around:\(radius),\(coordinate.latitude),\(coordinate.longitude));
-          nwr["second_hand"="yes"](around:\(radius),\(coordinate.latitude),\(coordinate.longitude));
+          nwr["shop"~"^(second_hand|charity|antiques|flea_market|consignment|vintage)$"](around:\(radius),\(latitude),\(longitude));
+          nwr["amenity"="marketplace"]["marketplace"="flea_market"](around:\(radius),\(latitude),\(longitude));
+          nwr["second_hand"="yes"](around:\(radius),\(latitude),\(longitude));
         );
         out center tags;
         """
@@ -93,7 +94,7 @@ final class OpenStreetMapService {
         let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
         let body = "data=\(encoded)".data(using: .utf8)
 
-        var lastError: Error = OpenStreetMapError.badResponse
+        var lastError: any Error = OpenStreetMapError.badResponse
         for endpoint in endpoints {
             do {
                 return try await fetch(from: endpoint, body: body)

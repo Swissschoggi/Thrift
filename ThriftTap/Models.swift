@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import MapKit
 
-struct ShopTag: Identifiable, Codable, Hashable {
+struct ShopTag: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var name: String
 }
@@ -25,14 +25,14 @@ extension ShopTag {
     ]
 }
 
-struct Visit: Identifiable, Codable, Hashable {
+struct Visit: Identifiable, Codable, Hashable, Sendable {
     let id: String
     var shop: Shop
     let date: Date
     var note: String?
 }
 
-enum ShopSort: String, CaseIterable, Identifiable, Codable {
+enum ShopSort: String, CaseIterable, Identifiable, Codable, Sendable {
     case distance = "Distance"
     case name = "Name"
     case lastVisited = "Last Visited"
@@ -40,7 +40,7 @@ enum ShopSort: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-enum ShopPriceTier: String, CaseIterable, Identifiable, Codable {
+enum ShopPriceTier: String, CaseIterable, Identifiable, Codable, Sendable {
     case budget = "Budget"
     case mid = "Mid-range"
     case premium = "Premium"
@@ -56,7 +56,7 @@ enum ShopPriceTier: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-struct ShopAmenity: Identifiable, Hashable {
+struct ShopAmenity: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let icon: String
@@ -72,7 +72,7 @@ struct ShopAmenity: Identifiable, Hashable {
     ]
 }
 
-enum ActivityKind: String, Codable, CaseIterable, Hashable {
+enum ActivityKind: String, Codable, CaseIterable, Hashable, Sendable {
     case saved
     case unsaved
     case visited
@@ -109,7 +109,7 @@ enum ActivityKind: String, Codable, CaseIterable, Hashable {
     }
 }
 
-struct ActivityItem: Identifiable, Codable, Hashable {
+struct ActivityItem: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let kind: ActivityKind
     let shopID: String?
@@ -118,7 +118,7 @@ struct ActivityItem: Identifiable, Codable, Hashable {
     let date: Date
 }
 
-struct ShopStats {
+struct ShopStats: Sendable {
     var distinctVisited = 0
     var totalVisits = 0
     var saved = 0
@@ -159,7 +159,7 @@ struct ShopStats {
     }
 }
 
-struct Achievement: Identifiable {
+struct Achievement: Identifiable, Sendable {
     let id: String
     let name: String
     let detail: String
@@ -171,7 +171,7 @@ struct Achievement: Identifiable {
     var progress: Double { min(1, Double(current) / Double(max(target, 1))) }
 }
 
-struct AppBackup: Codable {
+struct AppBackup: Codable, Sendable {
     var savedShops: [Shop] = []
     var visits: [Visit] = []
     var customShops: [Shop] = []
@@ -282,7 +282,7 @@ struct AppBackup: Codable {
     }
 }
 
-struct Shop: Identifiable, Codable, Hashable {
+struct Shop: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let name: String
     let latitude: Double
@@ -404,7 +404,7 @@ extension Shop {
     }
 }
 
-struct ShopReport: Identifiable, Hashable {
+struct ShopReport: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String
     let deviceID: String?
@@ -414,7 +414,7 @@ struct ShopReport: Identifiable, Hashable {
     let amenities: [String]
 }
 
-struct ShopConsensus {
+struct ShopConsensus: Sendable {
     private(set) var reportCount = 0
 
     private var ratingValues: [Int] = []
@@ -489,7 +489,7 @@ struct ShopConsensus {
     }
 }
 
-enum ShopIssueReason: String, CaseIterable, Identifiable {
+enum ShopIssueReason: String, CaseIterable, Identifiable, Sendable {
     case closed = "Permanently closed"
     case wrongAddress = "Wrong address"
     case wrongHours = "Wrong hours or dates"
