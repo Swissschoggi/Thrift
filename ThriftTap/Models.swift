@@ -36,7 +36,11 @@ struct AppBackup: Codable {
     var filterRequirePhone: Bool = false
     var filterRequireWebsite: Bool = false
     var filterOnlyCustom: Bool = false
+    var filterOnlySaved: Bool = false
+    var filterOnlyVisited: Bool = false
+    var filterOnlyTrip: Bool = false
     var sortOption: ShopSort = .distance
+    var recentSearches: [String] = []
     var searchCenterLatitude: Double?
     var searchCenterLongitude: Double?
     var searchCenterLabel: String?
@@ -44,7 +48,9 @@ struct AppBackup: Codable {
     enum CodingKeys: String, CodingKey {
         case savedShops, visits, customShops, taggedShops, customCategories, shopTags, shopNotes
         case tripShopIDs, searchRadiusKm, filterMaxDistanceKm
-        case filterRequirePhone, filterRequireWebsite, filterOnlyCustom, sortOption
+        case filterRequirePhone, filterRequireWebsite, filterOnlyCustom
+        case filterOnlySaved, filterOnlyVisited, filterOnlyTrip
+        case sortOption, recentSearches
         case searchCenterLatitude, searchCenterLongitude, searchCenterLabel
     }
 
@@ -65,7 +71,11 @@ struct AppBackup: Codable {
         filterRequirePhone = try container.decodeIfPresent(Bool.self, forKey: .filterRequirePhone) ?? false
         filterRequireWebsite = try container.decodeIfPresent(Bool.self, forKey: .filterRequireWebsite) ?? false
         filterOnlyCustom = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyCustom) ?? false
+        filterOnlySaved = try container.decodeIfPresent(Bool.self, forKey: .filterOnlySaved) ?? false
+        filterOnlyVisited = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyVisited) ?? false
+        filterOnlyTrip = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyTrip) ?? false
         sortOption = try container.decodeIfPresent(ShopSort.self, forKey: .sortOption) ?? .distance
+        recentSearches = try container.decodeIfPresent([String].self, forKey: .recentSearches) ?? []
         searchCenterLatitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLatitude)
         searchCenterLongitude = try container.decodeIfPresent(Double.self, forKey: .searchCenterLongitude)
         searchCenterLabel = try container.decodeIfPresent(String.self, forKey: .searchCenterLabel)
@@ -86,7 +96,11 @@ struct AppBackup: Codable {
         try container.encode(filterRequirePhone, forKey: .filterRequirePhone)
         try container.encode(filterRequireWebsite, forKey: .filterRequireWebsite)
         try container.encode(filterOnlyCustom, forKey: .filterOnlyCustom)
+        try container.encode(filterOnlySaved, forKey: .filterOnlySaved)
+        try container.encode(filterOnlyVisited, forKey: .filterOnlyVisited)
+        try container.encode(filterOnlyTrip, forKey: .filterOnlyTrip)
         try container.encode(sortOption, forKey: .sortOption)
+        try container.encode(recentSearches, forKey: .recentSearches)
         try container.encodeIfPresent(searchCenterLatitude, forKey: .searchCenterLatitude)
         try container.encodeIfPresent(searchCenterLongitude, forKey: .searchCenterLongitude)
         try container.encodeIfPresent(searchCenterLabel, forKey: .searchCenterLabel)

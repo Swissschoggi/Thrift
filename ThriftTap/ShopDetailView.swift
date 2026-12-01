@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import UIKit
 
 struct ShopDetailView: View {
     @EnvironmentObject var store: ShopStore
@@ -327,6 +328,17 @@ struct ShopDetailView: View {
                 if let websiteURL {
                     Link(destination: websiteURL) {
                         Label("Website", systemImage: "safari")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                if !current.address.isEmpty {
+                    Button {
+                        UIPasteboard.general.string = current.address
+                        Haptics.tap()
+                    } label: {
+                        Label("Copy", systemImage: "doc.on.doc")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)

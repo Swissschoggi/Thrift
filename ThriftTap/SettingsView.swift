@@ -38,6 +38,16 @@ struct SettingsView: View {
                     }
                 }
 
+                if !store.recentSearches.isEmpty {
+                    Section("Search History") {
+                        Button(role: .destructive) {
+                            store.clearRecentSearches()
+                        } label: {
+                            Label("Clear Recent Searches", systemImage: "clock.arrow.circlepath")
+                        }
+                    }
+                }
+
                 Section("Community") {
                     if SupabaseConfig.isConfigured {
                         HStack {

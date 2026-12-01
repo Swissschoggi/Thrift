@@ -9,6 +9,9 @@ private struct StoredSettings: Codable {
     var filterRequirePhone = false
     var filterRequireWebsite = false
     var filterOnlyCustom = false
+    var filterOnlySaved = false
+    var filterOnlyVisited = false
+    var filterOnlyTrip = false
     var sortOption: ShopSort = .distance
     var searchCenterLatitude: Double?
     var searchCenterLongitude: Double?
@@ -39,8 +42,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var filterRequirePhone = false
     @Published private(set) var filterRequireWebsite = false
     @Published private(set) var filterOnlyCustom = false
+    @Published private(set) var filterOnlySaved = false
+    @Published private(set) var filterOnlyVisited = false
+    @Published private(set) var filterOnlyTrip = false
     @Published private(set) var sortOption: ShopSort = .distance
     @Published private(set) var searchRadiusKm = 25
+    @Published private(set) var recentSearches: [String] = []
 
     @Published private(set) var userLocation: CLLocation?
     @Published private(set) var locationVersion = 0
@@ -57,23 +64,34 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private var cancellables = Set<AnyCancellable>()
     private var currentSearchID = UUID()
 
-    private let savedKey = "thrifttap.v3.saved"
-    private let visitsKey = "thrifttap.v3.visits"
-    private let customKey = "thrifttap.v3.customShops"
-    private let categoriesKey = "thrifttap.v3.categories"
-    private let tagsKey = "thrifttap.v3.shopTags"
-    private let taggedKey = "thrifttap.v3.taggedShops"
-    private let notesKey = "thrifttap.v3.shopNotes"
-    private let tripKey = "thrifttap.v3.trip"
-    private let settingsKey = "thrifttap.v3.settings"
-    private let checkinsLegacyKey = "thrifttap.v3.checkins"
+    private let savedKey = "thrifttap.v4.saved"
+    private let visitsKey = "thrifttap.v4.visits"
+    private let customKey = "thrifttap.v4.customShops"
+    private let categoriesKey = "thrifttap.v4.categories"
+    private let tagsKey = "thrifttap.v4.shopTags"
+    private let taggedKey = "thrifttap.v4.taggedShops"
+    private let notesKey = "thrifttap.v4.shopNotes"
+    private let tripKey = "thrifttap.v4.trip"
+    private let settingsKey = "thrifttap.v4.settings"
+    private let recentSearchesKey = "thrifttap.v4.recentSearches"
 
     private let legacyKeys = [
         "thrifttap.saved",
         "thrifttap.checkins",
         "thrifttap.saved.shops.v2",
         "thrifttap.checkins.shops.v2",
-        "thrifttap.custom.shops.v1"
+        "thrifttap.custom.shops.v1",
+        "thrifttap.v3.saved",
+        "thrifttap.v3.visits",
+        "thrifttap.v3.customShops",
+        "thrifttap.v3.categories",
+        "thrifttap.v3.shopTags",
+        "thrifttap.v3.taggedShops",
+        "thrifttap.v3.shopNotes",
+        "thrifttap.v3.trip",
+        "thrifttap.v3.settings",
+        "thrifttap.v3.recentSearches",
+        "thrifttap.v3.checkins"
     ]
 
     private let distanceFormatter: MKDistanceFormatter = {
@@ -153,7 +171,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         guard let origin = searchOrigin else { return }
 
         let queries = resolvedQueries
-        guard !queries.isEmpty else { return }
+        guard !queries.isEmpty else {
+            shops = []
+            hasSearched = false
+            errorMessage = nil
+            isLoading = false
+            return
+        }
 
         let searchID = UUID()
         currentSearchID = searchID
@@ -205,18 +229,41 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
-    private let defaultSearchQueries = [
-        "thrift store",
-        "second hand store",
-        "consignment shop",
-        "vintage clothing store",
-        "charity shop",
-        "flea market"
-    ]
-
     var resolvedQueries: [String] {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.count >= 2 ? [text] : defaultSearchQueries
+        return text.count >= 1 ? [text] : []
+    }
+
+    func runSearch(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        searchText = trimmed
+        recordSearch(trimmed)
+        searchNearby()
+    }
+
+    func search(around coordinate: CLLocationCoordinate2D, label: String?) {
+        searchCenter = coordinate
+        searchCenterLabel = label
+        persistSettings()
+        searchNearby()
+    }
+
+    func recordSearch(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return }
+
+        recentSearches.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        recentSearches.insert(trimmed, at: 0)
+        if recentSearches.count > 8 {
+            recentSearches = Array(recentSearches.prefix(8))
+        }
+        persistRecentSearches()
+    }
+
+    func clearRecentSearches() {
+        recentSearches = []
+        persistRecentSearches()
     }
 
     func distanceText(for shop: Shop) -> String {
@@ -227,11 +274,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     // MARK: - Filters
 
     var hasActiveFilters: Bool {
-        filterMaxDistanceKm > 0
-            || filterRequirePhone
-            || filterRequireWebsite
-            || filterOnlyCustom
-            || sortOption != .distance
+        activeFilterCount > 0
     }
 
     var activeFilterCount: Int {
@@ -240,6 +283,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if filterRequirePhone { count += 1 }
         if filterRequireWebsite { count += 1 }
         if filterOnlyCustom { count += 1 }
+        if filterOnlySaved { count += 1 }
+        if filterOnlyVisited { count += 1 }
+        if filterOnlyTrip { count += 1 }
         if sortOption != .distance { count += 1 }
         return count
     }
@@ -248,11 +294,17 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                       requirePhone: Bool,
                       requireWebsite: Bool,
                       onlyCustom: Bool,
+                      onlySaved: Bool,
+                      onlyVisited: Bool,
+                      onlyTrip: Bool,
                       sort: ShopSort) {
         filterMaxDistanceKm = max(0, maxDistanceKm)
         filterRequirePhone = requirePhone
         filterRequireWebsite = requireWebsite
         filterOnlyCustom = onlyCustom
+        filterOnlySaved = onlySaved
+        filterOnlyVisited = onlyVisited
+        filterOnlyTrip = onlyTrip
         sortOption = sort
         persistSettings()
     }
@@ -262,6 +314,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                      requirePhone: false,
                      requireWebsite: false,
                      onlyCustom: false,
+                     onlySaved: false,
+                     onlyVisited: false,
+                     onlyTrip: false,
                      sort: .distance)
     }
 
@@ -300,6 +355,18 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if filterOnlyCustom {
             let customIDs = Set(customShops.map(\.id))
             merged = merged.filter { customIDs.contains($0.id) }
+        }
+        if filterOnlySaved {
+            let savedIDs = Set(savedShops.map(\.id))
+            merged = merged.filter { savedIDs.contains($0.id) }
+        }
+        if filterOnlyVisited {
+            let visitedIDs = Set(visits.map(\.shop.id))
+            merged = merged.filter { visitedIDs.contains($0.id) }
+        }
+        if filterOnlyTrip {
+            let tripIDs = Set(tripShopIDs)
+            merged = merged.filter { tripIDs.contains($0.id) }
         }
 
         switch sortOption {
@@ -708,7 +775,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.filterRequirePhone = filterRequirePhone
         backup.filterRequireWebsite = filterRequireWebsite
         backup.filterOnlyCustom = filterOnlyCustom
+        backup.filterOnlySaved = filterOnlySaved
+        backup.filterOnlyVisited = filterOnlyVisited
+        backup.filterOnlyTrip = filterOnlyTrip
         backup.sortOption = sortOption
+        backup.recentSearches = recentSearches
         backup.searchCenterLatitude = searchCenter?.latitude
         backup.searchCenterLongitude = searchCenter?.longitude
         backup.searchCenterLabel = searchCenterLabel
@@ -749,7 +820,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterRequirePhone = backup.filterRequirePhone
         filterRequireWebsite = backup.filterRequireWebsite
         filterOnlyCustom = backup.filterOnlyCustom
+        filterOnlySaved = backup.filterOnlySaved
+        filterOnlyVisited = backup.filterOnlyVisited
+        filterOnlyTrip = backup.filterOnlyTrip
         sortOption = backup.sortOption
+        recentSearches = backup.recentSearches
 
         if let latitude = backup.searchCenterLatitude,
            let longitude = backup.searchCenterLongitude {
@@ -791,7 +866,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterRequirePhone = false
         filterRequireWebsite = false
         filterOnlyCustom = false
+        filterOnlySaved = false
+        filterOnlyVisited = false
+        filterOnlyTrip = false
         sortOption = .distance
+        recentSearches = []
 
         allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         searchNearby()
@@ -800,7 +879,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     private var allKeys: [String] {
         [
             savedKey, visitsKey, customKey, categoriesKey, tagsKey, taggedKey,
-            notesKey, tripKey, settingsKey, checkinsLegacyKey
+            notesKey, tripKey, settingsKey, recentSearchesKey
         ] + legacyKeys
     }
 
@@ -841,6 +920,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
            let stored = try? decoder.decode([String].self, from: data) {
             tripShopIDs = stored
         }
+        if let data = UserDefaults.standard.data(forKey: recentSearchesKey),
+           let stored = try? decoder.decode([String].self, from: data) {
+            recentSearches = stored
+        }
         if let data = UserDefaults.standard.data(forKey: settingsKey),
            let stored = try? decoder.decode(StoredSettings.self, from: data) {
             searchRadiusKm = min(max(stored.searchRadiusKm, 1), 200)
@@ -848,6 +931,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             filterRequirePhone = stored.filterRequirePhone
             filterRequireWebsite = stored.filterRequireWebsite
             filterOnlyCustom = stored.filterOnlyCustom
+            filterOnlySaved = stored.filterOnlySaved
+            filterOnlyVisited = stored.filterOnlyVisited
+            filterOnlyTrip = stored.filterOnlyTrip
             sortOption = stored.sortOption
             if let latitude = stored.searchCenterLatitude,
                let longitude = stored.searchCenterLongitude {
@@ -856,15 +942,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             }
         }
 
-        if visits.isEmpty,
-           let data = UserDefaults.standard.data(forKey: checkinsLegacyKey),
-           let stored = try? decoder.decode([Shop].self, from: data) {
-            visits = stored.map {
-                Visit(id: UUID().uuidString, shop: $0, date: Date(), note: nil)
-            }
-            UserDefaults.standard.removeObject(forKey: checkinsLegacyKey)
-            persistVisits()
-        }
     }
 
     private func persistAll() {
@@ -919,6 +996,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         UserDefaults.standard.set(data, forKey: tripKey)
     }
 
+    private func persistRecentSearches() {
+        guard let data = try? JSONEncoder().encode(recentSearches) else { return }
+        UserDefaults.standard.set(data, forKey: recentSearchesKey)
+    }
+
     private func persistSettings() {
         var settings = StoredSettings()
         settings.searchRadiusKm = searchRadiusKm
@@ -926,6 +1008,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         settings.filterRequirePhone = filterRequirePhone
         settings.filterRequireWebsite = filterRequireWebsite
         settings.filterOnlyCustom = filterOnlyCustom
+        settings.filterOnlySaved = filterOnlySaved
+        settings.filterOnlyVisited = filterOnlyVisited
+        settings.filterOnlyTrip = filterOnlyTrip
         settings.sortOption = sortOption
         settings.searchCenterLatitude = searchCenter?.latitude
         settings.searchCenterLongitude = searchCenter?.longitude

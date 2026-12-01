@@ -9,6 +9,7 @@ struct MapScreen: View {
     @State private var showingAddShop = false
     @State private var showingFilters = false
     @State private var showingTrip = false
+    @State private var visibleRegion: MKCoordinateRegion?
 
     var body: some View {
         NavigationStack {
@@ -24,6 +25,9 @@ struct MapScreen: View {
                 .mapControls {
                     MapUserLocationButton()
                     MapCompass()
+                }
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    visibleRegion = context.region
                 }
                 .ignoresSafeArea(edges: .bottom)
 
@@ -55,6 +59,27 @@ struct MapScreen: View {
                 }
                 .padding(20)
                 .accessibilityLabel("Add shop")
+            }
+            .overlay(alignment: .bottom) {
+                if let region = visibleRegion {
+                    Button {
+                        if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            store.runSearch("thrift")
+                        }
+                        store.search(around: region.center, label: "this area")
+                        Haptics.tap()
+                    } label: {
+                        Label("Search This Area", systemImage: "magnifyingglass")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(
+                                Capsule().strokeBorder(.separator.opacity(0.4))
+                            )
+                    }
+                    .padding(.bottom, 24)
+                }
             }
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)

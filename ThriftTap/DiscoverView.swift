@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import MapKit
 
 struct DiscoverView: View {
     private enum ActiveSheet: Identifiable {
@@ -34,12 +35,27 @@ struct DiscoverView: View {
     @State private var showingOnboarding = false
     @State private var searchAreaCoordinate: CLLocationCoordinate2D?
     @State private var searchAreaLabel = ""
+    @StateObject private var placeSearch = PlaceSearchService()
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         NavigationStack {
-            content
+            VStack(spacing: 0) {
+                searchBar
+
+                if searchFocused && !placeSearch.results.isEmpty {
+                    suggestionsList
+                } else if searchFocused && store.searchText.isEmpty && !store.recentSearches.isEmpty {
+                    recentSearchesBar
+                }
+
+                content
+                    .refreshable {
+                        store.searchNearby()
+                        store.syncCommunity()
+                    }
+            }
                 .navigationTitle("ThriftTap")
-                .searchable(text: $store.searchText, prompt: "Search thrift, vintage, consignment…")
                 .sheet(item: $activeSheet) { sheet in
                     switch sheet {
                     case .shop(let shop):
@@ -96,10 +112,16 @@ struct DiscoverView: View {
                 .task {
                     store.start()
                     store.syncCommunity()
+                    updateSearchRegion()
                 }
-                .refreshable {
-                    store.searchNearby()
-                    store.syncCommunity()
+                .onChange(of: store.searchText) { _, newValue in
+                    placeSearch.updateQuery(newValue)
+                }
+                .onChange(of: store.locationVersion) { _, _ in
+                    updateSearchRegion()
+                }
+                .onChange(of: store.searchCenterVersion) { _, _ in
+                    updateSearchRegion()
                 }
                 .onAppear {
                     if !onboardingComplete {
@@ -113,6 +135,199 @@ struct DiscoverView: View {
                     }
                 }
         }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+
+            TextField("Search thrift, vintage, flea markets…", text: $store.searchText)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit {
+                    store.recordSearch(store.searchText)
+                    searchFocused = false
+                    placeSearch.clearResults()
+                }
+
+            if !store.searchText.isEmpty {
+                Button {
+                    store.searchText = ""
+                    placeSearch.clearResults()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(10)
+        .background(Color.secondary.opacity(0.1),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal)
+        .padding(.top, 8)
+    }
+
+    private var suggestionsList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(placeSearch.results.prefix(6)), id: \.self) { result in
+                    Button {
+                        store.runSearch(result.title)
+                        searchFocused = false
+                        placeSearch.clearResults()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "mappin.circle.fill")
+                                .foregroundStyle(.brown)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(result.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text(result.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider()
+                        .padding(.leading, 40)
+                }
+            }
+        }
+        .frame(maxHeight: 240)
+        .background(Color(UIColor.systemBackground))
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+    }
+
+    private var recentSearchesBar: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(store.recentSearches, id: \.self) { text in
+                        Button {
+                            store.runSearch(text)
+                            searchFocused = false
+                        } label: {
+                            Label(text, systemImage: "clock.arrow.circlepath")
+                                .font(.subheadline)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.brown.opacity(0.12), in: Capsule())
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal)
+            }
+
+            Button {
+                store.clearRecentSearches()
+            } label: {
+                Image(systemName: "xmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var searchPrompt: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "binoculars.fill")
+                    .font(.system(size: 48))
+                    .foregroundStyle(.brown)
+
+                Text("Find thrift near you")
+                    .font(.title2.bold())
+
+                Text("Search for a shop, a neighborhood, or something you're hunting for.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+
+                Button {
+                    searchFocused = true
+                } label: {
+                    Label("Start Searching", systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.brown)
+                .padding(.horizontal, 32)
+
+                Button {
+                    store.runSearch("thrift")
+                } label: {
+                    Label("Find Thrift Nearby", systemImage: "location.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(.brown)
+                .padding(.horizontal, 32)
+
+                if !store.recentSearches.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Recent searches")
+                                .font(.headline)
+                            Spacer()
+                            Button("Clear") { store.clearRecentSearches() }
+                                .font(.caption)
+                        }
+
+                        ForEach(store.recentSearches, id: \.self) { text in
+                            Button {
+                                store.runSearch(text)
+                                searchFocused = false
+                            } label: {
+                                HStack {
+                                    Label(text, systemImage: "clock.arrow.circlepath")
+                                    Spacer()
+                                    Image(systemName: "arrow.up.left")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider()
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 12)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 40)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func updateSearchRegion() {
+        guard let origin = store.searchOrigin else { return }
+        let span = max(store.searchRadiusMeters * 2, 10_000)
+        placeSearch.setRegion(
+            MKCoordinateRegion(center: origin.coordinate,
+                               latitudinalMeters: span,
+                               longitudinalMeters: span)
+        )
     }
 
     private var menu: some View {
@@ -136,6 +351,15 @@ struct DiscoverView: View {
                 Label(store.tripShopIDs.isEmpty ? "My Trip" : "My Trip (\(store.tripShopIDs.count))",
                       systemImage: "map")
             }
+
+            Button {
+                if let shop = store.visibleShops.randomElement() {
+                    activeSheet = .shop(shop)
+                }
+            } label: {
+                Label("Surprise Me", systemImage: "sparkles")
+            }
+            .disabled(store.visibleShops.isEmpty)
 
             Divider()
 
@@ -207,6 +431,9 @@ struct DiscoverView: View {
                 ProgressView("Getting your location…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        } else if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && store.visibleShops.isEmpty {
+            searchPrompt
         } else if store.isLoading && store.visibleShops.isEmpty {
             ProgressView("Finding thrift stores near you…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,7 +441,7 @@ struct DiscoverView: View {
             ContentUnavailableView {
                 Label("No shops found", systemImage: "magnifyingglass")
             } description: {
-                Text(store.errorMessage ?? "Try a different search or category, then refresh.")
+                Text(store.errorMessage ?? "Try a different search or adjust your filters.")
             } actions: {
                 Button("Add a Shop") { activeSheet = .addShop }
                     .buttonStyle(.borderedProminent)

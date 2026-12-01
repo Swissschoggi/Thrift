@@ -8,6 +8,9 @@ struct FiltersView: View {
     @State private var requirePhone = false
     @State private var requireWebsite = false
     @State private var onlyCustom = false
+    @State private var onlySaved = false
+    @State private var onlyVisited = false
+    @State private var onlyTrip = false
     @State private var sort: ShopSort = .distance
 
     private let distanceOptions = [1, 5, 10, 25, 50, 100]
@@ -38,12 +41,21 @@ struct FiltersView: View {
                     Toggle("Only my added shops", isOn: $onlyCustom)
                 }
 
+                Section("My Shops") {
+                    Toggle("Only saved", isOn: $onlySaved)
+                    Toggle("Only visited", isOn: $onlyVisited)
+                    Toggle("Only in my trip", isOn: $onlyTrip)
+                }
+
                 Section {
                     Button("Reset Filters", role: .destructive) {
                         maxDistanceKm = 0
                         requirePhone = false
                         requireWebsite = false
                         onlyCustom = false
+                        onlySaved = false
+                        onlyVisited = false
+                        onlyTrip = false
                         sort = .distance
                     }
                 }
@@ -60,6 +72,9 @@ struct FiltersView: View {
                                            requirePhone: requirePhone,
                                            requireWebsite: requireWebsite,
                                            onlyCustom: onlyCustom,
+                                           onlySaved: onlySaved,
+                                           onlyVisited: onlyVisited,
+                                           onlyTrip: onlyTrip,
                                            sort: sort)
                         dismiss()
                     }
@@ -71,6 +86,9 @@ struct FiltersView: View {
                 requirePhone = store.filterRequirePhone
                 requireWebsite = store.filterRequireWebsite
                 onlyCustom = store.filterOnlyCustom
+                onlySaved = store.filterOnlySaved
+                onlyVisited = store.filterOnlyVisited
+                onlyTrip = store.filterOnlyTrip
                 sort = store.sortOption
             }
         }
