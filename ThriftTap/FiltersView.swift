@@ -11,6 +11,7 @@ struct FiltersView: View {
     @State private var onlySaved = false
     @State private var onlyVisited = false
     @State private var onlyTrip = false
+    @State private var openNow = false
     @State private var sort: ShopSort = .distance
     @State private var minRating = 0
     @State private var priceTier: ShopPriceTier?
@@ -29,6 +30,7 @@ struct FiltersView: View {
                         sortSection
                         categorySection
                         distanceSection
+                        availabilitySection
                         priceSection
                         ratingSection
                         amenitiesSection
@@ -105,6 +107,14 @@ struct FiltersView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var availabilitySection: some View {
+        card(title: "Availability", subtitle: "Shops with hours that are open right now") {
+            TTToggleRow(title: "Open now",
+                        systemImage: "clock.badge.checkmark",
+                        isOn: $openNow)
         }
     }
 
@@ -194,6 +204,7 @@ struct FiltersView: View {
                 onlySaved = false
                 onlyVisited = false
                 onlyTrip = false
+                openNow = false
                 sort = .distance
                 minRating = 0
                 priceTier = nil
@@ -245,6 +256,7 @@ struct FiltersView: View {
         onlySaved = store.filterOnlySaved
         onlyVisited = store.filterOnlyVisited
         onlyTrip = store.filterOnlyTrip
+        openNow = store.filterOpenNow
         sort = store.sortOption
         minRating = store.filterMinRating
         priceTier = store.filterPriceTier
@@ -261,6 +273,7 @@ struct FiltersView: View {
                            onlySaved: onlySaved,
                            onlyVisited: onlyVisited,
                            onlyTrip: onlyTrip,
+                           openNow: openNow,
                            sort: sort,
                            minRating: minRating,
                            priceTier: priceTier,

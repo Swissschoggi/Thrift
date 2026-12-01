@@ -12,6 +12,8 @@ struct MapScreen: View {
     @State private var showingTrip = false
     @State private var showingTripGenerator = false
     @State private var showingPhotoFeed = false
+    @State private var showingBoards = false
+    @State private var showingLists = false
     @State private var showingLogin = false
     @State private var showingAccount = false
     @State private var visibleRegion: MKCoordinateRegion?
@@ -54,7 +56,8 @@ struct MapScreen: View {
                 )
                 .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
                 .padding(.horizontal)
-                .padding(.top, 8)
+                // Leave room for MapKit's top-trailing locate/compass controls.
+                .padding(.top, 56)
             }
             .overlay(alignment: .bottomTrailing) {
                 Button {
@@ -137,6 +140,16 @@ struct MapScreen: View {
                             Label("Photo Feed", systemImage: "photo.on.rectangle.angled")
                         }
                         Button {
+                            showingBoards = true
+                        } label: {
+                            Label("Boards", systemImage: "rectangle.stack")
+                        }
+                        Button {
+                            showingLists = true
+                        } label: {
+                            Label("Wishlist & Lists", systemImage: "checklist")
+                        }
+                        Button {
                             showingAccount = true
                         } label: {
                             Label(session.isLoggedIn ? "Account" : "Sign In",
@@ -168,6 +181,12 @@ struct MapScreen: View {
             }
             .sheet(isPresented: $showingPhotoFeed) {
                 PhotoFeedView()
+            }
+            .sheet(isPresented: $showingBoards) {
+                BoardsView()
+            }
+            .sheet(isPresented: $showingLists) {
+                ListsView()
             }
             .sheet(isPresented: $showingLogin) {
                 LoginView()

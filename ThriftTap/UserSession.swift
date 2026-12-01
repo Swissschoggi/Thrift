@@ -8,6 +8,7 @@ struct ThriftUser: Identifiable, Codable, Equatable, Sendable {
     let username: String
     let createdAt: Date
     let avatarURL: URL?
+    let isAdmin: Bool
 }
 
 @MainActor
@@ -142,7 +143,8 @@ final class UserSession: ObservableObject {
                                  email: session.user.email,
                                  username: trimmed,
                                  createdAt: session.user.createdAt,
-                                 avatarURL: currentUser?.avatarURL)
+                                 avatarURL: currentUser?.avatarURL,
+                                 isAdmin: currentUser?.isAdmin ?? false)
     }
 
     /// Re-authenticates with the current password before setting a new one so
@@ -171,7 +173,8 @@ final class UserSession: ObservableObject {
                    email: session.user.email,
                    username: session.user.username,
                    createdAt: session.user.createdAt,
-                   avatarURL: nil)
+                   avatarURL: nil,
+                   isAdmin: false)
     }
 
     private func restoreFreshUser(from session: SupabaseAuthService.AuthSession) async {
@@ -194,6 +197,7 @@ final class UserSession: ObservableObject {
                                  email: session.user.email,
                                  username: profile.username,
                                  createdAt: session.user.createdAt,
-                                 avatarURL: profile.avatarURL)
+                                 avatarURL: profile.avatarURL,
+                                 isAdmin: profile.isAdmin)
     }
 }

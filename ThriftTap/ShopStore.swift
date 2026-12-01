@@ -13,6 +13,7 @@ private struct StoredSettings: Codable {
     var filterOnlySaved = false
     var filterOnlyVisited = false
     var filterOnlyTrip = false
+    var filterOpenNow: Bool?
     var sortOption: ShopSort = .distance
     var filterMinRating: Int?
     var filterPriceTier: ShopPriceTier?
@@ -80,6 +81,26 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var isLoadingPhotos = false
     @Published private(set) var photoError: String?
 
+    @Published private(set) var photoLikeCounts: [String: Int] = [:]
+    @Published private(set) var likedPhotoIDs: Set<String> = []
+    @Published private(set) var photoComments: [String: [ShopPhotoComment]] = [:]
+    @Published private(set) var isLoadingComments = false
+    @Published private(set) var photoReports: [PhotoReport] = []
+    @Published private(set) var moderationPhotos: [String: ShopPhoto] = [:]
+    @Published private(set) var isModerating = false
+
+    @Published private(set) var boards: [Board] = []
+    @Published private(set) var boardPhotos: [String: [ShopPhoto]] = [:]
+    @Published private(set) var pinterestConnected = false
+    @Published private(set) var boardsError: String?
+    @Published private(set) var isWorkingOnBoard = false
+
+    @Published private(set) var wishlist: [WishlistItem] = []
+    @Published private(set) var shoppingList: [ShoppingListItem] = []
+    @Published private(set) var priceEntries: [PriceEntry] = []
+    @Published private(set) var listsError: String?
+    @Published private(set) var isLoadingLists = false
+
     @Published private(set) var filterMaxDistanceKm = 0
     @Published private(set) var filterRequirePhone = false
     @Published private(set) var filterRequireWebsite = false
@@ -87,6 +108,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var filterOnlySaved = false
     @Published private(set) var filterOnlyVisited = false
     @Published private(set) var filterOnlyTrip = false
+    @Published private(set) var filterOpenNow = false
     @Published private(set) var filterMinRating = 0
     @Published private(set) var filterPriceTier: ShopPriceTier?
     @Published private(set) var filterAmenities: [String] = []
@@ -427,6 +449,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if filterOnlySaved { count += 1 }
         if filterOnlyVisited { count += 1 }
         if filterOnlyTrip { count += 1 }
+        if filterOpenNow { count += 1 }
         if filterMinRating > 0 { count += 1 }
         if filterPriceTier != nil { count += 1 }
         if !filterAmenities.isEmpty { count += 1 }
@@ -442,6 +465,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                       onlySaved: Bool,
                       onlyVisited: Bool,
                       onlyTrip: Bool,
+                      openNow: Bool = false,
                       sort: ShopSort,
                       minRating: Int = 0,
                       priceTier: ShopPriceTier? = nil,
@@ -453,6 +477,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlySaved = onlySaved
         filterOnlyVisited = onlyVisited
         filterOnlyTrip = onlyTrip
+        filterOpenNow = openNow
         sortOption = sort
         filterMinRating = min(max(minRating, 0), 5)
         filterPriceTier = priceTier
@@ -469,6 +494,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                      onlySaved: false,
                      onlyVisited: false,
                      onlyTrip: false,
+                     openNow: false,
                      sort: .distance)
     }
 
@@ -500,6 +526,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     func toggleOnlyTrip() {
         filterOnlyTrip.toggle()
+        persistSettings()
+        Haptics.tap()
+    }
+
+    func toggleOpenNow() {
+        filterOpenNow.toggle()
         persistSettings()
         Haptics.tap()
     }
@@ -583,6 +615,9 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if filterOnlyTrip {
             let tripIDs = Set(tripShopIDs)
             merged = merged.filter { tripIDs.contains($0.id) }
+        }
+        if filterOpenNow {
+            merged = merged.filter { $0.openState == true }
         }
 
         switch sortOption {
@@ -942,15 +977,17 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 let remote = try await SupabaseService.shared.fetchPhotos(shopID: shop.id)
                 await MainActor.run {
                     guard let self else { return }
-                    self.photosByShop[shop.id] = remote.map { ShopPhoto(remote: $0) }
+                    let photos = remote.map { ShopPhoto(remote: $0) }
+                    self.photosByShop[shop.id] = photos
                     self.isLoadingPhotos = false
                     self.photoError = nil
+                    self.loadPhotoLikes(for: photos)
                 }
             } catch {
                 await MainActor.run {
                     guard let self else { return }
                     self.isLoadingPhotos = false
-                    self.photoError = error.localizedDescription
+                    self.photoError = "Couldn't load photos right now."
                 }
             }
         }
@@ -967,18 +1004,34 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 let remote = try await SupabaseService.shared.fetchRecentPhotos()
                 await MainActor.run {
                     guard let self else { return }
-                    self.photoFeed = remote.map { ShopPhoto(remote: $0) }
+                    let photos = remote.map { ShopPhoto(remote: $0) }
+                    self.photoFeed = photos
                     self.isLoadingPhotos = false
                     self.photoError = nil
+                    self.loadPhotoLikes(for: photos)
                 }
             } catch {
                 await MainActor.run {
                     guard let self else { return }
                     self.isLoadingPhotos = false
-                    self.photoError = error.localizedDescription
+                    self.photoError = "Couldn't load photos right now."
                 }
             }
         }
+    }
+
+    private func photoFailureMessage(_ error: Error) -> String {
+        let text = error.localizedDescription.lowercased()
+        if text.contains("jwt") || text.contains("access denied") || text.contains("unauthorized") {
+            return "Your session expired. Sign in again and try once more."
+        }
+        if text.contains("not signed in") {
+            return "Sign in to post photos."
+        }
+        if text.contains("too large") || text.contains("payload") {
+            return "That photo is too large."
+        }
+        return "Couldn't upload that photo. Please try again."
     }
 
     @MainActor
@@ -1011,7 +1064,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             Haptics.success()
             return true
         } catch {
-            photoError = error.localizedDescription
+            photoError = photoFailureMessage(error)
             return false
         }
     }
@@ -1026,8 +1079,553 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             Haptics.tap()
             return true
         } catch {
-            photoError = error.localizedDescription
+            photoError = photoFailureMessage(error)
             return false
+        }
+    }
+
+    // MARK: - Photo social
+
+    func loadPhotoLikes(for photos: [ShopPhoto]) {
+        guard SupabaseService.shared.isConfigured, !photos.isEmpty else { return }
+        let ids = photos.map(\.id)
+
+        Task { [weak self] in
+            guard let likes = try? await SupabaseService.shared.fetchPhotoLikes(photoIDs: ids) else {
+                return
+            }
+
+            let currentUserID = AuthTokenStore.shared.userID?.uuidString.lowercased()
+
+            await MainActor.run {
+                guard let self else { return }
+                for id in ids {
+                    self.photoLikeCounts[id] = 0
+                    self.likedPhotoIDs.remove(id)
+                }
+                for like in likes {
+                    self.photoLikeCounts[like.photoID, default: 0] += 1
+                    if let currentUserID,
+                       like.userID.lowercased() == currentUserID {
+                        self.likedPhotoIDs.insert(like.photoID)
+                    }
+                }
+            }
+        }
+    }
+
+    func loadComments(for photo: ShopPhoto, force: Bool = false) {
+        if !force, photoComments[photo.id] != nil { return }
+        isLoadingComments = true
+
+        Task { [weak self] in
+            do {
+                let remote = try await SupabaseService.shared.fetchPhotoComments(photoID: photo.id)
+                await MainActor.run {
+                    guard let self else { return }
+                    self.photoComments[photo.id] = remote.map { ShopPhotoComment(remote: $0) }
+                    self.isLoadingComments = false
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isLoadingComments = false
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func togglePhotoLike(_ photo: ShopPhoto) async -> Bool {
+        guard AuthTokenStore.shared.accessToken != nil else {
+            photoError = "Sign in to like photos."
+            return false
+        }
+
+        let wasLiked = likedPhotoIDs.contains(photo.id)
+
+        do {
+            if wasLiked {
+                try await SupabaseService.shared.removePhotoLike(photoID: photo.id)
+                likedPhotoIDs.remove(photo.id)
+                photoLikeCounts[photo.id] = max((photoLikeCounts[photo.id] ?? 1) - 1, 0)
+            } else {
+                try await SupabaseService.shared.addPhotoLike(photoID: photo.id)
+                likedPhotoIDs.insert(photo.id)
+                photoLikeCounts[photo.id] = (photoLikeCounts[photo.id] ?? 0) + 1
+            }
+            photoError = nil
+            Haptics.tap()
+            return true
+        } catch {
+            photoError = photoFailureMessage(error)
+            return false
+        }
+    }
+
+    @MainActor
+    func addComment(to photo: ShopPhoto, body: String) async -> Bool {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        guard trimmed.count <= 500 else {
+            photoError = "Comments are limited to 500 characters."
+            return false
+        }
+
+        let author = displayName.isEmpty ? "Thrifter" : displayName
+
+        do {
+            let remote = try await SupabaseService.shared.addPhotoComment(
+                photoID: photo.id,
+                body: trimmed,
+                authorName: author
+            )
+            let comment = ShopPhotoComment(remote: remote)
+            photoComments[photo.id, default: []].append(comment)
+            photoError = nil
+            return true
+        } catch {
+            photoError = photoFailureMessage(error)
+            return false
+        }
+    }
+
+    @MainActor
+    func deleteComment(_ comment: ShopPhotoComment) async -> Bool {
+        do {
+            try await SupabaseService.shared.deletePhotoComment(id: comment.id)
+            photoComments[comment.photoID]?.removeAll { $0.id == comment.id }
+            return true
+        } catch {
+            photoError = photoFailureMessage(error)
+            return false
+        }
+    }
+
+    @MainActor
+    func reportPhoto(_ photo: ShopPhoto,
+                     reason: PhotoReportReason,
+                     note: String?) async -> Bool {
+        do {
+            try await SupabaseService.shared.submitPhotoReport(
+                photoID: photo.id,
+                reason: reason.rawValue,
+                note: note
+            )
+            photoError = nil
+            return true
+        } catch {
+            photoError = photoFailureMessage(error)
+            return false
+        }
+    }
+
+    @MainActor
+    func loadPhotoReports() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isModerating = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchPhotoReports()
+            let reports = remote.map { PhotoReport(remote: $0) }
+            let photos = try await SupabaseService.shared.fetchPhotosByIDs(
+                Array(Set(reports.map(\.photoID)))
+            )
+
+            var byID: [String: ShopPhoto] = [:]
+            for remotePhoto in photos {
+                let photo = ShopPhoto(remote: remotePhoto)
+                byID[photo.id] = photo
+            }
+
+            photoReports = reports
+            moderationPhotos = byID
+            isModerating = false
+        } catch {
+            photoError = photoFailureMessage(error)
+            isModerating = false
+        }
+    }
+
+    @MainActor
+    func setPhotoHidden(_ photo: ShopPhoto, hidden: Bool) async -> Bool {
+        do {
+            try await SupabaseService.shared.setPhotoHidden(photoID: photo.id, hidden: hidden)
+            if hidden {
+                photosByShop[photo.shopID]?.removeAll { $0.id == photo.id }
+                photoFeed.removeAll { $0.id == photo.id }
+            }
+            var stored = moderationPhotos[photo.id] ?? photo
+            stored.isHidden = hidden
+            moderationPhotos[photo.id] = stored
+            return true
+        } catch {
+            photoError = photoFailureMessage(error)
+            return false
+        }
+    }
+
+    // MARK: - Boards
+
+    @MainActor
+    func loadBoards() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isWorkingOnBoard = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchBoards()
+            boards = remote.map { Board(remote: $0) }
+            boardsError = nil
+        } catch {
+            boardsError = error.localizedDescription
+        }
+
+        isWorkingOnBoard = false
+    }
+
+    @MainActor
+    func createBoard(name: String,
+                     description: String?,
+                     isPublic: Bool) async -> Board? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            boardsError = "Give the board a name."
+            return nil
+        }
+
+        do {
+            let remote = try await SupabaseService.shared.createBoard(
+                name: trimmed,
+                description: description?.trimmingCharacters(in: .whitespacesAndNewlines),
+                isPublic: isPublic
+            )
+            let board = Board(remote: remote)
+            boards.insert(board, at: 0)
+            boardPhotos[board.id] = []
+            boardsError = nil
+            return board
+        } catch {
+            boardsError = error.localizedDescription
+            return nil
+        }
+    }
+
+    @MainActor
+    func deleteBoard(_ board: Board) async -> Bool {
+        do {
+            try await SupabaseService.shared.deleteBoard(id: board.id)
+            boards.removeAll { $0.id == board.id }
+            boardPhotos[board.id] = nil
+            return true
+        } catch {
+            boardsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func loadBoardPhotos(_ board: Board, force: Bool = false) async {
+        if !force, boardPhotos[board.id] != nil { return }
+
+        do {
+            let ids = try await SupabaseService.shared.fetchBoardPhotoIDs(boardID: board.id)
+            let remotePhotos = try await SupabaseService.shared.fetchPhotosByIDs(ids)
+            boardPhotos[board.id] = remotePhotos.map { ShopPhoto(remote: $0) }
+            boardsError = nil
+        } catch {
+            boardsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func addPhoto(_ photo: ShopPhoto, to board: Board) async -> Bool {
+        do {
+            try await SupabaseService.shared.addPhotoToBoard(boardID: board.id, photoID: photo.id)
+            var photos = boardPhotos[board.id] ?? []
+            if !photos.contains(where: { $0.id == photo.id }) {
+                photos.insert(photo, at: 0)
+            }
+            boardPhotos[board.id] = photos
+            boardsError = nil
+            Haptics.success()
+            return true
+        } catch {
+            boardsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func removePhoto(_ photo: ShopPhoto, from board: Board) async -> Bool {
+        do {
+            try await SupabaseService.shared.removePhotoFromBoard(boardID: board.id,
+                                                                  photoID: photo.id)
+            boardPhotos[board.id]?.removeAll { $0.id == photo.id }
+            return true
+        } catch {
+            boardsError = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: - Pinterest
+
+    @MainActor
+    func refreshPinterestStatus() async {
+        guard AuthTokenStore.shared.accessToken != nil else {
+            pinterestConnected = false
+            return
+        }
+
+        pinterestConnected = (try? await SupabaseService.shared.isPinterestConnected()) ?? false
+    }
+
+    @MainActor
+    func startPinterestConnection() async -> URL? {
+        do {
+            return try await SupabaseService.shared.startPinterestOAuth()
+        } catch {
+            boardsError = error.localizedDescription
+            return nil
+        }
+    }
+
+    @MainActor
+    func exportBoard(_ board: Board) async -> PinterestExportResult? {
+        let photos = boardPhotos[board.id] ?? []
+        guard !photos.isEmpty else {
+            boardsError = "Add at least one photo to the board first."
+            return nil
+        }
+
+        isWorkingOnBoard = true
+        defer { isWorkingOnBoard = false }
+
+        do {
+            let result = try await SupabaseService.shared.exportBoardToPinterest(
+                name: board.name,
+                description: board.description,
+                photoIDs: photos.map(\.id),
+                isPublic: board.isPublic
+            )
+            boardsError = nil
+            return result
+        } catch {
+            boardsError = error.localizedDescription
+            return nil
+        }
+    }
+
+    @MainActor
+    func disconnectPinterest() async {
+        do {
+            try await SupabaseService.shared.disconnectPinterest()
+            pinterestConnected = false
+        } catch {
+            boardsError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Wishlist, shopping list, prices
+
+    @MainActor
+    func loadPersonalLists() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isLoadingLists = true
+        listsError = nil
+
+        do {
+            async let wishlistRequest = SupabaseService.shared.fetchWishlist()
+            async let shoppingRequest = SupabaseService.shared.fetchShoppingList()
+            async let pricesRequest = SupabaseService.shared.fetchPriceEntries()
+
+            let remoteWishlist = try await wishlistRequest
+            let remoteShopping = try await shoppingRequest
+            let remotePrices = try await pricesRequest
+
+            wishlist = remoteWishlist.map { WishlistItem(remote: $0) }
+            shoppingList = remoteShopping.map { ShoppingListItem(remote: $0) }
+            priceEntries = remotePrices.map { PriceEntry(remote: $0) }
+        } catch {
+            listsError = error.localizedDescription
+        }
+
+        isLoadingLists = false
+    }
+
+    func clearPersonalLists() {
+        wishlist = []
+        shoppingList = []
+        priceEntries = []
+        listsError = nil
+        boards = []
+        boardPhotos = [:]
+        pinterestConnected = false
+        boardsError = nil
+        likedPhotoIDs = []
+        photoLikeCounts = [:]
+        photoComments = [:]
+        photoReports = []
+        moderationPhotos = [:]
+    }
+
+    @MainActor
+    func addWishlistItem(title: String,
+                         note: String?,
+                         categoryID: String?,
+                         shopID: String?,
+                         targetPrice: Double?,
+                         currency: String = "USD") async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            listsError = "Give the wishlist item a title."
+            return false
+        }
+
+        do {
+            let remote = try await SupabaseService.shared.addWishlistItem(
+                title: trimmed,
+                note: note?.trimmingCharacters(in: .whitespacesAndNewlines),
+                categoryID: categoryID,
+                shopID: shopID,
+                targetPrice: targetPrice,
+                currency: currency
+            )
+            wishlist.insert(WishlistItem(remote: remote), at: 0)
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func toggleWishlistFulfilled(_ item: WishlistItem) async {
+        let next = !item.isFulfilled
+
+        do {
+            try await SupabaseService.shared.setWishlistFulfilled(id: item.id, fulfilled: next)
+            if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
+                wishlist[index].isFulfilled = next
+            }
+            listsError = nil
+        } catch {
+            listsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func deleteWishlistItem(_ item: WishlistItem) async {
+        do {
+            try await SupabaseService.shared.deleteWishlistItem(id: item.id)
+            wishlist.removeAll { $0.id == item.id }
+        } catch {
+            listsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func addShoppingItem(title: String,
+                         quantity: Int,
+                         categoryID: String?,
+                         estimatedPrice: Double?,
+                         currency: String = "USD") async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            listsError = "Give the shopping item a title."
+            return false
+        }
+
+        do {
+            let remote = try await SupabaseService.shared.addShoppingItem(
+                title: trimmed,
+                quantity: min(max(quantity, 1), 99),
+                categoryID: categoryID,
+                estimatedPrice: estimatedPrice,
+                currency: currency
+            )
+            shoppingList.insert(ShoppingListItem(remote: remote), at: 0)
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func toggleShoppingItem(_ item: ShoppingListItem) async {
+        let next = !item.isChecked
+
+        do {
+            try await SupabaseService.shared.setShoppingItemChecked(id: item.id, checked: next)
+            if let index = shoppingList.firstIndex(where: { $0.id == item.id }) {
+                shoppingList[index].isChecked = next
+            }
+            listsError = nil
+        } catch {
+            listsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func deleteShoppingItem(_ item: ShoppingListItem) async {
+        do {
+            try await SupabaseService.shared.deleteShoppingItem(id: item.id)
+            shoppingList.removeAll { $0.id == item.id }
+        } catch {
+            listsError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    func clearCheckedShoppingItems() async {
+        for item in shoppingList where item.isChecked {
+            await deleteShoppingItem(item)
+        }
+    }
+
+    @MainActor
+    func addPriceEntry(shopID: String?,
+                       shopName: String?,
+                       itemName: String,
+                       price: Double,
+                       currency: String = "USD",
+                       note: String?,
+                       wishlistItemID: String?) async -> Bool {
+        let trimmed = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, price >= 0 else {
+            listsError = "Enter an item and a valid price."
+            return false
+        }
+
+        do {
+            let remote = try await SupabaseService.shared.addPriceEntry(
+                shopID: shopID,
+                shopName: shopName,
+                itemName: trimmed,
+                price: price,
+                currency: currency,
+                note: note?.trimmingCharacters(in: .whitespacesAndNewlines),
+                wishlistItemID: wishlistItemID
+            )
+            priceEntries.insert(PriceEntry(remote: remote), at: 0)
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func deletePriceEntry(_ entry: PriceEntry) async {
+        do {
+            try await SupabaseService.shared.deletePriceEntry(id: entry.id)
+            priceEntries.removeAll { $0.id == entry.id }
+        } catch {
+            listsError = error.localizedDescription
         }
     }
 
@@ -1401,6 +1999,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         backup.filterOnlySaved = filterOnlySaved
         backup.filterOnlyVisited = filterOnlyVisited
         backup.filterOnlyTrip = filterOnlyTrip
+        backup.filterOpenNow = filterOpenNow
         backup.sortOption = sortOption
         backup.filterMinRating = filterMinRating
         backup.filterPriceTier = filterPriceTier
@@ -1455,6 +2054,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlySaved = backup.filterOnlySaved
         filterOnlyVisited = backup.filterOnlyVisited
         filterOnlyTrip = backup.filterOnlyTrip
+        filterOpenNow = backup.filterOpenNow
         sortOption = backup.sortOption
         filterMinRating = min(max(backup.filterMinRating, 0), 5)
         filterPriceTier = backup.filterPriceTier
@@ -1503,6 +2103,21 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         photoFeed = []
         photoError = nil
         isLoadingPhotos = false
+        photoLikeCounts = [:]
+        likedPhotoIDs = []
+        photoComments = [:]
+        photoReports = []
+        moderationPhotos = [:]
+        isModerating = false
+        boards = []
+        boardPhotos = [:]
+        pinterestConnected = false
+        boardsError = nil
+        wishlist = []
+        shoppingList = []
+        priceEntries = []
+        listsError = nil
+        isLoadingLists = false
         reportsLoadedIDs = []
         reportsFetchToken = UUID()
         pendingReportWorkItems.values.forEach { $0.cancel() }
@@ -1529,6 +2144,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         filterOnlySaved = false
         filterOnlyVisited = false
         filterOnlyTrip = false
+        filterOpenNow = false
         filterMinRating = 0
         filterPriceTier = nil
         filterAmenities = []
@@ -1623,6 +2239,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             filterOnlySaved = stored.filterOnlySaved
             filterOnlyVisited = stored.filterOnlyVisited
             filterOnlyTrip = stored.filterOnlyTrip
+            filterOpenNow = stored.filterOpenNow ?? false
             sortOption = stored.sortOption
             filterMinRating = min(max(stored.filterMinRating ?? 0, 0), 5)
             filterPriceTier = stored.filterPriceTier
@@ -1734,6 +2351,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         settings.filterOnlySaved = filterOnlySaved
         settings.filterOnlyVisited = filterOnlyVisited
         settings.filterOnlyTrip = filterOnlyTrip
+        settings.filterOpenNow = filterOpenNow
         settings.sortOption = sortOption
         settings.filterMinRating = filterMinRating
         settings.filterPriceTier = filterPriceTier

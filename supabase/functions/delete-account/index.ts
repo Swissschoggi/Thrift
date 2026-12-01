@@ -32,6 +32,17 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const { data: photos } = await admin
+    .from("shop_photos")
+    .select("storage_path")
+    .eq("user_id", data.user.id);
+
+  if (photos?.length) {
+    await admin.storage
+      .from("shop-photos")
+      .remove(photos.map((photo: { storage_path: string }) => photo.storage_path));
+  }
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(data.user.id);
   if (deleteError) {
     return json({ error: deleteError.message }, 500);

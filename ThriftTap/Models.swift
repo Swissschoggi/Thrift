@@ -188,6 +188,7 @@ struct AppBackup: Codable, Sendable {
     var filterOnlySaved: Bool = false
     var filterOnlyVisited: Bool = false
     var filterOnlyTrip: Bool = false
+    var filterOpenNow: Bool = false
     var sortOption: ShopSort = .distance
     var filterMinRating: Int = 0
     var filterPriceTier: ShopPriceTier?
@@ -207,7 +208,7 @@ struct AppBackup: Codable, Sendable {
         case savedShops, visits, customShops, taggedShops, shopTags, shopNotes
         case tripShopIDs, tripShopCache, searchRadiusKm, filterMaxDistanceKm
         case filterRequirePhone, filterRequireWebsite, filterOnlyCustom
-        case filterOnlySaved, filterOnlyVisited, filterOnlyTrip
+        case filterOnlySaved, filterOnlyVisited, filterOnlyTrip, filterOpenNow
         case sortOption, filterMinRating, filterPriceTier, filterAmenities, selectedTagID
         case recentSearches
         case shopRatings, shopAmenities, shopPriceTiers, activity, displayName
@@ -234,6 +235,7 @@ struct AppBackup: Codable, Sendable {
         filterOnlySaved = try container.decodeIfPresent(Bool.self, forKey: .filterOnlySaved) ?? false
         filterOnlyVisited = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyVisited) ?? false
         filterOnlyTrip = try container.decodeIfPresent(Bool.self, forKey: .filterOnlyTrip) ?? false
+        filterOpenNow = try container.decodeIfPresent(Bool.self, forKey: .filterOpenNow) ?? false
         sortOption = try container.decodeIfPresent(ShopSort.self, forKey: .sortOption) ?? .distance
         filterMinRating = try container.decodeIfPresent(Int.self, forKey: .filterMinRating) ?? 0
         filterPriceTier = try container.decodeIfPresent(ShopPriceTier.self, forKey: .filterPriceTier)
@@ -268,6 +270,7 @@ struct AppBackup: Codable, Sendable {
         try container.encode(filterOnlySaved, forKey: .filterOnlySaved)
         try container.encode(filterOnlyVisited, forKey: .filterOnlyVisited)
         try container.encode(filterOnlyTrip, forKey: .filterOnlyTrip)
+        try container.encode(filterOpenNow, forKey: .filterOpenNow)
         try container.encode(sortOption, forKey: .sortOption)
         try container.encode(filterMinRating, forKey: .filterMinRating)
         try container.encodeIfPresent(filterPriceTier, forKey: .filterPriceTier)
@@ -415,6 +418,7 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
     let storagePath: String
     let caption: String?
     let createdAt: Date
+    var isHidden: Bool
 
     var imageURL: URL? {
         let encodedPath = storagePath
@@ -431,6 +435,97 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
     var isOwnedByCurrentUser: Bool {
         AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
     }
+}
+
+struct WishlistItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let userID: String
+    var title: String
+    var note: String?
+    var categoryID: String?
+    var shopID: String?
+    var targetPrice: Double?
+    var currency: String
+    var isFulfilled: Bool
+    let createdAt: Date
+    var updatedAt: Date
+}
+
+struct ShoppingListItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let userID: String
+    var title: String
+    var quantity: Int
+    var categoryID: String?
+    var estimatedPrice: Double?
+    var currency: String
+    var isChecked: Bool
+    let createdAt: Date
+    var updatedAt: Date
+
+    var lineTotal: Double? {
+        guard let estimatedPrice else { return nil }
+        return estimatedPrice * Double(quantity)
+    }
+}
+
+struct PriceEntry: Identifiable, Hashable, Sendable {
+    let id: String
+    let userID: String
+    var shopID: String?
+    var shopName: String?
+    var itemName: String
+    var price: Double
+    var currency: String
+    var note: String?
+    var wishlistItemID: String?
+    let createdAt: Date
+}
+
+struct Board: Identifiable, Hashable, Sendable {
+    let id: String
+    let userID: String
+    var name: String
+    var description: String?
+    var isPublic: Bool
+    let createdAt: Date
+    var updatedAt: Date
+
+    var isOwnedByCurrentUser: Bool {
+        AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
+    }
+}
+
+struct ShopPhotoComment: Identifiable, Hashable, Sendable {
+    let id: String
+    let photoID: String
+    let userID: String
+    let authorName: String?
+    let body: String
+    let createdAt: Date
+
+    var isOwnedByCurrentUser: Bool {
+        AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
+    }
+}
+
+struct PhotoReport: Identifiable, Hashable, Sendable {
+    let id: String
+    let photoID: String
+    let reporterID: String
+    let reason: String
+    let note: String?
+    let createdAt: Date
+}
+
+enum PhotoReportReason: String, CaseIterable, Identifiable, Sendable {
+    case inappropriate = "Inappropriate or explicit"
+    case spam = "Spam or advertising"
+    case wrongShop = "Not this shop"
+    case copyright = "Copyright concern"
+    case other = "Something else"
+
+    var id: String { rawValue }
 }
 
 struct ShopReport: Identifiable, Hashable, Sendable {

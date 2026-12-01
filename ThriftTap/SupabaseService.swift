@@ -73,8 +73,9 @@ final class SupabaseService: @unchecked Sendable {
     }
 
     private func get<T: Decodable & Sendable>(_ path: String,
-                                              queryItems: [URLQueryItem]) async throws -> T {
-        var request = try makeRequest(path: path, queryItems: queryItems)
+                                              queryItems: [URLQueryItem],
+                                              token: String? = nil) async throws -> T {
+        var request = try makeRequest(path: path, queryItems: queryItems, token: token)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -94,7 +95,9 @@ final class SupabaseService: @unchecked Sendable {
         }
         guard let url = components.url else { throw SupabaseError.invalidURL }
 
-        let bearer = token ?? AuthTokenStore.shared.accessToken ?? SupabaseConfig.anonKey
+        // Public reads always use the publishable key. Passing a stale user
+        // token here would fail with "JWT expired" before RLS even runs.
+        let bearer = token ?? SupabaseConfig.anonKey
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
@@ -108,18 +111,19 @@ final class SupabaseService: @unchecked Sendable {
     private func authorizedToken() async throws -> String {
         if let stored = AuthTokenStore.shared.accessToken {
             if let expiresAt = AuthTokenStore.shared.expiresAt,
-               Date().addingTimeInterval(60) >= expiresAt,
-               let refreshed = try? await SupabaseAuthService.shared.refreshSession() {
+               Date().addingTimeInterval(60) >= expiresAt {
+                guard let refreshed = try? await SupabaseAuthService.shared.refreshSession() else {
+                    throw SupabaseError.notSignedIn
+                }
                 return refreshed.tokens.accessToken
             }
             return stored
         }
 
-        if let refreshed = try? await SupabaseAuthService.shared.refreshSession() {
-            return refreshed.tokens.accessToken
+        guard let refreshed = try? await SupabaseAuthService.shared.refreshSession() else {
+            throw SupabaseError.notSignedIn
         }
-
-        throw SupabaseError.notSignedIn
+        return refreshed.tokens.accessToken
     }
 
     private func validate(response: URLResponse, data: Data) throws {
@@ -219,7 +223,7 @@ final class SupabaseService: @unchecked Sendable {
         var request = try makeRequest(
             path: "rest/v1/profiles",
             queryItems: [
-                URLQueryItem(name: "select", value: "id,display_name,avatar_url"),
+                URLQueryItem(name: "select", value: "id,display_name,avatar_url,is_admin"),
                 URLQueryItem(name: "id", value: "eq.\(userID.uuidString)"),
                 URLQueryItem(name: "limit", value: "1")
             ],
@@ -371,6 +375,548 @@ final class SupabaseService: @unchecked Sendable {
         try validate(response: response, data: data)
     }
 
+    // MARK: - Photo social
+
+    func fetchPhotoLikes(photoIDs: [String]) async throws -> [RemotePhotoLike] {
+        let unique = Array(Set(photoIDs)).filter { !$0.isEmpty }
+        guard !unique.isEmpty else { return [] }
+
+        var likes: [RemotePhotoLike] = []
+        var start = 0
+
+        while start < unique.count {
+            let end = min(start + 50, unique.count)
+            let chunk = unique[start..<end].map {
+                "\"\($0.replacingOccurrences(of: "\"", with: ""))\""
+            }
+            let page: [RemotePhotoLike] = try await get(
+                "rest/v1/shop_photo_likes",
+                queryItems: [
+                    URLQueryItem(name: "select", value: "photo_id,user_id"),
+                    URLQueryItem(name: "photo_id", value: "in.(\(chunk.joined(separator: ",")))")
+                ]
+            )
+            likes.append(contentsOf: page)
+            start = end
+        }
+
+        return likes
+    }
+
+    func addPhotoLike(photoID: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/shop_photo_likes",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(NewPhotoLike(photoID: photoID))
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func removePhotoLike(photoID: String) async throws {
+        let token = try await authorizedToken()
+        guard let userID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        var request = try makeRequest(
+            path: "rest/v1/shop_photo_likes",
+            queryItems: [
+                URLQueryItem(name: "photo_id", value: "eq.\(photoID)"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString.lowercased())")
+            ],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func fetchPhotoComments(photoID: String) async throws -> [RemotePhotoComment] {
+        try await get(
+            "rest/v1/shop_photo_comments",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "photo_id", value: "eq.\(photoID)"),
+                URLQueryItem(name: "order", value: "created_at.asc")
+            ]
+        )
+    }
+
+    func addPhotoComment(photoID: String,
+                         body: String,
+                         authorName: String) async throws -> RemotePhotoComment {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/shop_photo_comments",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewPhotoComment(photoID: photoID,
+                            authorName: authorName,
+                            body: body)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+
+        let rows = try JSONDecoder().decode([RemotePhotoComment].self, from: data)
+        guard let row = rows.first else {
+            throw SupabaseError.requestFailed(500, "Comment was not saved.")
+        }
+        return row
+    }
+
+    func deletePhotoComment(id: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/shop_photo_comments",
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(id)")],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func submitPhotoReport(photoID: String,
+                           reason: String,
+                           note: String?) async throws {
+        let token = try await authorizedToken()
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let noteValue = (trimmed?.isEmpty ?? true) ? nil : trimmed
+
+        var request = try makeRequest(path: "rest/v1/shop_photo_reports",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("resolution=merge-duplicates,return=minimal",
+                         forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewPhotoReport(photoID: photoID,
+                           reason: reason,
+                           note: noteValue)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func fetchPhotoReports() async throws -> [RemotePhotoReport] {
+        let token = try await authorizedToken()
+        return try await get(
+            "rest/v1/shop_photo_reports",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "order", value: "created_at.desc")
+            ],
+            token: token
+        )
+    }
+
+    func fetchPhotosByIDs(_ ids: [String]) async throws -> [RemoteShopPhoto] {
+        let unique = Array(Set(ids)).filter { !$0.isEmpty }
+        guard !unique.isEmpty else { return [] }
+
+        let token = try await authorizedToken()
+        var photos: [RemoteShopPhoto] = []
+        var start = 0
+
+        while start < unique.count {
+            let end = min(start + 50, unique.count)
+            let chunk = unique[start..<end].map { "\"\($0)\"" }
+            let page: [RemoteShopPhoto] = try await get(
+                "rest/v1/shop_photos",
+                queryItems: [
+                    URLQueryItem(name: "select", value: "*"),
+                    URLQueryItem(name: "id", value: "in.(\(chunk.joined(separator: ",")))")
+                ],
+                token: token
+            )
+            photos.append(contentsOf: page)
+            start = end
+        }
+
+        return photos
+    }
+
+    func setPhotoHidden(photoID: String, hidden: Bool) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/shop_photos",
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(photoID)")],
+            token: token
+        )
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(PhotoHiddenUpdate(isHidden: hidden))
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    // MARK: - Boards
+
+    func fetchBoards() async throws -> [RemoteBoard] {
+        let token = try await authorizedToken()
+        guard let userID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        return try await get(
+            "rest/v1/boards",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "user_id", value: "eq.\(userID.uuidString.lowercased())"),
+                URLQueryItem(name: "order", value: "updated_at.desc")
+            ],
+            token: token
+        )
+    }
+
+    func createBoard(name: String,
+                     description: String?,
+                     isPublic: Bool) async throws -> RemoteBoard {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/boards",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewBoard(name: name, description: description, isPublic: isPublic)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+
+        let rows = try JSONDecoder().decode([RemoteBoard].self, from: data)
+        guard let row = rows.first else {
+            throw SupabaseError.requestFailed(500, "Board was not saved.")
+        }
+        return row
+    }
+
+    func deleteBoard(id: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/boards",
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(id)")],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func fetchBoardPhotoIDs(boardID: String) async throws -> [String] {
+        let token = try await authorizedToken()
+        let items: [RemoteBoardItem] = try await get(
+            "rest/v1/board_items",
+            queryItems: [
+                URLQueryItem(name: "select", value: "photo_id"),
+                URLQueryItem(name: "board_id", value: "eq.\(boardID)"),
+                URLQueryItem(name: "order", value: "created_at.desc")
+            ],
+            token: token
+        )
+        return items.map(\.photoID)
+    }
+
+    func addPhotoToBoard(boardID: String, photoID: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/board_items",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("resolution=merge-duplicates,return=minimal",
+                         forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewBoardItem(boardID: boardID, photoID: photoID)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func removePhotoFromBoard(boardID: String, photoID: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/board_items",
+            queryItems: [
+                URLQueryItem(name: "board_id", value: "eq.\(boardID)"),
+                URLQueryItem(name: "photo_id", value: "eq.\(photoID)")
+            ],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    // MARK: - Pinterest
+
+    func isPinterestConnected() async throws -> Bool {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/rpc/pinterest_connected",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        return try JSONDecoder().decode(Bool.self, from: data)
+    }
+
+    func startPinterestOAuth() async throws -> URL {
+        let response: PinterestStartResponse = try await callFunction("pinterest-start")
+        guard let url = URL(string: response.url) else {
+            throw SupabaseError.invalidURL
+        }
+        return url
+    }
+
+    func exportBoardToPinterest(name: String,
+                                description: String?,
+                                photoIDs: [String],
+                                isPublic: Bool) async throws -> PinterestExportResult {
+        try await callFunction(
+            "pinterest-export",
+            body: [
+                "name": name,
+                "description": description ?? "",
+                "photoIDs": photoIDs,
+                "isPublic": isPublic
+            ]
+        )
+    }
+
+    func disconnectPinterest() async throws {
+        let _: PinterestDisconnectResponse = try await callFunction("pinterest-disconnect")
+    }
+
+    private func callFunction<T: Decodable>(_ name: String,
+                                            body: [String: Any]? = nil) async throws -> T {
+        guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/\(name)") else {
+            throw SupabaseError.invalidURL
+        }
+
+        let token = try await authorizedToken()
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body ?? [:])
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    // MARK: - Wishlist / shopping / prices
+
+    func fetchWishlist() async throws -> [RemoteWishlistItem] {
+        let token = try await authorizedToken()
+        return try await get(
+            "rest/v1/wishlist_items",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "order", value: "is_fulfilled.asc,created_at.desc")
+            ],
+            token: token
+        )
+    }
+
+    func addWishlistItem(title: String,
+                         note: String?,
+                         categoryID: String?,
+                         shopID: String?,
+                         targetPrice: Double?,
+                         currency: String) async throws -> RemoteWishlistItem {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/wishlist_items",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewWishlistItem(title: title,
+                            note: note,
+                            categoryID: categoryID,
+                            shopID: shopID,
+                            targetPrice: targetPrice,
+                            currency: currency)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        let rows = try JSONDecoder().decode([RemoteWishlistItem].self, from: data)
+        guard let row = rows.first else {
+            throw SupabaseError.requestFailed(500, "Wishlist item was not saved.")
+        }
+        return row
+    }
+
+    func setWishlistFulfilled(id: String, fulfilled: Bool) async throws {
+        try await patchRows(path: "rest/v1/wishlist_items",
+                            id: id,
+                            body: ["is_fulfilled": fulfilled])
+    }
+
+    func deleteWishlistItem(id: String) async throws {
+        try await deleteRow(path: "rest/v1/wishlist_items", id: id)
+    }
+
+    func fetchShoppingList() async throws -> [RemoteShoppingItem] {
+        let token = try await authorizedToken()
+        return try await get(
+            "rest/v1/shopping_list_items",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "order", value: "is_checked.asc,created_at.desc")
+            ],
+            token: token
+        )
+    }
+
+    func addShoppingItem(title: String,
+                         quantity: Int,
+                         categoryID: String?,
+                         estimatedPrice: Double?,
+                         currency: String) async throws -> RemoteShoppingItem {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/shopping_list_items",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewShoppingItem(title: title,
+                            quantity: quantity,
+                            categoryID: categoryID,
+                            estimatedPrice: estimatedPrice,
+                            currency: currency)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        let rows = try JSONDecoder().decode([RemoteShoppingItem].self, from: data)
+        guard let row = rows.first else {
+            throw SupabaseError.requestFailed(500, "Shopping item was not saved.")
+        }
+        return row
+    }
+
+    func setShoppingItemChecked(id: String, checked: Bool) async throws {
+        try await patchRows(path: "rest/v1/shopping_list_items",
+                            id: id,
+                            body: ["is_checked": checked])
+    }
+
+    func deleteShoppingItem(id: String) async throws {
+        try await deleteRow(path: "rest/v1/shopping_list_items", id: id)
+    }
+
+    func fetchPriceEntries(limit: Int = 100) async throws -> [RemotePriceEntry] {
+        let token = try await authorizedToken()
+        return try await get(
+            "rest/v1/price_entries",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "order", value: "created_at.desc"),
+                URLQueryItem(name: "limit", value: "\(limit)")
+            ],
+            token: token
+        )
+    }
+
+    func addPriceEntry(shopID: String?,
+                       shopName: String?,
+                       itemName: String,
+                       price: Double,
+                       currency: String,
+                       note: String?,
+                       wishlistItemID: String?) async throws -> RemotePriceEntry {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/price_entries",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(
+            NewPriceEntry(shopID: shopID,
+                          shopName: shopName,
+                          itemName: itemName,
+                          price: price,
+                          currency: currency,
+                          note: note,
+                          wishlistItemID: wishlistItemID)
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        let rows = try JSONDecoder().decode([RemotePriceEntry].self, from: data)
+        guard let row = rows.first else {
+            throw SupabaseError.requestFailed(500, "Price entry was not saved.")
+        }
+        return row
+    }
+
+    func deletePriceEntry(id: String) async throws {
+        try await deleteRow(path: "rest/v1/price_entries", id: id)
+    }
+
+    private func patchRows(path: String,
+                           id: String,
+                           body: [String: Any]) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: path,
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(id)")],
+            token: token
+        )
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    private func deleteRow(path: String, id: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: path,
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(id)")],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
     func deleteAccount() async throws {
         guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/delete-account") else {
             throw SupabaseError.invalidURL
@@ -392,11 +938,13 @@ struct RemoteProfile: Codable, Sendable {
     let id: UUID
     let displayName: String?
     let avatarURL: String?
+    let isAdmin: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
         case displayName = "display_name"
         case avatarURL = "avatar_url"
+        case isAdmin = "is_admin"
     }
 }
 
@@ -418,6 +966,7 @@ struct RemoteShopPhoto: Codable, Identifiable, Sendable {
     let storagePath: String
     let caption: String?
     let createdAt: String?
+    let isHidden: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, caption
@@ -426,6 +975,7 @@ struct RemoteShopPhoto: Codable, Identifiable, Sendable {
         case userID = "user_id"
         case storagePath = "storage_path"
         case createdAt = "created_at"
+        case isHidden = "is_hidden"
     }
 }
 
@@ -438,7 +988,8 @@ extension ShopPhoto {
             userID: remote.userID ?? "",
             storagePath: remote.storagePath,
             caption: remote.caption,
-            createdAt: Self.parseDate(remote.createdAt)
+            createdAt: Self.parseDate(remote.createdAt),
+            isHidden: remote.isHidden ?? false
         )
     }
 
@@ -467,6 +1018,371 @@ private struct NewShopPhoto: Encodable {
         case shopID = "shop_id"
         case shopName = "shop_name"
         case storagePath = "storage_path"
+    }
+}
+
+struct RemotePhotoLike: Codable, Sendable {
+    let photoID: String
+    let userID: String
+
+    enum CodingKeys: String, CodingKey {
+        case photoID = "photo_id"
+        case userID = "user_id"
+    }
+}
+
+struct RemotePhotoComment: Codable, Identifiable, Sendable {
+    let id: String
+    let photoID: String
+    let userID: String?
+    let authorName: String?
+    let body: String
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case photoID = "photo_id"
+        case userID = "user_id"
+        case authorName = "author_name"
+        case createdAt = "created_at"
+    }
+}
+
+extension ShopPhotoComment {
+    init(remote: RemotePhotoComment) {
+        self.init(
+            id: remote.id,
+            photoID: remote.photoID,
+            userID: remote.userID ?? "",
+            authorName: remote.authorName,
+            body: remote.body,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt)
+        )
+    }
+}
+
+struct RemotePhotoReport: Codable, Identifiable, Sendable {
+    let id: String
+    let photoID: String
+    let reporterID: String?
+    let reason: String
+    let note: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, reason, note
+        case photoID = "photo_id"
+        case reporterID = "reporter_id"
+        case createdAt = "created_at"
+    }
+}
+
+extension PhotoReport {
+    init(remote: RemotePhotoReport) {
+        self.init(
+            id: remote.id,
+            photoID: remote.photoID,
+            reporterID: remote.reporterID ?? "",
+            reason: remote.reason,
+            note: remote.note,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt)
+        )
+    }
+}
+
+private enum SupabaseTimestamp {
+    static func parse(_ value: String?) -> Date {
+        guard let value else { return Date() }
+
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) {
+            return date
+        }
+
+        let standard = ISO8601DateFormatter()
+        return standard.date(from: value) ?? Date()
+    }
+}
+
+private struct NewPhotoLike: Encodable {
+    let photoID: String
+    enum CodingKeys: String, CodingKey { case photoID = "photo_id" }
+}
+
+private struct NewPhotoComment: Encodable {
+    let photoID: String
+    let authorName: String
+    let body: String
+
+    enum CodingKeys: String, CodingKey {
+        case body
+        case photoID = "photo_id"
+        case authorName = "author_name"
+    }
+}
+
+private struct NewPhotoReport: Encodable {
+    let photoID: String
+    let reason: String
+    let note: String?
+
+    enum CodingKeys: String, CodingKey {
+        case reason, note
+        case photoID = "photo_id"
+    }
+}
+
+private struct PhotoHiddenUpdate: Encodable {
+    let isHidden: Bool
+    enum CodingKeys: String, CodingKey { case isHidden = "is_hidden" }
+}
+
+struct RemoteBoard: Codable, Identifiable, Sendable {
+    let id: String
+    let userID: String?
+    let name: String
+    let description: String?
+    let isPublic: Bool?
+    let createdAt: String?
+    let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, description
+        case userID = "user_id"
+        case isPublic = "is_public"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
+extension Board {
+    init(remote: RemoteBoard) {
+        self.init(
+            id: remote.id,
+            userID: remote.userID ?? "",
+            name: remote.name,
+            description: remote.description,
+            isPublic: remote.isPublic ?? false,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt),
+            updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
+        )
+    }
+}
+
+private struct RemoteBoardItem: Codable, Sendable {
+    let photoID: String
+    enum CodingKeys: String, CodingKey { case photoID = "photo_id" }
+}
+
+private struct NewBoard: Encodable {
+    let name: String
+    let description: String?
+    let isPublic: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name, description
+        case isPublic = "is_public"
+    }
+}
+
+private struct NewBoardItem: Encodable {
+    let boardID: String
+    let photoID: String
+    enum CodingKeys: String, CodingKey {
+        case boardID = "board_id"
+        case photoID = "photo_id"
+    }
+}
+
+struct PinterestStartResponse: Decodable, Sendable {
+    let url: String
+}
+
+struct PinterestExportResult: Decodable, Sendable {
+    let boardID: String?
+    let created: Int?
+    let failed: Int?
+    let total: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case created, failed, total
+        case boardID = "boardID"
+    }
+}
+
+struct PinterestDisconnectResponse: Decodable, Sendable {
+    let ok: Bool?
+}
+
+struct RemoteWishlistItem: Codable, Identifiable, Sendable {
+    let id: String
+    let userID: String?
+    let title: String
+    let note: String?
+    let categoryID: String?
+    let shopID: String?
+    let targetPrice: Double?
+    let currency: String?
+    let isFulfilled: Bool?
+    let createdAt: String?
+    let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, note, currency
+        case userID = "user_id"
+        case categoryID = "category_id"
+        case shopID = "shop_id"
+        case targetPrice = "target_price"
+        case isFulfilled = "is_fulfilled"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
+extension WishlistItem {
+    init(remote: RemoteWishlistItem) {
+        self.init(
+            id: remote.id,
+            userID: remote.userID ?? "",
+            title: remote.title,
+            note: remote.note,
+            categoryID: remote.categoryID,
+            shopID: remote.shopID,
+            targetPrice: remote.targetPrice,
+            currency: remote.currency ?? "USD",
+            isFulfilled: remote.isFulfilled ?? false,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt),
+            updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
+        )
+    }
+}
+
+struct RemoteShoppingItem: Codable, Identifiable, Sendable {
+    let id: String
+    let userID: String?
+    let title: String
+    let quantity: Int?
+    let categoryID: String?
+    let estimatedPrice: Double?
+    let currency: String?
+    let isChecked: Bool?
+    let createdAt: String?
+    let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, quantity, currency
+        case userID = "user_id"
+        case categoryID = "category_id"
+        case estimatedPrice = "estimated_price"
+        case isChecked = "is_checked"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
+extension ShoppingListItem {
+    init(remote: RemoteShoppingItem) {
+        self.init(
+            id: remote.id,
+            userID: remote.userID ?? "",
+            title: remote.title,
+            quantity: remote.quantity ?? 1,
+            categoryID: remote.categoryID,
+            estimatedPrice: remote.estimatedPrice,
+            currency: remote.currency ?? "USD",
+            isChecked: remote.isChecked ?? false,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt),
+            updatedAt: SupabaseTimestamp.parse(remote.updatedAt)
+        )
+    }
+}
+
+struct RemotePriceEntry: Codable, Identifiable, Sendable {
+    let id: String
+    let userID: String?
+    let shopID: String?
+    let shopName: String?
+    let itemName: String
+    let price: Double
+    let currency: String?
+    let note: String?
+    let wishlistItemID: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, price, currency, note
+        case userID = "user_id"
+        case shopID = "shop_id"
+        case shopName = "shop_name"
+        case itemName = "item_name"
+        case wishlistItemID = "wishlist_item_id"
+        case createdAt = "created_at"
+    }
+}
+
+extension PriceEntry {
+    init(remote: RemotePriceEntry) {
+        self.init(
+            id: remote.id,
+            userID: remote.userID ?? "",
+            shopID: remote.shopID,
+            shopName: remote.shopName,
+            itemName: remote.itemName,
+            price: remote.price,
+            currency: remote.currency ?? "USD",
+            note: remote.note,
+            wishlistItemID: remote.wishlistItemID,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt)
+        )
+    }
+}
+
+private struct NewWishlistItem: Encodable {
+    let title: String
+    let note: String?
+    let categoryID: String?
+    let shopID: String?
+    let targetPrice: Double?
+    let currency: String
+
+    enum CodingKeys: String, CodingKey {
+        case title, note, currency
+        case categoryID = "category_id"
+        case shopID = "shop_id"
+        case targetPrice = "target_price"
+    }
+}
+
+private struct NewShoppingItem: Encodable {
+    let title: String
+    let quantity: Int
+    let categoryID: String?
+    let estimatedPrice: Double?
+    let currency: String
+
+    enum CodingKeys: String, CodingKey {
+        case title, quantity, currency
+        case categoryID = "category_id"
+        case estimatedPrice = "estimated_price"
+    }
+}
+
+private struct NewPriceEntry: Encodable {
+    let shopID: String?
+    let shopName: String?
+    let itemName: String
+    let price: Double
+    let currency: String
+    let note: String?
+    let wishlistItemID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case price, currency, note
+        case shopID = "shop_id"
+        case shopName = "shop_name"
+        case itemName = "item_name"
+        case wishlistItemID = "wishlist_item_id"
     }
 }
 

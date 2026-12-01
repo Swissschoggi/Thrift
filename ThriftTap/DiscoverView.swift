@@ -11,6 +11,8 @@ struct DiscoverView: View {
         case trip
         case tripGenerator
         case photoFeed
+        case boards
+        case lists
         case settings
         case searchArea
         case login
@@ -24,6 +26,8 @@ struct DiscoverView: View {
             case .trip: return "trip"
             case .tripGenerator: return "tripGenerator"
             case .photoFeed: return "photoFeed"
+            case .boards: return "boards"
+            case .lists: return "lists"
             case .settings: return "settings"
             case .searchArea: return "searchArea"
             case .login: return "login"
@@ -83,6 +87,10 @@ struct DiscoverView: View {
                         TripGeneratorView()
                     case .photoFeed:
                         PhotoFeedView()
+                    case .boards:
+                        BoardsView()
+                    case .lists:
+                        ListsView()
                     case .settings:
                         SettingsView()
                     case .searchArea:
@@ -388,6 +396,18 @@ struct DiscoverView: View {
             }
 
             Button {
+                activeSheet = .boards
+            } label: {
+                Label("Boards", systemImage: "rectangle.stack")
+            }
+
+            Button {
+                activeSheet = .lists
+            } label: {
+                Label("Wishlist & Lists", systemImage: "checklist")
+            }
+
+            Button {
                 if let shop = store.visibleShops.randomElement() {
                     activeSheet = .shop(shop)
                 }
@@ -645,6 +665,12 @@ struct CustomCategoryChipRow: View {
                      systemImage: "map",
                      isActive: store.filterOnlyTrip) {
                     store.toggleOnlyTrip()
+                }
+
+                chip(title: "Open now",
+                     systemImage: "clock.badge.checkmark",
+                     isActive: store.filterOpenNow) {
+                    store.toggleOpenNow()
                 }
 
                 Divider()

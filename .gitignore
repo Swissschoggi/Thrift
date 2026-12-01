@@ -20,3 +20,7 @@ supabase/migrations/0007_shop_photos.sql
 supabase/migrations/0008_photo_path_check.sql
 supabase/migrations/0009_photo_path_case.sql
 supabase/migrations/0010_photo_size_limit.sql
+supabase/migrations/0011_photo_social.sql
+supabase/migrations/0012_boards_pinterest.sql
+supabase/migrations/0013_wishlist_prices.sql
+supabase/migrations/0014_pinterest_connected_invoker.sql

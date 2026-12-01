@@ -20,6 +20,7 @@ struct ShopDetailView: View {
     @State private var activeSheet: DetailSheet?
     @State private var showingDeleteConfirmation = false
     @State private var showingLogin = false
+    @State private var showingLogPrice = false
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -96,6 +97,7 @@ struct ShopDetailView: View {
                     priceTierSection
                     notes
                     visitsSection
+                    pricesSection
                     actions
                 }
                 .padding(18)
@@ -127,6 +129,10 @@ struct ShopDetailView: View {
             .sheet(isPresented: $showingLogin) {
                 LoginView()
             }
+            .sheet(isPresented: $showingLogPrice) {
+                AddPriceEntryView(shop: current)
+                    .environmentObject(store)
+            }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
                                 titleVisibility: .visible) {
@@ -153,6 +159,11 @@ struct ShopDetailView: View {
                 if !shopVisits.isEmpty {
                     Label("\(shopVisits.count) visit\(shopVisits.count == 1 ? "" : "s")",
                           systemImage: "checkmark.seal")
+                }
+                if let open = current.openState {
+                    Label(open ? "Open now" : "Closed now",
+                          systemImage: open ? "clock.badge.checkmark" : "clock.badge.xmark")
+                        .foregroundStyle(open ? TTTheme.accent : .red)
                 }
             }
             .font(.subheadline)
@@ -482,6 +493,7 @@ struct ShopDetailView: View {
             saveCheckInActions
             contactActions
             tripShareActions
+            priceAction
             manageActions
             reportAction
         }
@@ -588,6 +600,48 @@ struct ShopDetailView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(TTSecondaryButtonStyle())
+        }
+    }
+
+    private var priceAction: some View {
+        Button {
+            requireAccount {
+                showingLogPrice = true
+            }
+        } label: {
+            Label("Log a Price", systemImage: "tag")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(TTSecondaryButtonStyle())
+    }
+
+    @ViewBuilder
+    private var pricesSection: some View {
+        let entries = Array(store.priceEntries.filter { $0.shopID == current.id }.prefix(4))
+
+        if !entries.isEmpty {
+            section(title: "Prices you've logged") {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(entries) { entry in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "tag.fill")
+                                .foregroundStyle(TTTheme.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.itemName)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(TTTheme.ink)
+                                Text(entry.createdAt.formatted(date: .abbreviated, time: .omitted))
+                                    .font(.caption2)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+                            Spacer()
+                            Text(entry.price, format: .currency(code: entry.currency))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(TTTheme.accent)
+                        }
+                    }
+                }
+            }
         }
     }
 

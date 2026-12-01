@@ -68,6 +68,7 @@ final class SupabaseAuthService {
     struct ProfileInfo {
         let username: String
         let avatarURL: URL?
+        let isAdmin: Bool
     }
 
     enum AuthError: LocalizedError {
@@ -406,10 +407,13 @@ final class SupabaseAuthService {
 
             return ProfileInfo(
                 username: name,
-                avatarURL: profile.avatarURL.flatMap(URL.init(string:))
+                avatarURL: profile.avatarURL.flatMap(URL.init(string:)),
+                isAdmin: profile.isAdmin
             )
         } catch {
-            return ProfileInfo(username: fallbackUsername, avatarURL: nil)
+            return ProfileInfo(username: fallbackUsername,
+                               avatarURL: nil,
+                               isAdmin: false)
         }
     }
 

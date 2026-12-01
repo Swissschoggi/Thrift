@@ -617,6 +617,7 @@ struct AccountView: View {
     @State private var showingNameEditor = false
     @State private var showingChangePassword = false
     @State private var showingDeleteAccount = false
+    @State private var showingModeration = false
     @State private var nameDraft = ""
     @State private var errorMessage: String?
 
@@ -627,6 +628,9 @@ struct AccountView: View {
                     if let user = session.currentUser {
                         profileCard(user)
                         securityCard
+                        if user.isAdmin {
+                            moderationCard
+                        }
                         signOutButton
                         deleteButton
                     } else {
@@ -661,6 +665,9 @@ struct AccountView: View {
             .sheet(isPresented: $showingChangePassword) {
                 ChangePasswordView()
                     .environmentObject(session)
+            }
+            .sheet(isPresented: $showingModeration) {
+                PhotoModerationView()
             }
             .sheet(isPresented: $showingDeleteAccount) {
                 DeleteAccountView {
@@ -722,6 +729,23 @@ struct AccountView: View {
                     showingChangePassword = true
                 } label: {
                     Label("Change Password", systemImage: "lock.rotation")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+        }
+    }
+
+    private var moderationCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Moderation",
+                                subtitle: "Review reported photos")
+
+                Button {
+                    showingModeration = true
+                } label: {
+                    Label("Photo Moderation", systemImage: "checkmark.shield")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(TTSecondaryButtonStyle())

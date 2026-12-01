@@ -149,7 +149,8 @@ final class OpenStreetMapService: Sendable {
             longitude: longitude,
             address: address(from: tags),
             phoneNumber: firstValue(in: tags, keys: ["phone", "contact:phone"]),
-            websiteURLString: firstValue(in: tags, keys: ["website", "contact:website", "url"])
+            websiteURLString: firstValue(in: tags, keys: ["website", "contact:website", "url"]),
+            openingHours: firstValue(in: tags, keys: ["opening_hours", "service_times"])
         )
 
         let resaleFriendlyTypes: Set<String> = [

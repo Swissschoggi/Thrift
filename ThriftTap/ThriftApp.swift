@@ -4,6 +4,7 @@ import SwiftUI
 struct ThriftApp: App {
     @StateObject private var store = ShopStore()
     @StateObject private var session = UserSession()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -14,9 +15,24 @@ struct ThriftApp: App {
                 .task {
                     await session.refreshProfile()
                 }
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
+                    Task { await session.refreshProfile() }
+                }
                 .onReceive(session.$currentUser) { user in
-                    if let user, !user.username.isEmpty {
+                    guard let user else {
+                        store.clearPersonalLists()
+                        return
+                    }
+
+                    if !user.username.isEmpty {
                         store.setDisplayName(user.username)
+                    }
+
+                    Task {
+                        await store.loadPersonalLists()
+                        await store.loadBoards()
+                        await store.refreshPinterestStatus()
                     }
                 }
                 .onOpenURL { url in
@@ -28,6 +44,8 @@ struct ThriftApp: App {
                             _ = await session.handlePasswordReset(url: url)
                         } else if url.host == "auth", url.path == "/callback" {
                             try? await session.signInWithGoogle(callbackURL: url)
+                        } else if url.host == "pinterest", url.path == "/connected" {
+                            await store.refreshPinterestStatus()
                         }
                     }
                 }

@@ -34,6 +34,9 @@
 		C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */; };
 		C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */; };
 		C1A2B3D4E5F60718293A4B06 /* ShopPhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */; };
+		C1A2B3D4E5F60718293A4B07 /* OpeningHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */; };
+		C1A2B3D4E5F60718293A4B08 /* BoardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */; };
+		C1A2B3D4E5F60718293A4B09 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -67,6 +70,9 @@
 		D1A2B3C4D5E6F708192A3B06 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B07 /* Thrift.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Thrift.entitlements; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopPhotosView.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpeningHours.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardsView.swift; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +143,9 @@
 				D1A2B3C4D5E6F708192A3B06 /* Info.plist */,
 				D1A2B3C4D5E6F708192A3B07 /* Thrift.entitlements */,
 				D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */,
+				D1A2B3C4D5E6F708192A3B09 /* OpeningHours.swift */,
+				D1A2B3C4D5E6F708192A3B0A /* BoardsView.swift */,
+				D1A2B3C4D5E6F708192A3B0B /* ListsView.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -239,6 +248,9 @@
 				C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */,
 				C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */,
 				C1A2B3D4E5F60718293A4B06 /* ShopPhotosView.swift in Sources */,
+				C1A2B3D4E5F60718293A4B07 /* OpeningHours.swift in Sources */,
+				C1A2B3D4E5F60718293A4B08 /* BoardsView.swift in Sources */,
+				C1A2B3D4E5F60718293A4B09 /* ListsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
