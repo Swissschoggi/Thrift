@@ -93,8 +93,14 @@ struct DiscoverView: View {
                         .accessibilityLabel("Refresh results")
                     }
                 }
-                .task { store.start() }
-                .refreshable { store.searchNearby() }
+                .task {
+                    store.start()
+                    store.syncCommunity()
+                }
+                .refreshable {
+                    store.searchNearby()
+                    store.syncCommunity()
+                }
                 .onAppear {
                     if !onboardingComplete {
                         showingOnboarding = true
@@ -148,6 +154,14 @@ struct DiscoverView: View {
             }
 
             Divider()
+
+            Button {
+                store.syncCommunity()
+            } label: {
+                Label(store.isSyncing ? "Syncing…" : "Sync Community",
+                      systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(store.isSyncing || !SupabaseConfig.isConfigured)
 
             Button {
                 activeSheet = .settings
@@ -233,10 +247,6 @@ struct DiscoverView: View {
                 .padding(.top, 4)
             }
 
-            CategoryChipRow(selected: $store.selectedCategory)
-                .padding(.horizontal)
-                .padding(.top, 4)
-
             CustomCategoryChipRow()
                 .padding(.horizontal)
                 .padding(.top, 2)
@@ -278,30 +288,6 @@ struct LocationPermissionView: View {
             Button("Open Settings", action: openSettings)
                 .buttonStyle(.borderedProminent)
                 .tint(.brown)
-        }
-    }
-}
-
-struct CategoryChipRow: View {
-    @Binding var selected: ShopCategory
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ShopCategory.allCases) { category in
-                    let isActive = category == selected
-                    Text(category.rawValue)
-                        .font(.subheadline.weight(isActive ? .semibold : .regular))
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .background(isActive ? Color.brown : Color.brown.opacity(0.12),
-                                    in: Capsule())
-                        .foregroundStyle(isActive ? .white : .primary)
-                        .onTapGesture {
-                            withAnimation(.snappy) { selected = category }
-                        }
-                }
-            }
         }
     }
 }

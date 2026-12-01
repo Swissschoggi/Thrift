@@ -12,3 +12,4 @@ Payload/
 # Swift Package Manager
 .swiftpm/
 .build/
+supabase/migrations/0001_init.sql

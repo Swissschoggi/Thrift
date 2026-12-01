@@ -10,7 +10,9 @@
 		1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */; };
 		1C0F32F7054448F25933D971 /* SavedAndCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */; };
 		4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6217D1B355C01AA88B843010 /* PlaceSearchService.swift */; };
+		65A1CCF26E7678D82F96B974 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5476931E302957F531528C7A /* SupabaseConfig.swift */; };
 		669E681A1D37C7CE6E7C1D00 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBC6214BFC68BAE1DA3C731 /* MapScreen.swift */; };
+		771F9B73AB261A3F99E42063 /* SupabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */; };
 		79CBF1D3881177A2449ACD48 /* FiltersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B9E9DF39642635BA2A3F656 /* FiltersView.swift */; };
 		85B5A728939DCF708486941B /* ShopStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A15E694A87E8AAFCF59634 /* ShopStore.swift */; };
 		93A33101DD3B187FFE62AB74 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 676831B5670B8D77AFF7E926 /* SettingsView.swift */; };
@@ -39,11 +41,13 @@
 		394DC10800C2940079F1FDD1 /* TripView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripView.swift; sourceTree = "<group>"; };
 		444A74EC63E8CED6E16B00C1 /* ManageCategoriesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManageCategoriesView.swift; sourceTree = "<group>"; };
 		52E60C823E368AB1C1295504 /* DiscoverView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		5476931E302957F531528C7A /* SupabaseConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
 		5CBC6214BFC68BAE1DA3C731 /* MapScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
 		6217D1B355C01AA88B843010 /* PlaceSearchService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlaceSearchService.swift; sourceTree = "<group>"; };
 		63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SavedAndCheckIns.swift; sourceTree = "<group>"; };
 		676831B5670B8D77AFF7E926 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		789E76B55C4B39F44945FEED /* Haptics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService.swift; sourceTree = "<group>"; };
 		C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationPickerView.swift; sourceTree = "<group>"; };
 		C9198F8F56BAE20B1BE9E7E0 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		FB252E1BF648D650DC51996F /* ThriftTapApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftTapApp.swift; sourceTree = "<group>"; };
@@ -106,6 +110,8 @@
 				394DC10800C2940079F1FDD1 /* TripView.swift */,
 				676831B5670B8D77AFF7E926 /* SettingsView.swift */,
 				053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */,
+				5476931E302957F531528C7A /* SupabaseConfig.swift */,
+				AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -199,6 +205,8 @@
 				B6D710A6F9DB9D5B8EFE8D51 /* TripView.swift in Sources */,
 				93A33101DD3B187FFE62AB74 /* SettingsView.swift in Sources */,
 				FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */,
+				65A1CCF26E7678D82F96B974 /* SupabaseConfig.swift in Sources */,
+				771F9B73AB261A3F99E42063 /* SupabaseService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

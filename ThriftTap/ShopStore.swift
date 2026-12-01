@@ -15,9 +15,8 @@ private struct StoredSettings: Codable {
     var searchCenterLabel: String?
 }
 
-final class ShopStore: NSObject, ObservableObject {
+final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published var searchText = ""
-    @Published var selectedCategory: ShopCategory = .all
     @Published var selectedTagID: String?
 
     @Published private(set) var shops: [Shop] = []
@@ -30,6 +29,11 @@ final class ShopStore: NSObject, ObservableObject {
     @Published private(set) var shopTags: [String: [String]] = [:]
     @Published private(set) var shopNotes: [String: String] = [:]
     @Published private(set) var tripShopIDs: [String] = []
+
+    @Published private(set) var communityShops: [Shop] = []
+    @Published private(set) var isSyncing = false
+    @Published private(set) var syncError: String?
+    @Published private(set) var lastSyncedAt: Date?
 
     @Published private(set) var filterMaxDistanceKm = 0
     @Published private(set) var filterRequirePhone = false
@@ -90,12 +94,6 @@ final class ShopStore: NSObject, ObservableObject {
         $searchText
             .dropFirst()
             .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
-            .removeDuplicates()
-            .sink { [weak self] _ in self?.searchNearby() }
-            .store(in: &cancellables)
-
-        $selectedCategory
-            .dropFirst()
             .removeDuplicates()
             .sink { [weak self] _ in self?.searchNearby() }
             .store(in: &cancellables)
@@ -207,9 +205,18 @@ final class ShopStore: NSObject, ObservableObject {
         }
     }
 
+    private let defaultSearchQueries = [
+        "thrift store",
+        "second hand store",
+        "consignment shop",
+        "vintage clothing store",
+        "charity shop",
+        "flea market"
+    ]
+
     var resolvedQueries: [String] {
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.count >= 2 ? [text] : selectedCategory.searchQueries
+        return text.count >= 2 ? [text] : defaultSearchQueries
     }
 
     func distanceText(for shop: Shop) -> String {
@@ -269,8 +276,8 @@ final class ShopStore: NSObject, ObservableObject {
         }
 
         let pool = selectedTagID == nil
-            ? matchingCustom + shops
-            : matchingCustom + shops + taggedShops
+            ? matchingCustom + communityShops + shops
+            : matchingCustom + communityShops + shops + taggedShops
 
         var seen = Set<String>()
         var merged = pool.filter { seen.insert($0.id).inserted }
@@ -312,6 +319,7 @@ final class ShopStore: NSObject, ObservableObject {
 
     func shop(withID id: String) -> Shop? {
         if let shop = customShops.first(where: { $0.id == id }) { return shop }
+        if let shop = communityShops.first(where: { $0.id == id }) { return shop }
         if let shop = shops.first(where: { $0.id == id }) { return shop }
         if let shop = taggedShops.first(where: { $0.id == id }) { return shop }
         if let shop = savedShops.first(where: { $0.id == id }) { return shop }
@@ -322,7 +330,7 @@ final class ShopStore: NSObject, ObservableObject {
                     excludingID: String? = nil,
                     radius: CLLocationDistance = 120) -> Shop? {
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        let candidates = customShops + shops + taggedShops + savedShops
+        let candidates = customShops + communityShops + shops + taggedShops + savedShops
         return candidates.first { shop in
             shop.id != excludingID
                 && CLLocation(latitude: shop.latitude, longitude: shop.longitude)
@@ -334,6 +342,71 @@ final class ShopStore: NSObject, ObservableObject {
 
     func isCustomShop(_ shop: Shop) -> Bool {
         customShops.contains { $0.id == shop.id }
+    }
+
+    func isCommunityShop(_ shop: Shop) -> Bool {
+        communityShops.contains { $0.id == shop.id }
+    }
+
+    func syncCommunity() {
+        guard SupabaseService.shared.isConfigured else { return }
+        guard !isSyncing else { return }
+
+        isSyncing = true
+        syncError = nil
+
+        Task { [weak self] in
+            do {
+                async let remoteCategories = SupabaseService.shared.fetchCategories()
+                async let remoteShops = SupabaseService.shared.fetchShops()
+                let (categories, shops) = try await (remoteCategories, remoteShops)
+
+                await MainActor.run {
+                    guard let self else { return }
+                    self.applyCommunity(categories: categories, shops: shops)
+                    self.isSyncing = false
+                    self.lastSyncedAt = Date()
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isSyncing = false
+                    self.syncError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func applyCommunity(categories: [RemoteCategory], shops: [RemoteShop]) {
+        communityShops = shops.map { Shop(remote: $0) }
+
+        var changed = false
+        for remote in categories {
+            let exists = customCategories.contains {
+                $0.id == remote.id || $0.name.caseInsensitiveCompare(remote.name) == .orderedSame
+            }
+            if !exists {
+                customCategories.append(ShopTag(id: remote.id, name: remote.name))
+                changed = true
+            }
+        }
+        if changed {
+            persistCategories()
+        }
+    }
+
+    private func pushShopToCommunity(_ shop: Shop) {
+        guard SupabaseService.shared.isConfigured else { return }
+        Task {
+            try? await SupabaseService.shared.upsertShop(shop)
+        }
+    }
+
+    private func pushCategoryToCommunity(_ category: ShopTag) {
+        guard SupabaseService.shared.isConfigured else { return }
+        Task {
+            try? await SupabaseService.shared.createCategory(category)
+        }
     }
 
     @discardableResult
@@ -354,6 +427,7 @@ final class ShopStore: NSObject, ObservableObject {
         customShops.removeAll { $0.id == shop.id }
         customShops.insert(shop, at: 0)
         persistCustomShops()
+        pushShopToCommunity(shop)
         Haptics.success()
         return shop
     }
@@ -381,6 +455,7 @@ final class ShopStore: NSObject, ObservableObject {
         }
         replaceShopReferences(id: original.id, with: updated)
         persistCustomShops()
+        pushShopToCommunity(updated)
         Haptics.success()
         return updated
     }
@@ -437,6 +512,7 @@ final class ShopStore: NSObject, ObservableObject {
         let category = ShopTag(id: UUID().uuidString, name: trimmed)
         customCategories.append(category)
         persistCategories()
+        pushCategoryToCommunity(category)
         return category
     }
 
@@ -698,12 +774,15 @@ final class ShopStore: NSObject, ObservableObject {
         shopTags = [:]
         shopNotes = [:]
         tripShopIDs = []
+        communityShops = []
         selectedTagID = nil
-        selectedCategory = .all
         searchText = ""
         shops = []
         hasSearched = false
         errorMessage = nil
+        syncError = nil
+        lastSyncedAt = nil
+        isSyncing = false
         searchCenter = nil
         searchCenterLabel = nil
         searchCenterVersion += 1

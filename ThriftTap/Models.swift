@@ -2,41 +2,6 @@ import Foundation
 import CoreLocation
 import MapKit
 
-enum ShopCategory: String, CaseIterable, Identifiable {
-    case all = "All"
-    case clothing = "Clothing"
-    case furniture = "Furniture"
-    case records = "Records"
-    case books = "Books"
-    case flea = "Flea Markets"
-
-    var id: String { rawValue }
-
-    var searchQueries: [String] {
-        switch self {
-        case .all:
-            return [
-                "thrift store",
-                "second hand store",
-                "consignment shop",
-                "vintage clothing store",
-                "charity shop",
-                "flea market"
-            ]
-        case .clothing:
-            return ["thrift clothing store", "vintage clothing store", "consignment shop"]
-        case .furniture:
-            return ["used furniture store", "thrift furniture", "consignment furniture"]
-        case .records:
-            return ["used record store", "vinyl record shop"]
-        case .books:
-            return ["used bookstore", "second hand books"]
-        case .flea:
-            return ["flea market", "swap meet"]
-        }
-    }
-}
-
 struct ShopTag: Identifiable, Codable, Hashable {
     let id: String
     var name: String

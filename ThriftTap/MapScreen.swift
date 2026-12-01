@@ -28,7 +28,6 @@ struct MapScreen: View {
                 .ignoresSafeArea(edges: .bottom)
 
                 VStack(spacing: 6) {
-                    CategoryChipRow(selected: $store.selectedCategory)
                     CustomCategoryChipRow()
                     if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
                         Text("Enable location access in Settings to find nearby shops.")
@@ -95,7 +94,10 @@ struct MapScreen: View {
             .sheet(isPresented: $showingTrip) {
                 TripView()
             }
-            .task { store.start() }
+            .task {
+                store.start()
+                store.syncCommunity()
+            }
             .onAppear {
                 if let center = store.searchCenter {
                     centerCamera(on: center, meters: 12_000)

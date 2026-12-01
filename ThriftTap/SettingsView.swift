@@ -38,6 +38,37 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Community") {
+                    if SupabaseConfig.isConfigured {
+                        HStack {
+                            Label(store.isSyncing ? "Syncing…" : "Connected", systemImage: "cloud")
+                            Spacer()
+                            if let lastSyncedAt = store.lastSyncedAt {
+                                Text(lastSyncedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if let syncError = store.syncError {
+                            Text(syncError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+
+                        Button {
+                            store.syncCommunity()
+                        } label: {
+                            Label("Sync Community", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(store.isSyncing)
+                    } else {
+                        Text("Add your new Supabase project URL and anon key in SupabaseConfig.swift.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section("Data") {
                     if let exportURL {
                         ShareLink(item: exportURL) {

@@ -149,6 +149,9 @@ struct ShopDetailView: View {
             if store.isCustomShop(current) {
                 Label("Added by you", systemImage: "person.crop.circle")
                     .foregroundStyle(.brown)
+            } else if store.isCommunityShop(current) {
+                Label("Shared by the community", systemImage: "cloud")
+                    .foregroundStyle(.brown)
             }
         }
         .font(.subheadline)

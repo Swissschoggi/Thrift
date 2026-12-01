@@ -61,6 +61,10 @@ struct ShopRow: View {
                     Label("Added by you", systemImage: "person.crop.circle")
                         .foregroundStyle(.brown)
                 }
+                if store.isCommunityShop(shop) && !store.isCustomShop(shop) {
+                    Label("Community", systemImage: "cloud")
+                        .foregroundStyle(.brown)
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
