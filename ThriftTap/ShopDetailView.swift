@@ -204,7 +204,6 @@ struct ShopDetailView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var scheduleSection: some View {
         if let schedule = current.schedule, schedule.hasContent {
             section(title: "Hours & Schedule") {
