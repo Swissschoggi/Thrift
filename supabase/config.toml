@@ -1,0 +1,48 @@
+project_id = "thrift"
+
+[auth]
+enabled = true
+# Set this to your production website / fallback URL in the dashboard.
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = [
+  "thrift://auth/confirm",
+  "thrift://reset-password",
+  "thrift://auth/callback"
+]
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your Thrift email"
+content_path = "./templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your Thrift password"
+content_path = "./templates/recovery.html"
+
+[auth.email.template.magic_link]
+subject = "Your Thrift sign-in link"
+content_path = "./templates/magic_link.html"
+
+[auth.email.template.invite]
+subject = "You've been invited to Thrift"
+content_path = "./templates/invite.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new Thrift email"
+content_path = "./templates/email_change.html"
+
+# Branded sending: point these at your own SMTP provider (Resend, Postmark,
+# SendGrid, SES, etc.). For the hosted project, mirror the same values in
+# Dashboard -> Authentication -> SMTP Settings.
+[auth.email.smtp]
+enabled = false
+host = "smtp.example.com"
+port = 587
+user = "smtp-user"
+pass = "replace-with-smtp-password"
+admin_email = "hello@example.com"
+sender_name = "Thrift"

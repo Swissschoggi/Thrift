@@ -145,7 +145,7 @@ struct LoginView: View {
                                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
-                    Text("Your account is stored on ThriftTap's server. Community shops, ratings, and reports are tied to it.")
+                    Text("Your account is stored on Thrift's server. Community shops, ratings, and reports are tied to it.")
                         .font(.caption)
                         .foregroundStyle(TTTheme.subtleInk)
                         .multilineTextAlignment(.center)
@@ -176,7 +176,7 @@ struct LoginView: View {
                     .foregroundStyle(TTTheme.accent)
             }
 
-            Text("Welcome to ThriftTap")
+            Text("Welcome to Thrift")
                 .font(.title2.bold())
                 .foregroundStyle(TTTheme.ink)
 

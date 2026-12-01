@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ThriftTap.ipa
+    name: Build Thrift.ipa
     runs-on: macos-15
     timeout-minutes: 30
 
@@ -49,18 +49,18 @@ jobs:
 
       - name: Package IPA
         run: |
-          APP_PATH="build/Build/Products/${CONFIGURATION}-iphoneos/ThriftTap.app"
+          APP_PATH="build/Build/Products/${CONFIGURATION}-iphoneos/Thrift.app"
           test -d "$APP_PATH" || { echo "App bundle not found at $APP_PATH"; exit 1; }
-          rm -rf Payload ThriftTap.ipa
+          rm -rf Payload Thrift.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          zip -qry ThriftTap.ipa Payload
-          ls -lh ThriftTap.ipa
+          zip -qry Thrift.ipa Payload
+          ls -lh Thrift.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ThriftTap-ipa-${{ github.sha }}
-          path: ThriftTap.ipa
+          name: Thrift-ipa-${{ github.sha }}
+          path: Thrift.ipa
           if-no-files-found: error
           retention-days: 14

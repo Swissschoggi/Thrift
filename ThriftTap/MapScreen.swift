@@ -11,6 +11,7 @@ struct MapScreen: View {
     @State private var showingFilters = false
     @State private var showingTrip = false
     @State private var showingTripGenerator = false
+    @State private var showingPhotoFeed = false
     @State private var showingLogin = false
     @State private var showingAccount = false
     @State private var visibleRegion: MKCoordinateRegion?
@@ -131,6 +132,11 @@ struct MapScreen: View {
                             Label("Generate a Trip", systemImage: "wand.and.stars")
                         }
                         Button {
+                            showingPhotoFeed = true
+                        } label: {
+                            Label("Photo Feed", systemImage: "photo.on.rectangle.angled")
+                        }
+                        Button {
                             showingAccount = true
                         } label: {
                             Label(session.isLoggedIn ? "Account" : "Sign In",
@@ -159,6 +165,9 @@ struct MapScreen: View {
             }
             .sheet(isPresented: $showingTripGenerator) {
                 TripGeneratorView()
+            }
+            .sheet(isPresented: $showingPhotoFeed) {
+                PhotoFeedView()
             }
             .sheet(isPresented: $showingLogin) {
                 LoginView()

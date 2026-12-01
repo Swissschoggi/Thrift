@@ -407,6 +407,32 @@ extension Shop {
     }
 }
 
+struct ShopPhoto: Identifiable, Hashable, Sendable {
+    let id: String
+    let shopID: String
+    let shopName: String?
+    let userID: String
+    let storagePath: String
+    let caption: String?
+    let createdAt: Date
+
+    var imageURL: URL? {
+        let encodedPath = storagePath
+            .split(separator: "/", omittingEmptySubsequences: false)
+            .map {
+                String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
+                    ?? String($0)
+            }
+            .joined(separator: "/")
+
+        return URL(string: "\(SupabaseConfig.projectURL)/storage/v1/object/public/shop-photos/\(encodedPath)")
+    }
+
+    var isOwnedByCurrentUser: Bool {
+        AuthTokenStore.shared.userID?.uuidString == userID
+    }
+}
+
 struct ShopReport: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String

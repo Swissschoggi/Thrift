@@ -79,6 +79,7 @@ struct ShopDetailView: View {
                     header
                     mapPreview
                     info
+                    ShopPhotosSection(shop: current)
                     scheduleSection
                     if let publicNotes = current.publicNotes, !publicNotes.isEmpty {
                         section(title: "Public Notes") {
@@ -794,7 +795,7 @@ private struct ShopIssueReportView: View {
                 }
             } message: {
                 Text(reportSucceeded
-                     ? "Your report helps keep ThriftTap accurate."
+                     ? "Your report helps keep Thrift accurate."
                      : "Please check your connection and try again.")
             }
         }

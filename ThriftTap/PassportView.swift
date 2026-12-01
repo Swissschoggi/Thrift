@@ -37,7 +37,7 @@ struct PassportView: View {
     private var shareSummary: String {
         let name = displayName
         return """
-        \(name)'s ThriftTap passport
+        \(name)'s Thrift passport
         Level \(stats.levelIndex + 1) · \(stats.levelName) (\(stats.points) XP)
         \(stats.distinctVisited) shops visited · \(stats.saved) saved · \(stats.added) added
         """

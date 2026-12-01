@@ -15,6 +15,6 @@ Payload/
 supabase/migrations/0001_init.sql
 supabase/migrations/0002_lock_down.sql
 supabase/migrations/0003_shop_reports.sql
-.gitignore
 supabase/migrations/0005_accounts_and_security.sql
-.gitignore
+supabase/migrations/0007_shop_photos.sql
+supabase/migrations/0008_photo_path_check.sql

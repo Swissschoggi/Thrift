@@ -112,7 +112,7 @@ final class OpenStreetMapService: Sendable {
         request.setValue("application/x-www-form-urlencoded; charset=utf-8",
                          forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("ThriftTap/1.0 (iOS flea market index)",
+        request.setValue("Thrift/1.0 (iOS flea market index)",
                          forHTTPHeaderField: "User-Agent")
         request.httpBody = body
 

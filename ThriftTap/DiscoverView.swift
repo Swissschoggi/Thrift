@@ -10,6 +10,7 @@ struct DiscoverView: View {
         case filters
         case trip
         case tripGenerator
+        case photoFeed
         case settings
         case searchArea
         case login
@@ -22,6 +23,7 @@ struct DiscoverView: View {
             case .filters: return "filters"
             case .trip: return "trip"
             case .tripGenerator: return "tripGenerator"
+            case .photoFeed: return "photoFeed"
             case .settings: return "settings"
             case .searchArea: return "searchArea"
             case .login: return "login"
@@ -66,7 +68,7 @@ struct DiscoverView: View {
             }
                 .background(TTBackground())
                 .toolbarBackground(.hidden, for: .navigationBar)
-                .navigationTitle("ThriftTap")
+                .navigationTitle("Thrift")
                 .sheet(item: $activeSheet) { sheet in
                     switch sheet {
                     case .shop(let shop):
@@ -79,6 +81,8 @@ struct DiscoverView: View {
                         TripView()
                     case .tripGenerator:
                         TripGeneratorView()
+                    case .photoFeed:
+                        PhotoFeedView()
                     case .settings:
                         SettingsView()
                     case .searchArea:
@@ -378,6 +382,12 @@ struct DiscoverView: View {
             }
 
             Button {
+                activeSheet = .photoFeed
+            } label: {
+                Label("Photo Feed", systemImage: "photo.on.rectangle.angled")
+            }
+
+            Button {
                 if let shop = store.visibleShops.randomElement() {
                     activeSheet = .shop(shop)
                 }
@@ -580,7 +590,7 @@ struct LocationPermissionView: View {
     var body: some View {
         TTEmptyState(icon: "location.slash",
                      title: "Location Needed",
-                     message: "ThriftTap uses your location to find thrift and vintage shops near you. Turn on location access in Settings to continue.") {
+                     message: "Thrift uses your location to find thrift and vintage shops near you. Turn on location access in Settings to continue.") {
             Button("Open Settings", action: openSettings)
                 .buttonStyle(TTPrimaryButtonStyle())
                 .padding(.top, 4)

@@ -16,11 +16,11 @@ final class SupabaseAuthService {
     private let baseURL = SupabaseConfig.baseURL
     private let apiKey = SupabaseConfig.anonKey
 
-    private let keychain = KeychainService(service: "com.thrifttap.session")
+    private let keychain = KeychainService(service: "com.thrift.session")
     private let sessionAccount = "session"
 
     /// One-time random state for OAuth / password-reset deep links. Without
-    /// this, any app or website could hand us a `ThriftTap://auth/callback`
+    /// this, any app or website could hand us a `thrift://auth/callback`
     /// link containing an attacker's own tokens and silently sign the victim
     /// into that account (login CSRF). The state is generated before the flow
     /// starts and must come back unchanged.
@@ -168,7 +168,11 @@ final class SupabaseAuthService {
 
     func signUp(email: String, password: String) async throws -> AuthSession {
         let body = ["email": email, "password": password]
-        let data = try await performAuth(endpoint: "signup", body: body)
+        let data = try await performAuth(
+            endpoint: "signup",
+            body: body,
+            redirectTo: URL(string: "\(SupabaseConfig.oauthCallbackScheme)://auth/confirm")
+        )
         let response = try decodeSessionResponse(data)
 
         guard let session = response.session else {
@@ -183,6 +187,26 @@ final class SupabaseAuthService {
         let body = ["email": email, "password": password]
         let data = try await performAuth(endpoint: "token?grant_type=password",
                                          body: body)
+
+        guard let session = try decodeSessionResponse(data).session else {
+            throw AuthError.invalidResponse
+        }
+
+        saveSession(session)
+        return session
+    }
+
+    /// Confirms a signup email using the token hash from the branded email.
+    /// Calling the verify endpoint directly means the app never has to accept
+    /// arbitrary access tokens from a deep link (which would allow login CSRF).
+    func verifyEmailToken(tokenHash: String, type: String) async throws -> AuthSession {
+        let data = try await performAuth(
+            endpoint: "verify",
+            body: [
+                "type": type,
+                "token_hash": tokenHash
+            ]
+        )
 
         guard let session = try decodeSessionResponse(data).session else {
             throw AuthError.invalidResponse
@@ -215,11 +239,12 @@ final class SupabaseAuthService {
 
     func resetPassword(email: String) async throws {
         let state = Self.makeAndStoreState()
-        let body: [String: String] = [
-            "email": email,
-            "redirect_to": "\(SupabaseConfig.oauthCallbackScheme)://reset-password?state=\(state)"
-        ]
-        _ = try await performAuth(endpoint: "recover", body: body)
+        let redirect = URL(
+            string: "\(SupabaseConfig.oauthCallbackScheme)://reset-password?state=\(state)"
+        )
+        _ = try await performAuth(endpoint: "recover",
+                                  body: ["email": email],
+                                  redirectTo: redirect)
     }
 
     /// Handles the deep link redirect after a password reset. Parses the
@@ -390,8 +415,24 @@ final class SupabaseAuthService {
 
     // MARK: - Helpers
 
-    private func performAuth(endpoint: String, body: [String: String]) async throws -> Data {
-        guard let url = URL(string: "\(baseURL.absoluteString)/auth/v1/\(endpoint)") else {
+    private func performAuth(endpoint: String,
+                             body: [String: String],
+                             redirectTo: URL? = nil) async throws -> Data {
+        guard var components = URLComponents(
+            string: "\(baseURL.absoluteString)/auth/v1/\(endpoint)"
+        ) else {
+            throw AuthError.invalidResponse
+        }
+
+        if let redirectTo {
+            var items = components.queryItems ?? []
+            items.removeAll { $0.name == "redirect_to" }
+            items.append(URLQueryItem(name: "redirect_to",
+                                      value: redirectTo.absoluteString))
+            components.queryItems = items
+        }
+
+        guard let url = components.url else {
             throw AuthError.invalidResponse
         }
 

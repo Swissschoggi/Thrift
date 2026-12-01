@@ -256,6 +256,121 @@ final class SupabaseService: @unchecked Sendable {
         try validate(response: response, data: data)
     }
 
+    // MARK: - Shop photos
+
+    func fetchPhotos(shopID: String, limit: Int = 40) async throws -> [RemoteShopPhoto] {
+        try await get(
+            "rest/v1/shop_photos",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "shop_id", value: "eq.\(shopID)"),
+                URLQueryItem(name: "order", value: "created_at.desc"),
+                URLQueryItem(name: "limit", value: "\(limit)")
+            ]
+        )
+    }
+
+    func fetchRecentPhotos(limit: Int = 60) async throws -> [RemoteShopPhoto] {
+        try await get(
+            "rest/v1/shop_photos",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "order", value: "created_at.desc"),
+                URLQueryItem(name: "limit", value: "\(limit)")
+            ]
+        )
+    }
+
+    func uploadShopPhoto(shop: Shop,
+                         jpegData: Data,
+                         caption: String?) async throws -> RemoteShopPhoto {
+        let token = try await authorizedToken()
+
+        guard let userID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        let storagePath = "\(userID.uuidString)/\(UUID().uuidString).jpg"
+        guard let storageURL = URL(
+            string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(storagePath)"
+        ) else {
+            throw SupabaseError.invalidURL
+        }
+
+        var upload = URLRequest(url: storageURL)
+        upload.httpMethod = "POST"
+        upload.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        upload.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        upload.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        upload.setValue("false", forHTTPHeaderField: "x-upsert")
+        upload.httpBody = jpegData
+
+        let (uploadData, uploadResponse) = try await URLSession.shared.data(for: upload)
+        try validate(response: uploadResponse, data: uploadData)
+
+        let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = (trimmed?.isEmpty ?? true) ? nil : trimmed
+
+        do {
+            var request = try makeRequest(path: "rest/v1/shop_photos",
+                                          queryItems: [],
+                                          token: token)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONEncoder().encode(
+                NewShopPhoto(shopID: shop.id,
+                             shopName: shop.name,
+                             storagePath: storagePath,
+                             caption: note)
+            )
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try validate(response: response, data: data)
+
+            let rows = try JSONDecoder().decode([RemoteShopPhoto].self, from: data)
+            guard let row = rows.first else {
+                throw SupabaseError.requestFailed(500, "Photo was uploaded but not saved.")
+            }
+            return row
+        } catch {
+            try? await deleteStorageObject(path: storagePath, token: token)
+            throw error
+        }
+    }
+
+    func deleteShopPhoto(_ photo: ShopPhoto) async throws {
+        let token = try await authorizedToken()
+
+        var request = try makeRequest(
+            path: "rest/v1/shop_photos",
+            queryItems: [URLQueryItem(name: "id", value: "eq.\(photo.id)")],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+
+        try? await deleteStorageObject(path: photo.storagePath, token: token)
+    }
+
+    private func deleteStorageObject(path: String, token: String) async throws {
+        guard let url = URL(
+            string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(path)"
+        ) else {
+            throw SupabaseError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
     func deleteAccount() async throws {
         guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/delete-account") else {
             throw SupabaseError.invalidURL
@@ -292,6 +407,66 @@ private struct ProfileUpsert: Encodable {
     enum CodingKeys: String, CodingKey {
         case id
         case displayName = "display_name"
+    }
+}
+
+struct RemoteShopPhoto: Codable, Identifiable, Sendable {
+    let id: String
+    let shopID: String
+    let shopName: String?
+    let userID: String?
+    let storagePath: String
+    let caption: String?
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, caption
+        case shopID = "shop_id"
+        case shopName = "shop_name"
+        case userID = "user_id"
+        case storagePath = "storage_path"
+        case createdAt = "created_at"
+    }
+}
+
+extension ShopPhoto {
+    init(remote: RemoteShopPhoto) {
+        self.init(
+            id: remote.id,
+            shopID: remote.shopID,
+            shopName: remote.shopName,
+            userID: remote.userID ?? "",
+            storagePath: remote.storagePath,
+            caption: remote.caption,
+            createdAt: Self.parseDate(remote.createdAt)
+        )
+    }
+
+    private static func parseDate(_ value: String?) -> Date {
+        guard let value else { return Date() }
+
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: value) {
+            return date
+        }
+
+        let standard = ISO8601DateFormatter()
+        return standard.date(from: value) ?? Date()
+    }
+}
+
+private struct NewShopPhoto: Encodable {
+    let shopID: String
+    let shopName: String?
+    let storagePath: String
+    let caption: String?
+
+    enum CodingKeys: String, CodingKey {
+        case caption
+        case shopID = "shop_id"
+        case shopName = "shop_name"
+        case storagePath = "storage_path"
     }
 }
 

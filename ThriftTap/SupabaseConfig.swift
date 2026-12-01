@@ -6,7 +6,7 @@ enum SupabaseConfig {
 
     /// Deep-link scheme used for OAuth callbacks and password reset links.
     /// Must match the CFBundleURLTypes entry in Info.plist.
-    static let oauthCallbackScheme = "ThriftTap"
+    static let oauthCallbackScheme = "thrift"
 
     static var baseURL: URL {
         URL(string: projectURL)!

@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import MapKit
 import Combine
+import UIKit
 
 private struct StoredSettings: Codable {
     var searchRadiusKm = 25
@@ -73,6 +74,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var isLoadingReports = false
     @Published private(set) var reportSyncError: String?
     @Published private(set) var issueReportError: String?
+
+    @Published private(set) var photosByShop: [String: [ShopPhoto]] = [:]
+    @Published private(set) var photoFeed: [ShopPhoto] = []
+    @Published private(set) var isLoadingPhotos = false
+    @Published private(set) var photoError: String?
 
     @Published private(set) var filterMaxDistanceKm = 0
     @Published private(set) var filterRequirePhone = false
@@ -919,6 +925,112 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - Photos
+
+    func photos(for shop: Shop) -> [ShopPhoto] {
+        photosByShop[shop.id] ?? []
+    }
+
+    func loadPhotos(for shop: Shop, force: Bool = false) {
+        guard SupabaseService.shared.isConfigured else { return }
+        if !force, photosByShop[shop.id] != nil { return }
+
+        isLoadingPhotos = true
+
+        Task { [weak self] in
+            do {
+                let remote = try await SupabaseService.shared.fetchPhotos(shopID: shop.id)
+                await MainActor.run {
+                    guard let self else { return }
+                    self.photosByShop[shop.id] = remote.map { ShopPhoto(remote: $0) }
+                    self.isLoadingPhotos = false
+                    self.photoError = nil
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isLoadingPhotos = false
+                    self.photoError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func loadPhotoFeed(force: Bool = false) {
+        guard SupabaseService.shared.isConfigured else { return }
+        if !force, !photoFeed.isEmpty { return }
+
+        isLoadingPhotos = true
+
+        Task { [weak self] in
+            do {
+                let remote = try await SupabaseService.shared.fetchRecentPhotos()
+                await MainActor.run {
+                    guard let self else { return }
+                    self.photoFeed = remote.map { ShopPhoto(remote: $0) }
+                    self.isLoadingPhotos = false
+                    self.photoError = nil
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isLoadingPhotos = false
+                    self.photoError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func uploadPhoto(_ image: UIImage,
+                     for shop: Shop,
+                     caption: String?) async -> Bool {
+        guard AuthTokenStore.shared.accessToken != nil else {
+            photoError = SupabaseError.notSignedIn.localizedDescription
+            return false
+        }
+
+        guard let data = ImageProcessing.jpegData(from: image) else {
+            photoError = "That photo couldn't be prepared for upload."
+            return false
+        }
+
+        do {
+            let remote = try await SupabaseService.shared.uploadShopPhoto(
+                shop: shop,
+                jpegData: data,
+                caption: caption
+            )
+            let photo = ShopPhoto(remote: remote)
+            photosByShop[shop.id, default: []].insert(photo, at: 0)
+            photoFeed.insert(photo, at: 0)
+            if photoFeed.count > 100 {
+                photoFeed = Array(photoFeed.prefix(100))
+            }
+            photoError = nil
+            Haptics.success()
+            return true
+        } catch {
+            photoError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func deletePhoto(_ photo: ShopPhoto) async -> Bool {
+        do {
+            try await SupabaseService.shared.deleteShopPhoto(photo)
+            photosByShop[photo.shopID]?.removeAll { $0.id == photo.id }
+            photoFeed.removeAll { $0.id == photo.id }
+            photoError = nil
+            Haptics.tap()
+            return true
+        } catch {
+            photoError = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - Categories
 
     var availableCategories: [ShopTag] {
@@ -1310,7 +1422,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         do {
             let data = try JSONEncoder().encode(makeBackup())
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("ThriftTap-Backup.json")
+                .appendingPathComponent("Thrift-Backup.json")
             try data.write(to: url, options: .atomic)
             return url
         } catch {
@@ -1387,6 +1499,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         externalRequestToken = UUID()
         isLoadingExternal = false
         communityReportsByShop = [:]
+        photosByShop = [:]
+        photoFeed = []
+        photoError = nil
+        isLoadingPhotos = false
         reportsLoadedIDs = []
         reportsFetchToken = UUID()
         pendingReportWorkItems.values.forEach { $0.cancel() }

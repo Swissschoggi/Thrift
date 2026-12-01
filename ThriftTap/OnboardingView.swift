@@ -15,7 +15,7 @@ struct OnboardingView: View {
     private let pages: [Page] = [
         Page(icon: "binoculars.fill",
              title: "Find thrift nearby",
-             body: "ThriftTap searches the map for thrift, vintage, consignment, and flea markets around you."),
+             body: "Thrift searches the map for thrift, vintage, consignment, and flea markets around you."),
         Page(icon: "tag.fill",
              title: "Make it yours",
              body: "Add shops, create your own categories, save favorites, and keep notes for next time."),

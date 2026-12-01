@@ -22,7 +22,7 @@
 		A76DC1E00A37804920D4E7BE /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9198F8F56BAE20B1BE9E7E0 /* Models.swift */; };
 		B4CAE9D06E471B5250001E4A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 26684939240CD0737EEACDC3 /* Assets.xcassets */; };
 		B6D710A6F9DB9D5B8EFE8D51 /* TripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394DC10800C2940079F1FDD1 /* TripView.swift */; };
-		BFD48E329F00A12A3A91F7DD /* ThriftTapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB252E1BF648D650DC51996F /* ThriftTapApp.swift */; };
+		BFD48E329F00A12A3A91F7DD /* ThriftApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB252E1BF648D650DC51996F /* ThriftApp.swift */; };
 		DAA75C7D65FDF04B43E5F159 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E60C823E368AB1C1295504 /* DiscoverView.swift */; };
 		DCF03F39B3CFD77E6A4D5978 /* ShopDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29310F0D2601D489682CF204 /* ShopDetailView.swift */; };
 		E1113067FCDEFA43F0837E36 /* AddShopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2077414EE2D6361D8E2DAB4B /* AddShopView.swift */; };
@@ -33,6 +33,7 @@
 		C1A2B3D4E5F60718293A4B03 /* UserSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B03 /* UserSession.swift */; };
 		C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */; };
 		C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */; };
+		C1A2B3D4E5F60718293A4B06 /* ShopPhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,7 +44,7 @@
 		26684939240CD0737EEACDC3 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		29310F0D2601D489682CF204 /* ShopDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopDetailView.swift; sourceTree = "<group>"; };
 		2B9E9DF39642635BA2A3F656 /* FiltersView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FiltersView.swift; sourceTree = "<group>"; };
-		2C4E3F33D8DBB783D916B93A /* ThriftTap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ThriftTap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2C4E3F33D8DBB783D916B93A /* Thrift.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Thrift.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopRow.swift; sourceTree = "<group>"; };
 		394DC10800C2940079F1FDD1 /* TripView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripView.swift; sourceTree = "<group>"; };
 		52E60C823E368AB1C1295504 /* DiscoverView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
@@ -57,14 +58,15 @@
 		AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService.swift; sourceTree = "<group>"; };
 		C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationPickerView.swift; sourceTree = "<group>"; };
 		C9198F8F56BAE20B1BE9E7E0 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		FB252E1BF648D650DC51996F /* ThriftTapApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftTapApp.swift; sourceTree = "<group>"; };
+		FB252E1BF648D650DC51996F /* ThriftApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftApp.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B01 /* KeychainService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B02 /* SupabaseAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseAuthService.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B03 /* UserSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UserSession.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AuthViews.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripGenerator.swift; sourceTree = "<group>"; };
 		D1A2B3C4D5E6F708192A3B06 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		D1A2B3C4D5E6F708192A3B07 /* ThriftTap.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ThriftTap.entitlements; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B07 /* Thrift.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Thrift.entitlements; sourceTree = "<group>"; };
+		D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopPhotosView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,7 +83,7 @@
 		21404D9D6E3FE0A4147F6645 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				2C4E3F33D8DBB783D916B93A /* ThriftTap.app */,
+				2C4E3F33D8DBB783D916B93A /* Thrift.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -113,7 +115,7 @@
 				29310F0D2601D489682CF204 /* ShopDetailView.swift */,
 				345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */,
 				12A15E694A87E8AAFCF59634 /* ShopStore.swift */,
-				FB252E1BF648D650DC51996F /* ThriftTapApp.swift */,
+				FB252E1BF648D650DC51996F /* ThriftApp.swift */,
 				D1E51A2B3C4D5E6F70819201 /* DesignSystem.swift */,
 				26684939240CD0737EEACDC3 /* Assets.xcassets */,
 				6217D1B355C01AA88B843010 /* PlaceSearchService.swift */,
@@ -133,7 +135,8 @@
 				D1A2B3C4D5E6F708192A3B04 /* AuthViews.swift */,
 				D1A2B3C4D5E6F708192A3B05 /* TripGenerator.swift */,
 				D1A2B3C4D5E6F708192A3B06 /* Info.plist */,
-				D1A2B3C4D5E6F708192A3B07 /* ThriftTap.entitlements */,
+				D1A2B3C4D5E6F708192A3B07 /* Thrift.entitlements */,
+				D1A2B3C4D5E6F708192A3B08 /* ShopPhotosView.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -163,7 +166,7 @@
 			);
 			name = ThriftTap;
 			productName = ThriftTap;
-			productReference = 2C4E3F33D8DBB783D916B93A /* ThriftTap.app */;
+			productReference = 2C4E3F33D8DBB783D916B93A /* Thrift.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -217,7 +220,7 @@
 				DCF03F39B3CFD77E6A4D5978 /* ShopDetailView.swift in Sources */,
 				1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */,
 				85B5A728939DCF708486941B /* ShopStore.swift in Sources */,
-				BFD48E329F00A12A3A91F7DD /* ThriftTapApp.swift in Sources */,
+				BFD48E329F00A12A3A91F7DD /* ThriftApp.swift in Sources */,
 				D1E51A2B3C4D5E6F70819202 /* DesignSystem.swift in Sources */,
 				4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */,
 				9DAC9CC927AE59E0693870CF /* LocationPickerView.swift in Sources */,
@@ -235,6 +238,7 @@
 				C1A2B3D4E5F60718293A4B03 /* UserSession.swift in Sources */,
 				C1A2B3D4E5F60718293A4B04 /* AuthViews.swift in Sources */,
 				C1A2B3D4E5F60718293A4B05 /* TripGenerator.swift in Sources */,
+				C1A2B3D4E5F60718293A4B06 /* ShopPhotosView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -289,7 +293,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Thrift;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -352,7 +356,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Thrift;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -369,11 +373,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				CODE_SIGN_ENTITLEMENTS = ThriftTap/ThriftTap.entitlements;
+				CODE_SIGN_ENTITLEMENTS = ThriftTap/Thrift.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ThriftTap/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = ThriftTap;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "ThriftTap uses your location to show nearby thrift and vintage shops on the map.";
+				INFOPLIST_KEY_CFBundleDisplayName = Thrift;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Thrift uses your location to show nearby thrift and vintage shops on the map.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -386,7 +390,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.thrifttap.ThriftTap;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Thrift;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -404,11 +408,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				CODE_SIGN_ENTITLEMENTS = ThriftTap/ThriftTap.entitlements;
+				CODE_SIGN_ENTITLEMENTS = ThriftTap/Thrift.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ThriftTap/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = ThriftTap;
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "ThriftTap uses your location to show nearby thrift and vintage shops on the map.";
+				INFOPLIST_KEY_CFBundleDisplayName = Thrift;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Thrift uses your location to show nearby thrift and vintage shops on the map.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -421,7 +425,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.thrifttap.ThriftTap;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Thrift;
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

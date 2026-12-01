@@ -90,6 +90,28 @@ final class UserSession: ObservableObject {
         currentUser = nil
     }
 
+    func handleEmailConfirmation(url: URL) async -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let tokenHash = components.queryItems?
+                .first(where: { $0.name == "token_hash" })?
+                .value else {
+            return false
+        }
+
+        let type = components.queryItems?
+            .first(where: { $0.name == "type" })?
+            .value ?? "signup"
+
+        do {
+            let session = try await authService.verifyEmailToken(tokenHash: tokenHash,
+                                                                type: type)
+            await setCurrentUser(from: session)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func handlePasswordReset(url: URL) async -> Bool {
         let success = await authService.handleResetPasswordCallback(url)
 

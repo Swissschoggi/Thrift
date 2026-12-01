@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ThriftTapApp: App {
+struct ThriftApp: App {
     @StateObject private var store = ShopStore()
     @StateObject private var session = UserSession()
 
@@ -21,8 +21,10 @@ struct ThriftTapApp: App {
                 }
                 .onOpenURL { url in
                     Task {
-                        if url.host == "reset-password",
-                           url.fragment?.contains("access_token") == true {
+                        if url.host == "auth", url.path == "/confirm" {
+                            _ = await session.handleEmailConfirmation(url: url)
+                        } else if url.host == "reset-password",
+                                  url.fragment?.contains("access_token") == true {
                             _ = await session.handlePasswordReset(url: url)
                         } else if url.host == "auth", url.path == "/callback" {
                             try? await session.signInWithGoogle(callbackURL: url)

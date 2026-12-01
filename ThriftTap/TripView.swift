@@ -15,7 +15,7 @@ struct TripView: View {
                 if store.tripShops.isEmpty {
                     TTEmptyState(icon: "map",
                                  title: "No stops yet",
-                                 message: "Add shops from any shop's detail screen, or let ThriftTap build a route for what you want to shop.") {
+                                 message: "Add shops from any shop's detail screen, or let Thrift build a route for what you want to shop.") {
                         Button {
                             showingGenerator = true
                         } label: {
