@@ -366,32 +366,28 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         externalRequestToken = token
         isLoadingExternal = true
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let results = try await OpenStreetMapService.shared.fetchSecondHandShops(
                     latitude: fetchLatitude,
                     longitude: fetchLongitude,
                     radiusMeters: radiusMeters
                 )
-                await MainActor.run {
-                    guard let self, self.externalRequestToken == token else { return }
-                    self.externalFetchInFlightKey = nil
-                    self.externalCacheKey = key
-                    self.externalCacheDate = Date()
-                    self.externalShops = results.map(\.shop)
-                    self.externalShopTags = Dictionary(
-                        results.map { ($0.shop.id, $0.categoryIDs) },
-                        uniquingKeysWith: { $0 + $1 }
-                    )
-                    self.isLoadingExternal = false
-                    self.syncReports(for: self.externalShops)
-                }
+                guard let self, self.externalRequestToken == token else { return }
+                self.externalFetchInFlightKey = nil
+                self.externalCacheKey = key
+                self.externalCacheDate = Date()
+                self.externalShops = results.map(\.shop)
+                self.externalShopTags = Dictionary(
+                    results.map { ($0.shop.id, $0.categoryIDs) },
+                    uniquingKeysWith: { $0 + $1 }
+                )
+                self.isLoadingExternal = false
+                self.syncReports(for: self.externalShops)
             } catch {
-                await MainActor.run {
-                    guard let self, self.externalRequestToken == token else { return }
-                    self.externalFetchInFlightKey = nil
-                    self.isLoadingExternal = false
-                }
+                guard let self, self.externalRequestToken == token else { return }
+                self.externalFetchInFlightKey = nil
+                self.isLoadingExternal = false
             }
         }
     }
@@ -693,23 +689,18 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         isSyncing = true
         syncError = nil
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let shops = try await SupabaseService.shared.fetchShops()
-
-                await MainActor.run {
-                    guard let self else { return }
-                    self.communityShops = shops.map { Shop(remote: $0) }
-                    self.isSyncing = false
-                    self.lastSyncedAt = Date()
-                    self.syncReports(for: self.communityShops)
-                }
+                guard let self else { return }
+                self.communityShops = shops.map { Shop(remote: $0) }
+                self.isSyncing = false
+                self.lastSyncedAt = Date()
+                self.syncReports(for: self.communityShops)
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isSyncing = false
-                    self.syncError = error.localizedDescription
-                }
+                guard let self else { return }
+                self.isSyncing = false
+                self.syncError = error.localizedDescription
             }
         }
     }
@@ -766,26 +757,22 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         reportsFetchToken = token
         isLoadingReports = true
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let reports = try await SupabaseService.shared.fetchReports(shopIDs: shopIDs)
-                await MainActor.run {
-                    guard let self, self.reportsFetchToken == token else { return }
-                    var grouped: [String: [ShopReport]] = [:]
-                    for report in reports {
-                        grouped[report.shopID, default: []].append(ShopReport(remote: report))
-                    }
-                    for (shopID, items) in grouped {
-                        self.communityReportsByShop[shopID] = items
-                    }
-                    self.reportsLoadedIDs.formUnion(shopIDs)
-                    self.isLoadingReports = false
+                guard let self, self.reportsFetchToken == token else { return }
+                var grouped: [String: [ShopReport]] = [:]
+                for report in reports {
+                    grouped[report.shopID, default: []].append(ShopReport(remote: report))
                 }
+                for (shopID, items) in grouped {
+                    self.communityReportsByShop[shopID] = items
+                }
+                self.reportsLoadedIDs.formUnion(shopIDs)
+                self.isLoadingReports = false
             } catch {
-                await MainActor.run {
-                    guard let self, self.reportsFetchToken == token else { return }
-                    self.isLoadingReports = false
-                }
+                guard let self, self.reportsFetchToken == token else { return }
+                self.isLoadingReports = false
             }
         }
     }
@@ -830,17 +817,14 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 categories: Array(self.shopTags[shop.id] ?? []),
                 amenities: Array(self.shopAmenities[shop.id] ?? [])
             )
-            Task {
+            Task { @MainActor [weak self] in
                 do {
                     try await SupabaseService.shared.submitReport(report)
-                    await MainActor.run {
-                        self.reportSyncError = nil
-                        self.syncReports(for: [shop], force: true)
-                    }
+                    guard let self else { return }
+                    self.reportSyncError = nil
+                    self.syncReports(for: [shop], force: true)
                 } catch {
-                    await MainActor.run {
-                        self.reportSyncError = error.localizedDescription
-                    }
+                    self?.reportSyncError = error.localizedDescription
                 }
             }
         }
@@ -919,18 +903,14 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     private func publishCustomShop(_ shop: Shop) {
         guard SupabaseService.shared.isConfigured else { return }
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 try await SupabaseService.shared.upsertShop(shop)
-                await MainActor.run {
-                    guard let self else { return }
-                    self.communityShops.removeAll { $0.id == shop.id }
-                    self.communityShops.insert(shop, at: 0)
-                }
+                guard let self else { return }
+                self.communityShops.removeAll { $0.id == shop.id }
+                self.communityShops.insert(shop, at: 0)
             } catch {
-                await MainActor.run {
-                    self?.reportSyncError = error.localizedDescription
-                }
+                self?.reportSyncError = error.localizedDescription
             }
         }
     }
@@ -991,23 +971,19 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         isLoadingPhotos = true
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let remote = try await SupabaseService.shared.fetchPhotos(shopID: shop.id)
-                await MainActor.run {
-                    guard let self else { return }
-                    let photos = remote.map { ShopPhoto(remote: $0) }
-                    self.photosByShop[shop.id] = photos
-                    self.isLoadingPhotos = false
-                    self.photoError = nil
-                    self.loadPhotoLikes(for: photos)
-                }
+                guard let self else { return }
+                let photos = remote.map { ShopPhoto(remote: $0) }
+                self.photosByShop[shop.id] = photos
+                self.isLoadingPhotos = false
+                self.photoError = nil
+                self.loadPhotoLikes(for: photos)
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isLoadingPhotos = false
-                    self.photoError = "Couldn't load photos right now."
-                }
+                guard let self else { return }
+                self.isLoadingPhotos = false
+                self.photoError = "Couldn't load photos right now."
             }
         }
     }
@@ -1018,23 +994,19 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         isLoadingPhotos = true
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let remote = try await SupabaseService.shared.fetchRecentPhotos()
-                await MainActor.run {
-                    guard let self else { return }
-                    let photos = remote.map { ShopPhoto(remote: $0) }
-                    self.photoFeed = photos
-                    self.isLoadingPhotos = false
-                    self.photoError = nil
-                    self.loadPhotoLikes(for: photos)
-                }
+                guard let self else { return }
+                let photos = remote.map { ShopPhoto(remote: $0) }
+                self.photoFeed = photos
+                self.isLoadingPhotos = false
+                self.photoError = nil
+                self.loadPhotoLikes(for: photos)
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isLoadingPhotos = false
-                    self.photoError = "Couldn't load photos right now."
-                }
+                guard let self else { return }
+                self.isLoadingPhotos = false
+                self.photoError = "Couldn't load photos right now."
             }
         }
     }
@@ -1109,25 +1081,23 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         guard SupabaseService.shared.isConfigured, !photos.isEmpty else { return }
         let ids = photos.map(\.id)
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             guard let likes = try? await SupabaseService.shared.fetchPhotoLikes(photoIDs: ids) else {
                 return
             }
 
             let currentUserID = AuthTokenStore.shared.userID?.uuidString.lowercased()
+            guard let self else { return }
 
-            await MainActor.run {
-                guard let self else { return }
-                for id in ids {
-                    self.photoLikeCounts[id] = 0
-                    self.likedPhotoIDs.remove(id)
-                }
-                for like in likes {
-                    self.photoLikeCounts[like.photoID, default: 0] += 1
-                    if let currentUserID,
-                       like.userID.lowercased() == currentUserID {
-                        self.likedPhotoIDs.insert(like.photoID)
-                    }
+            for id in ids {
+                self.photoLikeCounts[id] = 0
+                self.likedPhotoIDs.remove(id)
+            }
+            for like in likes {
+                self.photoLikeCounts[like.photoID, default: 0] += 1
+                if let currentUserID,
+                   like.userID.lowercased() == currentUserID {
+                    self.likedPhotoIDs.insert(like.photoID)
                 }
             }
         }
@@ -1137,19 +1107,15 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         if !force, photoComments[photo.id] != nil { return }
         isLoadingComments = true
 
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             do {
                 let remote = try await SupabaseService.shared.fetchPhotoComments(photoID: photo.id)
-                await MainActor.run {
-                    guard let self else { return }
-                    self.photoComments[photo.id] = remote.map { ShopPhotoComment(remote: $0) }
-                    self.isLoadingComments = false
-                }
+                guard let self else { return }
+                self.photoComments[photo.id] = remote.map { ShopPhotoComment(remote: $0) }
+                self.isLoadingComments = false
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isLoadingComments = false
-                }
+                guard let self else { return }
+                self.isLoadingComments = false
             }
         }
     }

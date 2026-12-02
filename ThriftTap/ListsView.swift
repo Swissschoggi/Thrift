@@ -1580,8 +1580,3 @@ private struct ListEditorShell<Content: View>: View {
     }
 }
 
-private extension String {
-    var trimmed: String {
-        trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
