@@ -25,9 +25,9 @@ private struct StoredSettings: Codable {
 }
 
 private final class ShopSearchCollector: @unchecked Sendable {
-    private let lock = NSLock()
-    private var items: [Shop] = []
-    private var errors: [any Error] = []
+    let lock = NSLock()
+    var items: [Shop] = []
+    var errors: [any Error] = []
 
     func add(_ shops: [Shop]) {
         lock.lock()
@@ -52,105 +52,105 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published var searchText = ""
     @Published var selectedTagID: String?
 
-    @Published private(set) var shops: [Shop] = []
+    @Published internal(set) var shops: [Shop] = []
 
-    @Published private(set) var savedShops: [Shop] = []
-    @Published private(set) var visits: [Visit] = []
-    @Published private(set) var customShops: [Shop] = []
-    @Published private(set) var taggedShops: [Shop] = []
-    @Published private(set) var shopTags: [String: [String]] = [:]
-    @Published private(set) var shopNotes: [String: String] = [:]
-    @Published private(set) var tripShopIDs: [String] = []
-    @Published private(set) var tripShopCache: [Shop] = []
+    @Published internal(set) var savedShops: [Shop] = []
+    @Published internal(set) var visits: [Visit] = []
+    @Published internal(set) var customShops: [Shop] = []
+    @Published internal(set) var taggedShops: [Shop] = []
+    @Published internal(set) var shopTags: [String: [String]] = [:]
+    @Published internal(set) var shopNotes: [String: String] = [:]
+    @Published internal(set) var tripShopIDs: [String] = []
+    @Published internal(set) var tripShopCache: [Shop] = []
 
-    @Published private(set) var communityShops: [Shop] = []
-    @Published private(set) var externalShops: [Shop] = []
-    @Published private(set) var externalShopTags: [String: [String]] = [:]
-    @Published private(set) var isLoadingExternal = false
-    @Published private(set) var isSyncing = false
-    @Published private(set) var syncError: String?
-    @Published private(set) var lastSyncedAt: Date?
+    @Published internal(set) var communityShops: [Shop] = []
+    @Published internal(set) var externalShops: [Shop] = []
+    @Published internal(set) var externalShopTags: [String: [String]] = [:]
+    @Published internal(set) var isLoadingExternal = false
+    @Published internal(set) var isSyncing = false
+    @Published internal(set) var syncError: String?
+    @Published internal(set) var lastSyncedAt: Date?
 
-    @Published private(set) var communityReportsByShop: [String: [ShopReport]] = [:]
-    @Published private(set) var isLoadingReports = false
-    @Published private(set) var reportSyncError: String?
-    @Published private(set) var issueReportError: String?
+    @Published internal(set) var communityReportsByShop: [String: [ShopReport]] = [:]
+    @Published internal(set) var isLoadingReports = false
+    @Published internal(set) var reportSyncError: String?
+    @Published internal(set) var issueReportError: String?
 
-    @Published private(set) var photosByShop: [String: [ShopPhoto]] = [:]
-    @Published private(set) var photoFeed: [ShopPhoto] = []
-    @Published private(set) var isLoadingPhotos = false
-    @Published private(set) var photoError: String?
+    @Published internal(set) var photosByShop: [String: [ShopPhoto]] = [:]
+    @Published internal(set) var photoFeed: [ShopPhoto] = []
+    @Published internal(set) var isLoadingPhotos = false
+    @Published internal(set) var photoError: String?
 
-    @Published private(set) var photoLikeCounts: [String: Int] = [:]
-    @Published private(set) var likedPhotoIDs: Set<String> = []
-    @Published private(set) var photoComments: [String: [ShopPhotoComment]] = [:]
-    @Published private(set) var isLoadingComments = false
-    @Published private(set) var photoReports: [PhotoReport] = []
-    @Published private(set) var moderationPhotos: [String: ShopPhoto] = [:]
-    @Published private(set) var isModerating = false
+    @Published internal(set) var photoLikeCounts: [String: Int] = [:]
+    @Published internal(set) var likedPhotoIDs: Set<String> = []
+    @Published internal(set) var photoComments: [String: [ShopPhotoComment]] = [:]
+    @Published internal(set) var isLoadingComments = false
+    @Published internal(set) var photoReports: [PhotoReport] = []
+    @Published internal(set) var moderationPhotos: [String: ShopPhoto] = [:]
+    @Published internal(set) var isModerating = false
 
-    @Published private(set) var boards: [Board] = []
-    @Published private(set) var boardPhotos: [String: [ShopPhoto]] = [:]
-    @Published private(set) var pinterestConnected = false
-    @Published private(set) var boardsError: String?
-    @Published private(set) var isWorkingOnBoard = false
+    @Published internal(set) var boards: [Board] = []
+    @Published internal(set) var boardPhotos: [String: [ShopPhoto]] = [:]
+    @Published internal(set) var pinterestConnected = false
+    @Published internal(set) var boardsError: String?
+    @Published internal(set) var isWorkingOnBoard = false
 
-    @Published private(set) var editSuggestions: [ShopEditSuggestion] = []
-    @Published private(set) var isLoadingEditSuggestions = false
-    @Published private(set) var editSuggestionError: String?
+    @Published internal(set) var editSuggestions: [ShopEditSuggestion] = []
+    @Published internal(set) var isLoadingEditSuggestions = false
+    @Published internal(set) var editSuggestionError: String?
 
-    @Published private(set) var issueReports: [ShopIssueReport] = []
-    @Published private(set) var isLoadingIssueReports = false
-    @Published private(set) var issueReportsError: String?
+    @Published internal(set) var issueReports: [ShopIssueReport] = []
+    @Published internal(set) var isLoadingIssueReports = false
+    @Published internal(set) var issueReportsError: String?
 
-    @Published private(set) var wishlist: [WishlistItem] = []
-    @Published private(set) var wishlistMatches: [String: [WishlistItem]] = [:]
-    @Published private(set) var shoppingList: [ShoppingListItem] = []
-    @Published private(set) var priceEntries: [PriceEntry] = []
-    @Published private(set) var listsError: String?
-    @Published private(set) var isLoadingLists = false
+    @Published internal(set) var wishlist: [WishlistItem] = []
+    @Published internal(set) var wishlistMatches: [String: [WishlistItem]] = [:]
+    @Published internal(set) var shoppingList: [ShoppingListItem] = []
+    @Published internal(set) var priceEntries: [PriceEntry] = []
+    @Published internal(set) var listsError: String?
+    @Published internal(set) var isLoadingLists = false
 
-    @Published private(set) var filterMaxDistanceKm = 0
-    @Published private(set) var filterRequirePhone = false
-    @Published private(set) var filterRequireWebsite = false
-    @Published private(set) var filterOnlyCustom = false
-    @Published private(set) var filterOnlySaved = false
-    @Published private(set) var filterOnlyVisited = false
-    @Published private(set) var filterOnlyTrip = false
-    @Published private(set) var filterOpenNow = false
-    @Published private(set) var filterMinRating = 0
-    @Published private(set) var filterPriceTier: ShopPriceTier?
-    @Published private(set) var filterAmenities: [String] = []
-    @Published private(set) var sortOption: ShopSort = .distance
-    @Published private(set) var searchRadiusKm = 25
-    @Published private(set) var recentSearches: [String] = []
-    @Published private(set) var shopRatings: [String: Int] = [:]
-    @Published private(set) var shopAmenities: [String: [String]] = [:]
-    @Published private(set) var shopPriceTiers: [String: ShopPriceTier] = [:]
-    @Published private(set) var activity: [ActivityItem] = []
-    @Published private(set) var displayName: String = ""
+    @Published internal(set) var filterMaxDistanceKm = 0
+    @Published internal(set) var filterRequirePhone = false
+    @Published internal(set) var filterRequireWebsite = false
+    @Published internal(set) var filterOnlyCustom = false
+    @Published internal(set) var filterOnlySaved = false
+    @Published internal(set) var filterOnlyVisited = false
+    @Published internal(set) var filterOnlyTrip = false
+    @Published internal(set) var filterOpenNow = false
+    @Published internal(set) var filterMinRating = 0
+    @Published internal(set) var filterPriceTier: ShopPriceTier?
+    @Published internal(set) var filterAmenities: [String] = []
+    @Published internal(set) var sortOption: ShopSort = .distance
+    @Published internal(set) var searchRadiusKm = 25
+    @Published internal(set) var recentSearches: [String] = []
+    @Published internal(set) var shopRatings: [String: Int] = [:]
+    @Published internal(set) var shopAmenities: [String: [String]] = [:]
+    @Published internal(set) var shopPriceTiers: [String: ShopPriceTier] = [:]
+    @Published internal(set) var activity: [ActivityItem] = []
+    @Published internal(set) var displayName: String = ""
 
-    @Published private(set) var userLocation: CLLocation?
-    @Published private(set) var locationVersion = 0
-    @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
-    @Published private(set) var searchCenter: CLLocationCoordinate2D?
-    @Published private(set) var searchCenterLabel: String?
-    @Published private(set) var searchCenterVersion = 0
+    @Published internal(set) var userLocation: CLLocation?
+    @Published internal(set) var locationVersion = 0
+    @Published internal(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published internal(set) var searchCenter: CLLocationCoordinate2D?
+    @Published internal(set) var searchCenterLabel: String?
+    @Published internal(set) var searchCenterVersion = 0
 
-    @Published private(set) var isLoading = false
-    @Published private(set) var hasSearched = false
-    @Published private(set) var errorMessage: String?
+    @Published internal(set) var isLoading = false
+    @Published internal(set) var hasSearched = false
+    @Published internal(set) var errorMessage: String?
 
-    private let locationManager = CLLocationManager()
-    private var cancellables = Set<AnyCancellable>()
-    private var currentSearchID = UUID()
+    let locationManager = CLLocationManager()
+    var cancellables = Set<AnyCancellable>()
+    var currentSearchID = UUID()
 
-    private var reportsLoadedIDs: Set<String> = []
-    private var reportsFetchToken = UUID()
-    private var pendingReportWorkItems: [String: DispatchWorkItem] = [:]
-    private let deviceIDKey = "thrifttap.v5.deviceID"
+    var reportsLoadedIDs: Set<String> = []
+    var reportsFetchToken = UUID()
+    var pendingReportWorkItems: [String: DispatchWorkItem] = [:]
+    let deviceIDKey = "thrifttap.v5.deviceID"
 
-    private lazy var deviceID: String = {
+    lazy var deviceID: String = {
         if let existing = UserDefaults.standard.string(forKey: deviceIDKey), !existing.isEmpty {
             return existing
         }
@@ -159,23 +159,23 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         return id
     }()
 
-    private let savedKey = "thrifttap.v4.saved"
-    private let visitsKey = "thrifttap.v4.visits"
-    private let customKey = "thrifttap.v4.customShops"
-    private let tagsKey = "thrifttap.v4.shopTags"
-    private let taggedKey = "thrifttap.v4.taggedShops"
-    private let notesKey = "thrifttap.v4.shopNotes"
-    private let tripKey = "thrifttap.v4.trip"
-    private let tripCacheKey = "thrifttap.v4.tripCache"
-    private let settingsKey = "thrifttap.v4.settings"
-    private let recentSearchesKey = "thrifttap.v4.recentSearches"
-    private let ratingsKey = "thrifttap.v4.ratings"
-    private let amenitiesKey = "thrifttap.v4.amenities"
-    private let priceTiersKey = "thrifttap.v4.priceTiers"
-    private let activityKey = "thrifttap.v4.activity"
-    private let profileKey = "thrifttap.v4.profile"
+    let savedKey = "thrifttap.v4.saved"
+    let visitsKey = "thrifttap.v4.visits"
+    let customKey = "thrifttap.v4.customShops"
+    let tagsKey = "thrifttap.v4.shopTags"
+    let taggedKey = "thrifttap.v4.taggedShops"
+    let notesKey = "thrifttap.v4.shopNotes"
+    let tripKey = "thrifttap.v4.trip"
+    let tripCacheKey = "thrifttap.v4.tripCache"
+    let settingsKey = "thrifttap.v4.settings"
+    let recentSearchesKey = "thrifttap.v4.recentSearches"
+    let ratingsKey = "thrifttap.v4.ratings"
+    let amenitiesKey = "thrifttap.v4.amenities"
+    let priceTiersKey = "thrifttap.v4.priceTiers"
+    let activityKey = "thrifttap.v4.activity"
+    let profileKey = "thrifttap.v4.profile"
 
-    private let legacyKeys = [
+    let legacyKeys = [
         "thrifttap.saved",
         "thrifttap.checkins",
         "thrifttap.saved.shops.v2",
@@ -195,7 +195,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         "thrifttap.v4.categories"
     ]
 
-    private let distanceFormatter: MKDistanceFormatter = {
+    let distanceFormatter: MKDistanceFormatter = {
         let formatter = MKDistanceFormatter()
         formatter.unitStyle = .abbreviated
         return formatter
@@ -343,12 +343,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
-    private var externalCacheKey: String?
-    private var externalCacheDate: Date?
-    private var externalFetchInFlightKey: String?
-    private var externalRequestToken = UUID()
+    var externalCacheKey: String?
+    var externalCacheDate: Date?
+    var externalFetchInFlightKey: String?
+    var externalRequestToken = UUID()
 
-    private func fetchExternalShops(around coordinate: CLLocationCoordinate2D,
+    func fetchExternalShops(around coordinate: CLLocationCoordinate2D,
                                     radiusMeters: CLLocationDistance) {
         let latitude = (coordinate.latitude * 100).rounded() / 100
         let longitude = (coordinate.longitude * 100).rounded() / 100
@@ -805,7 +805,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
-    private func scheduleReportSubmit(for shop: Shop) {
+    func scheduleReportSubmit(for shop: Shop) {
         guard SupabaseService.shared.isConfigured else { return }
 
         pendingReportWorkItems[shop.id]?.cancel()
@@ -905,7 +905,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         return updated
     }
 
-    private func publishCustomShop(_ shop: Shop) {
+    func publishCustomShop(_ shop: Shop) {
         guard SupabaseService.shared.isConfigured else { return }
         Task { @MainActor [weak self] in
             do {
@@ -946,7 +946,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         refreshWishlistMatches()
     }
 
-    private func replaceShopReferences(id: String, with shop: Shop) {
+    func replaceShopReferences(id: String, with shop: Shop) {
         if let index = savedShops.firstIndex(where: { $0.id == id }) {
             savedShops[index] = shop
             persistSavedShops()
@@ -1017,7 +1017,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
-    private func photoFailureMessage(_ error: Error) -> String {
+    func photoFailureMessage(_ error: Error) -> String {
         let text = error.localizedDescription.lowercased()
         if text.contains("jwt") || text.contains("access denied") || text.contains("unauthorized") {
             return "Your session expired. Sign in again and try once more."
@@ -1973,17 +1973,17 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         wishlistMatches = matches
     }
 
-    private var allKnownShops: [Shop] {
+    var allKnownShops: [Shop] {
         var seen = Set<String>()
         return (customShops + communityShops + externalShops + shops + taggedShops + savedShops + visits.map(\.shop))
             .filter { seen.insert($0.id).inserted }
     }
 
-    private func effectiveTagIDs(forShopID id: String) -> Set<String> {
+    func effectiveTagIDs(forShopID id: String) -> Set<String> {
         Set(shopTags[id] ?? []).union(externalShopTags[id] ?? [])
     }
 
-    private func effectiveTagIDs(for shop: Shop) -> [String] {
+    func effectiveTagIDs(for shop: Shop) -> [String] {
         Array(effectiveTagIDs(forShopID: shop.id))
     }
 
@@ -2094,7 +2094,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistProfile()
     }
 
-    private func recordActivity(_ kind: ActivityKind, shop: Shop, detail: String?) {
+    func recordActivity(_ kind: ActivityKind, shop: Shop, detail: String?) {
         let item = ActivityItem(id: UUID().uuidString,
                                 kind: kind,
                                 shopID: shop.id,
@@ -2199,7 +2199,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         tripShopIDs.contains(shop.id)
     }
 
-    private func cacheTripShop(_ shop: Shop) {
+    func cacheTripShop(_ shop: Shop) {
         guard !tripShopCache.contains(where: { $0.id == shop.id }) else { return }
         tripShopCache.append(shop)
     }
@@ -2494,7 +2494,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         searchNearby()
     }
 
-    private var allKeys: [String] {
+    var allKeys: [String] {
         [
             savedKey, visitsKey, customKey, tagsKey, taggedKey,
             notesKey, tripKey, tripCacheKey, settingsKey, recentSearchesKey,
@@ -2504,7 +2504,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     // MARK: - Persistence
 
-    private func loadPersistedState() {
+    func loadPersistedState() {
         let decoder = JSONDecoder()
 
         if let data = UserDefaults.standard.data(forKey: savedKey),
@@ -2588,7 +2588,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
     }
 
-    private func persistAll() {
+    func persistAll() {
         persistSavedShops()
         persistVisits()
         persistCustomShops()
@@ -2605,77 +2605,77 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistSettings()
     }
 
-    private func persistSavedShops() {
+    func persistSavedShops() {
         guard let data = try? JSONEncoder().encode(savedShops) else { return }
         UserDefaults.standard.set(data, forKey: savedKey)
     }
 
-    private func persistVisits() {
+    func persistVisits() {
         guard let data = try? JSONEncoder().encode(visits) else { return }
         UserDefaults.standard.set(data, forKey: visitsKey)
     }
 
-    private func persistCustomShops() {
+    func persistCustomShops() {
         guard let data = try? JSONEncoder().encode(customShops) else { return }
         UserDefaults.standard.set(data, forKey: customKey)
     }
 
-    private func persistShopTags() {
+    func persistShopTags() {
         guard let data = try? JSONEncoder().encode(shopTags) else { return }
         UserDefaults.standard.set(data, forKey: tagsKey)
     }
 
-    private func persistTaggedShops() {
+    func persistTaggedShops() {
         guard let data = try? JSONEncoder().encode(taggedShops) else { return }
         UserDefaults.standard.set(data, forKey: taggedKey)
     }
 
-    private func persistNotes() {
+    func persistNotes() {
         guard let data = try? JSONEncoder().encode(shopNotes) else { return }
         UserDefaults.standard.set(data, forKey: notesKey)
     }
 
-    private func persistTrip() {
+    func persistTrip() {
         guard let data = try? JSONEncoder().encode(tripShopIDs) else { return }
         UserDefaults.standard.set(data, forKey: tripKey)
     }
 
-    private func persistTripCache() {
+    func persistTripCache() {
         guard let data = try? JSONEncoder().encode(tripShopCache) else { return }
         UserDefaults.standard.set(data, forKey: tripCacheKey)
     }
 
-    private func persistRecentSearches() {
+    func persistRecentSearches() {
         guard let data = try? JSONEncoder().encode(recentSearches) else { return }
         UserDefaults.standard.set(data, forKey: recentSearchesKey)
     }
 
-    private func persistRatings() {
+    func persistRatings() {
         guard let data = try? JSONEncoder().encode(shopRatings) else { return }
         UserDefaults.standard.set(data, forKey: ratingsKey)
     }
 
-    private func persistAmenities() {
+    func persistAmenities() {
         guard let data = try? JSONEncoder().encode(shopAmenities) else { return }
         UserDefaults.standard.set(data, forKey: amenitiesKey)
     }
 
-    private func persistPriceTiers() {
+    func persistPriceTiers() {
         guard let data = try? JSONEncoder().encode(shopPriceTiers) else { return }
         UserDefaults.standard.set(data, forKey: priceTiersKey)
     }
 
-    private func persistActivity() {
+    func persistActivity() {
         guard let data = try? JSONEncoder().encode(activity) else { return }
         UserDefaults.standard.set(data, forKey: activityKey)
     }
 
-    private func persistProfile() {
+    func persistProfile() {
         guard let data = try? JSONEncoder().encode(displayName) else { return }
         UserDefaults.standard.set(data, forKey: profileKey)
     }
 
-    private func persistSettings() {
+    func persistSettings() {
         var settings = StoredSettings()
         settings.searchRadiusKm = searchRadiusKm
         settings.filterMaxDistanceKm = filterMaxDistanceKm

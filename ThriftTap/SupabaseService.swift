@@ -75,7 +75,7 @@ final class SupabaseService: @unchecked Sendable {
                       ])
     }
 
-    private func get<T: Decodable & Sendable>(_ path: String,
+    func get<T: Decodable & Sendable>(_ path: String,
                                               queryItems: [URLQueryItem],
                                               token: String? = nil) async throws -> T {
         var request = try makeRequest(path: path, queryItems: queryItems, token: token)
@@ -86,7 +86,7 @@ final class SupabaseService: @unchecked Sendable {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    private func makeRequest(path: String,
+    func makeRequest(path: String,
                              queryItems: [URLQueryItem],
                              token: String? = nil) throws -> URLRequest {
         guard isConfigured else { throw SupabaseError.notConfigured }
@@ -111,7 +111,7 @@ final class SupabaseService: @unchecked Sendable {
 
     /// Returns a usable access token, refreshing it first when it is close to
     /// expiry. Throws `.notSignedIn` when there is no session at all.
-    private func authorizedToken() async throws -> String {
+    func authorizedToken() async throws -> String {
         if let stored = AuthTokenStore.shared.accessToken {
             if let expiresAt = AuthTokenStore.shared.expiresAt,
                Date().addingTimeInterval(60) >= expiresAt {
@@ -129,7 +129,7 @@ final class SupabaseService: @unchecked Sendable {
         return refreshed.tokens.accessToken
     }
 
-    private func validate(response: URLResponse, data: Data) throws {
+    func validate(response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
             let message = String(data: data, encoding: .utf8) ?? "Unknown error"
@@ -365,7 +365,7 @@ final class SupabaseService: @unchecked Sendable {
         try? await deleteStorageObject(path: photo.storagePath, token: token)
     }
 
-    private func deleteStorageObject(path: String, token: String) async throws {
+    func deleteStorageObject(path: String, token: String) async throws {
         guard let url = URL(
             string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(path)"
         ) else {
@@ -717,7 +717,7 @@ final class SupabaseService: @unchecked Sendable {
         let _: PinterestDisconnectResponse = try await callFunction("pinterest-disconnect")
     }
 
-    private func callFunction<T: Decodable>(_ name: String,
+    func callFunction<T: Decodable>(_ name: String,
                                             body: [String: Any]? = nil) async throws -> T {
         guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/\(name)") else {
             throw SupabaseError.invalidURL
@@ -781,7 +781,7 @@ final class SupabaseService: @unchecked Sendable {
         try await reviewEditSuggestion(id: suggestion.id, status: "rejected")
     }
 
-    private func reviewEditSuggestion(id: String, status: String) async throws {
+    func reviewEditSuggestion(id: String, status: String) async throws {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
 
@@ -1130,7 +1130,7 @@ final class SupabaseService: @unchecked Sendable {
         try await deleteRow(path: "rest/v1/price_entries", id: id)
     }
 
-    private func patchRows(path: String,
+    func patchRows(path: String,
                            id: String,
                            body: [String: Any]) async throws {
         let token = try await authorizedToken()
@@ -1148,7 +1148,7 @@ final class SupabaseService: @unchecked Sendable {
         try validate(response: response, data: data)
     }
 
-    private func deleteRow(path: String, id: String) async throws {
+    func deleteRow(path: String, id: String) async throws {
         let token = try await authorizedToken()
         var request = try makeRequest(
             path: path,
@@ -1430,7 +1430,7 @@ extension PhotoReport {
     }
 }
 
-private enum SupabaseTimestamp {
+enum SupabaseTimestamp {
     static func parseOptional(_ value: String) -> Date? {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
