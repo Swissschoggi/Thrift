@@ -160,23 +160,6 @@ final class SupabaseService: @unchecked Sendable {
         return try await get("rest/v1/profiles", queryItems: items, token: token)
     }
 
-    func fetchFollowingIDs() async throws -> [String] {
-        guard let userID = AuthTokenStore.shared.userID else {
-            throw SupabaseError.notSignedIn
-        }
-
-        let token = try await authorizedToken()
-        let rows: [RemoteFollow] = try await get(
-            "rest/v1/follows",
-            queryItems: [
-                URLQueryItem(name: "select", value: "following_id"),
-                URLQueryItem(name: "follower_id", value: "eq.\(userID.uuidString.lowercased())")
-            ],
-            token: token
-        )
-        return rows.map(\.followingID)
-    }
-
     func fetchProfiles(ids: [String]) async throws -> [ProfileSummary] {
         let unique = Array(Set(ids)).filter { !$0.isEmpty }
         guard !unique.isEmpty else { return [] }
@@ -201,40 +184,6 @@ final class SupabaseService: @unchecked Sendable {
         }
 
         return profiles
-    }
-
-    func follow(userID: String) async throws {
-        let token = try await authorizedToken()
-        var request = try makeRequest(path: "rest/v1/follows",
-                                      queryItems: [],
-                                      token: token)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
-        request.httpBody = try JSONEncoder().encode(NewFollow(followingID: userID))
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response, data: data)
-    }
-
-    func unfollow(userID: String) async throws {
-        guard let currentUserID = AuthTokenStore.shared.userID else {
-            throw SupabaseError.notSignedIn
-        }
-
-        let token = try await authorizedToken()
-        var request = try makeRequest(
-            path: "rest/v1/follows",
-            queryItems: [
-                URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString.lowercased())"),
-                URLQueryItem(name: "following_id", value: "eq.\(userID.lowercased())")
-            ],
-            token: token
-        )
-        request.httpMethod = "DELETE"
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response, data: data)
     }
 
     // MARK: - Admin analytics
@@ -757,16 +706,6 @@ private struct NewWishlistItem: Encodable {
         case referenceURL = "reference_url"
         case referencePageURL = "reference_page_url"
     }
-}
-
-private struct RemoteFollow: Codable, Sendable {
-    let followingID: String
-    enum CodingKeys: String, CodingKey { case followingID = "following_id" }
-}
-
-private struct NewFollow: Encodable {
-    let followingID: String
-    enum CodingKeys: String, CodingKey { case followingID = "following_id" }
 }
 
 private struct NewShoppingItem: Encodable {
