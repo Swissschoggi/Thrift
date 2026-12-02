@@ -13,6 +13,7 @@ struct PassportView: View {
     @State private var showingBoards = false
     @State private var showingPhotoFeed = false
     @State private var showingFriends = false
+    @State private var showingSpendSummary = false
     @State private var showingSettings = false
     @State private var nameDraft = ""
 
@@ -124,6 +125,9 @@ struct PassportView: View {
             .sheet(isPresented: $showingFriends) {
                 FriendsView()
             }
+            .sheet(isPresented: $showingSpendSummary) {
+                SpendSummaryView()
+            }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
             }
@@ -170,6 +174,7 @@ struct PassportView: View {
                 libraryTile("Boards", icon: "rectangle.stack.fill") { showingBoards = true }
                 libraryTile("Photo Feed", icon: "photo.on.rectangle.angled") { showingPhotoFeed = true }
                 libraryTile("Friends", icon: "person.2.fill") { showingFriends = true }
+                libraryTile("Spending", icon: "dollarsign.circle.fill") { showingSpendSummary = true }
             }
         }
     }
