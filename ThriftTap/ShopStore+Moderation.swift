@@ -1,0 +1,110 @@
+import Foundation
+
+extension ShopStore {
+    // MARK: - Edit suggestions
+
+    @MainActor
+    func submitEditSuggestion(shop: Shop,
+                              payload: SuggestedShopPayload,
+                              note: String?) async -> Bool {
+        do {
+            try await SupabaseService.shared.submitEditSuggestion(
+                shop: shop,
+                payload: payload,
+                note: note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            editSuggestionError = nil
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func loadEditSuggestions() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isLoadingEditSuggestions = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchEditSuggestions()
+            editSuggestions = remote.map { ShopEditSuggestion(remote: $0) }
+            editSuggestionError = nil
+        } catch {
+            editSuggestionError = error.localizedDescription
+        }
+
+        isLoadingEditSuggestions = false
+    }
+
+    @MainActor
+    func approveEditSuggestion(_ suggestion: ShopEditSuggestion) async -> Bool {
+        do {
+            try await SupabaseService.shared.approveEditSuggestion(suggestion)
+            editSuggestions.removeAll { $0.id == suggestion.id }
+            editSuggestionError = nil
+            syncCommunity()
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func rejectEditSuggestion(_ suggestion: ShopEditSuggestion) async -> Bool {
+        do {
+            try await SupabaseService.shared.rejectEditSuggestion(suggestion)
+            editSuggestions.removeAll { $0.id == suggestion.id }
+            editSuggestionError = nil
+            return true
+        } catch {
+            editSuggestionError = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: - Issue reports
+
+    @MainActor
+    func loadIssueReports() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isLoadingIssueReports = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchIssueReports()
+            issueReports = remote.map { ShopIssueReport(remote: $0) }
+            issueReportsError = nil
+        } catch {
+            issueReportsError = error.localizedDescription
+        }
+
+        isLoadingIssueReports = false
+    }
+
+    @MainActor
+    func resolveIssueReport(_ report: ShopIssueReport) async -> Bool {
+        do {
+            try await SupabaseService.shared.reviewIssueReport(id: report.id, status: "resolved")
+            issueReports.removeAll { $0.id == report.id }
+            issueReportsError = nil
+            return true
+        } catch {
+            issueReportsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func dismissIssueReport(_ report: ShopIssueReport) async -> Bool {
+        do {
+            try await SupabaseService.shared.reviewIssueReport(id: report.id, status: "dismissed")
+            issueReports.removeAll { $0.id == report.id }
+            issueReportsError = nil
+            return true
+        } catch {
+            issueReportsError = error.localizedDescription
+            return false
+        }
+    }
+}

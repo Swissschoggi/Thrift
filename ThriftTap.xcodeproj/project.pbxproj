@@ -51,6 +51,18 @@
 		C2A2B3D4E5F60718293A4B07 /* SupabaseService+Friends.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B07 /* SupabaseService+Friends.swift */; };
 		C2A2B3D4E5F60718293A4B08 /* SupabaseService+Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B08 /* SupabaseService+Analytics.swift */; };
 		C2A2B3D4E5F60718293A4B09 /* SupabaseService+Lists.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B09 /* SupabaseService+Lists.swift */; };
+		C3A2B3D4E5F60718293A4B01 /* ShopStore+LocationSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B01 /* ShopStore+LocationSearch.swift */; };
+		C3A2B3D4E5F60718293A4B02 /* ShopStore+Filters.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B02 /* ShopStore+Filters.swift */; };
+		C3A2B3D4E5F60718293A4B03 /* ShopStore+Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */; };
+		C3A2B3D4E5F60718293A4B04 /* ShopStore+ShopsAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */; };
+		C3A2B3D4E5F60718293A4B05 /* ShopStore+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */; };
+		C3A2B3D4E5F60718293A4B06 /* ShopStore+Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */; };
+		C3A2B3D4E5F60718293A4B07 /* ShopStore+BoardsPinterest.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */; };
+		C3A2B3D4E5F60718293A4B08 /* ShopStore+Moderation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */; };
+		C3A2B3D4E5F60718293A4B09 /* ShopStore+Lists.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */; };
+		C3A2B3D4E5F60718293A4B10 /* ShopStore+Trips.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B10 /* ShopStore+Trips.swift */; };
+		C3A2B3D4E5F60718293A4B11 /* ShopStore+ProgressActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B11 /* ShopStore+ProgressActivity.swift */; };
+		C3A2B3D4E5F60718293A4B12 /* ShopStore+PersistenceBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B12 /* ShopStore+PersistenceBackup.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -101,6 +113,18 @@
 		D2A2B3C4D5E6F708192A3B07 /* SupabaseService+Friends.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Friends.swift; sourceTree = "<group>"; };
 		D2A2B3C4D5E6F708192A3B08 /* SupabaseService+Analytics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Analytics.swift; sourceTree = "<group>"; };
 		D2A2B3C4D5E6F708192A3B09 /* SupabaseService+Lists.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Lists.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B01 /* ShopStore+LocationSearch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+LocationSearch.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B02 /* ShopStore+Filters.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Filters.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Sync.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+ShopsAttributes.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Library.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Photos.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+BoardsPinterest.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Moderation.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Lists.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B10 /* ShopStore+Trips.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+Trips.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B11 /* ShopStore+ProgressActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+ProgressActivity.swift; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B12 /* ShopStore+PersistenceBackup.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore+PersistenceBackup.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -178,6 +202,18 @@
 				D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */,
 				D1A2B3C4D5E6F708192A3B0F /* AdminDashboardView.swift */,
 				D1A2B3C4D5E6F708192A3B10 /* SpendSummaryView.swift */,
+				D3A2B3C4D5E6F708192A3B01 /* ShopStore+LocationSearch.swift */,
+				D3A2B3C4D5E6F708192A3B02 /* ShopStore+Filters.swift */,
+				D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */,
+				D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */,
+				D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */,
+				D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */,
+				D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */,
+				D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */,
+				D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */,
+				D3A2B3C4D5E6F708192A3B10 /* ShopStore+Trips.swift */,
+				D3A2B3C4D5E6F708192A3B11 /* ShopStore+ProgressActivity.swift */,
+				D3A2B3C4D5E6F708192A3B12 /* ShopStore+PersistenceBackup.swift */,
 				D2A2B3C4D5E6F708192A3B09 /* SupabaseService+Lists.swift */,
 				D2A2B3C4D5E6F708192A3B08 /* SupabaseService+Analytics.swift */,
 				D2A2B3C4D5E6F708192A3B07 /* SupabaseService+Friends.swift */,
@@ -297,6 +333,18 @@
 				C1A2B3D4E5F60718293A4B0B /* EditSuggestions.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0D /* AdminDashboardView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0E /* SpendSummaryView.swift in Sources */,
+				C3A2B3D4E5F60718293A4B01 /* ShopStore+LocationSearch.swift in Sources */,
+				C3A2B3D4E5F60718293A4B02 /* ShopStore+Filters.swift in Sources */,
+				C3A2B3D4E5F60718293A4B03 /* ShopStore+Sync.swift in Sources */,
+				C3A2B3D4E5F60718293A4B04 /* ShopStore+ShopsAttributes.swift in Sources */,
+				C3A2B3D4E5F60718293A4B05 /* ShopStore+Library.swift in Sources */,
+				C3A2B3D4E5F60718293A4B06 /* ShopStore+Photos.swift in Sources */,
+				C3A2B3D4E5F60718293A4B07 /* ShopStore+BoardsPinterest.swift in Sources */,
+				C3A2B3D4E5F60718293A4B08 /* ShopStore+Moderation.swift in Sources */,
+				C3A2B3D4E5F60718293A4B09 /* ShopStore+Lists.swift in Sources */,
+				C3A2B3D4E5F60718293A4B10 /* ShopStore+Trips.swift in Sources */,
+				C3A2B3D4E5F60718293A4B11 /* ShopStore+ProgressActivity.swift in Sources */,
+				C3A2B3D4E5F60718293A4B12 /* ShopStore+PersistenceBackup.swift in Sources */,
 				C2A2B3D4E5F60718293A4B09 /* SupabaseService+Lists.swift in Sources */,
 				C2A2B3D4E5F60718293A4B08 /* SupabaseService+Analytics.swift in Sources */,
 				C2A2B3D4E5F60718293A4B07 /* SupabaseService+Friends.swift in Sources */,
