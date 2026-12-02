@@ -152,11 +152,6 @@ extension ShopStore {
         }
     }
 
-    var externalCacheKey: String?
-    var externalCacheDate: Date?
-    var externalFetchInFlightKey: String?
-    var externalRequestToken = UUID()
-
     func fetchExternalShops(around coordinate: CLLocationCoordinate2D,
                                     radiusMeters: CLLocationDistance) {
         let latitude = (coordinate.latitude * 100).rounded() / 100

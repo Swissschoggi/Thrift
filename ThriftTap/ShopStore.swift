@@ -101,6 +101,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     var cancellables = Set<AnyCancellable>()
     var currentSearchID = UUID()
 
+    var externalCacheKey: String?
+    var externalCacheDate: Date?
+    var externalFetchInFlightKey: String?
+    var externalRequestToken = UUID()
+
     var reportsLoadedIDs: Set<String> = []
     var reportsFetchToken = UUID()
     var pendingReportWorkItems: [String: DispatchWorkItem] = [:]
