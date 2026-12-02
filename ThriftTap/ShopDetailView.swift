@@ -334,52 +334,59 @@ struct ShopDetailView: View {
         }
     }
 
+    @ViewBuilder
     private var consensusSection: some View {
-        TTCard {
-            VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                TTSectionHeader(title: "What people report")
-                Spacer()
-                if store.isLoadingReports {
-                    ProgressView()
-                        .controlSize(.small)
-                } else if consensus.reportCount > 0 {
-                    Text("\(consensus.reportCount) report\(consensus.reportCount == 1 ? "" : "s")")
-                        .font(.caption)
-                        .foregroundStyle(TTTheme.subtleInk)
-                }
-            }
+        if consensus.reportCount > 0 {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        TTSectionHeader(title: "What people report")
+                        Spacer()
+                        if store.isLoadingReports {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text("\(consensus.reportCount) report\(consensus.reportCount == 1 ? "" : "s")")
+                                .font(.caption)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+                    }
 
-            if consensus.reportCount == 0 {
-                Text("No community reports yet. Your rating, price, categories, and amenities help the next thrifter.")
-                    .font(.subheadline)
-                    .foregroundStyle(TTTheme.subtleInk)
-            } else {
-                if let average = consensus.ratingAverage {
-                    consensusRow(title: "Rating",
-                                 value: String(format: "%.1f / 5", average),
-                                 confidence: consensus.ratingConfidence,
-                                 detail: "\(consensus.ratingCount) rating\(consensus.ratingCount == 1 ? "" : "s")")
+                    if let average = consensus.ratingAverage {
+                        consensusRow(title: "Rating",
+                                     value: String(format: "%.1f / 5", average),
+                                     confidence: consensus.ratingConfidence,
+                                     detail: "\(consensus.ratingCount) rating\(consensus.ratingCount == 1 ? "" : "s")")
+                    }
+
+                    if let tier = consensus.dominantPriceTier {
+                        let confidence = Int((consensus.priceConfidence * 100).rounded())
+                        consensusRow(title: "Price",
+                                     value: "\(tier.symbol) · \(confidence)% of reports",
+                                     confidence: consensus.priceConfidence,
+                                     detail: "\(tier.rawValue) · \(consensus.priceCount) price report\(consensus.priceCount == 1 ? "" : "s")")
+                    }
+
+                    let topCategories = consensus.topCategories
+                        .filter { $0.confidence > 0.4 }
+                        .prefix(4)
+                    if !topCategories.isEmpty {
+                        consensusChips(title: "Categories",
+                                       items: topCategories.map {
+                                           (name: categoryName($0.id), confidence: $0.confidence)
+                                       })
+                    }
+
+                    let topAmenities = consensus.topAmenities
+                        .filter { $0.confidence > 0.4 }
+                        .prefix(4)
+                    if !topAmenities.isEmpty {
+                        consensusChips(title: "Amenities",
+                                       items: topAmenities.map {
+                                           (name: amenityName($0.id), confidence: $0.confidence)
+                                       })
+                    }
                 }
-                if let tier = consensus.dominantPriceTier {
-                    consensusRow(title: "Price",
-                                 value: "\(tier.symbol) \(tier.rawValue)",
-                                 confidence: consensus.priceConfidence,
-                                 detail: "\(consensus.priceCount) price report\(consensus.priceCount == 1 ? "" : "s")")
-                }
-                if !consensus.topCategories.isEmpty {
-                    consensusChips(title: "Categories",
-                                   items: consensus.topCategories.prefix(4).map {
-                                       (name: categoryName($0.id), confidence: $0.confidence)
-                                   })
-                }
-                if !consensus.topAmenities.isEmpty {
-                    consensusChips(title: "Amenities",
-                                   items: consensus.topAmenities.prefix(4).map {
-                                       (name: amenityName($0.id), confidence: $0.confidence)
-                                   })
-                }
-            }
             }
         }
     }
