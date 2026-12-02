@@ -242,7 +242,8 @@ enum TripPlanner {
     }
 
     private static let categoryQueries: [String: [String]] = [
-        "clothing": ["clothing thrift store", "second hand clothes"],
+        "menswear": ["mens thrift store", "mens second hand clothing"],
+        "womenswear": ["womens thrift store", "womens second hand clothing"],
         "vintage": ["vintage store", "second hand store"],
         "furniture": ["thrift furniture store", "used furniture"],
         "home": ["thrift home goods", "used home decor"],
@@ -286,7 +287,8 @@ enum TripPlanner {
     }
 
     private static let categoryKeywords: [String: [String]] = [
-        "clothing": ["clothing", "clothes", "apparel", "wear", "outfit"],
+        "menswear": ["men's", "mens", "menswear", "men "],
+        "womenswear": ["women's", "womens", "womenswear", "women "],
         "vintage": ["vintage", "retro", "second hand", "secondhand", "thrift"],
         "furniture": ["furniture", "sofa", "chair", "desk", "table"],
         "home": ["home", "houseware", "kitchen", "decor"],

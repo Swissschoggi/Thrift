@@ -619,6 +619,7 @@ struct AccountView: View {
     @State private var showingDeleteAccount = false
     @State private var showingModeration = false
     @State private var showingEditSuggestions = false
+    @State private var showingIssueReports = false
     @State private var nameDraft = ""
     @State private var errorMessage: String?
 
@@ -672,6 +673,9 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showingEditSuggestions) {
                 EditSuggestionsView()
+            }
+            .sheet(isPresented: $showingIssueReports) {
+                IssueReportsView()
             }
             .sheet(isPresented: $showingDeleteAccount) {
                 DeleteAccountView {
@@ -750,6 +754,14 @@ struct AccountView: View {
                     showingEditSuggestions = true
                 } label: {
                     Label("Edit Suggestions", systemImage: "pencil.and.list.clipboard")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+
+                Button {
+                    showingIssueReports = true
+                } label: {
+                    Label("Shop Reports", systemImage: "exclamationmark.bubble")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(TTSecondaryButtonStyle())

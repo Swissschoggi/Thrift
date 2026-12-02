@@ -96,52 +96,6 @@ struct MapScreen: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            showingFilters = true
-                        } label: {
-                            Label(store.activeFilterCount > 0 ? "Filters (\(store.activeFilterCount))" : "Filters",
-                                  systemImage: "line.3.horizontal.decrease.circle")
-                        }
-                        Button {
-                            showingTrip = true
-                        } label: {
-                            Label(store.tripShopIDs.isEmpty ? "My Trip" : "My Trip (\(store.tripShopIDs.count))",
-                                  systemImage: "map")
-                        }
-                        Button {
-                            showingTripGenerator = true
-                        } label: {
-                            Label("Generate a Trip", systemImage: "wand.and.stars")
-                        }
-                        Button {
-                            showingPhotoFeed = true
-                        } label: {
-                            Label("Photo Feed", systemImage: "photo.on.rectangle.angled")
-                        }
-                        Button {
-                            showingBoards = true
-                        } label: {
-                            Label("Boards", systemImage: "rectangle.stack")
-                        }
-                        Button {
-                            showingLists = true
-                        } label: {
-                            Label("Wishlist & Lists", systemImage: "checklist")
-                        }
-                        Button {
-                            showingAccount = true
-                        } label: {
-                            Label(session.isLoggedIn ? "Account" : "Sign In",
-                                  systemImage: "person.crop.circle")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                }
-            }
             .sheet(item: $selectedShop) { shop in
                 ShopDetailView(shop: shop)
                     .presentationDetents([.medium, .large])

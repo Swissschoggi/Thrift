@@ -310,3 +310,111 @@ struct EditSuggestionsView: View {
         }
     }
 }
+
+struct IssueReportsView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedShop: Shop?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if store.isLoadingIssueReports && store.issueReports.isEmpty {
+                        TTLoadingView(message: "Loading shop reports…")
+                            .frame(height: 300)
+                    } else if store.issueReports.isEmpty {
+                        TTEmptyState(icon: "checkmark.bubble",
+                                     title: "No pending shop reports",
+                                     message: "Reports about closed shops, wrong addresses, or bad hours will appear here.")
+                            .padding(.top, 24)
+                    } else {
+                        ForEach(store.issueReports) { report in
+                            reportCard(report)
+                        }
+                    }
+
+                    if let error = store.issueReportsError {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Shop Reports")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .task {
+                await store.loadIssueReports()
+            }
+            .sheet(item: $selectedShop) { shop in
+                ShopDetailView(shop: shop)
+            }
+        }
+    }
+
+    private func reportCard(_ report: ShopIssueReport) -> some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(report.shopName ?? "Shop report")
+                            .font(.headline)
+                            .foregroundStyle(TTTheme.ink)
+                        Text(report.createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+                    Spacer()
+                    Text(report.reason)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(TTTheme.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(TTTheme.accentSoft, in: Capsule())
+                }
+
+                if let note = report.note, !note.isEmpty {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(TTTheme.ink)
+                }
+
+                HStack(spacing: 8) {
+                    if let shop = store.shop(withID: report.shopID) {
+                        Button {
+                            selectedShop = shop
+                        } label: {
+                            Label("View Shop", systemImage: "mappin.circle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(TTSecondaryButtonStyle())
+                    }
+
+                    Button(role: .destructive) {
+                        Task { _ = await store.dismissIssueReport(report) }
+                    } label: {
+                        Label("Dismiss", systemImage: "xmark")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
+
+                    Button {
+                        Task { _ = await store.resolveIssueReport(report) }
+                    } label: {
+                        Label("Resolve", systemImage: "checkmark")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                }
+            }
+        }
+    }
+}

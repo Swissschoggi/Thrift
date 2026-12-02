@@ -235,13 +235,23 @@ struct ListsView: View {
             LazyVStack(spacing: 10) {
                 shoppingTotal
 
-                Button {
-                    showingPurchaseAdd = true
-                } label: {
-                    Label("Log a Purchase", systemImage: "dollarsign.circle")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    Button {
+                        showingShoppingAdd = true
+                    } label: {
+                        Label("Planned Item", systemImage: "cart.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
+
+                    Button {
+                        showingPurchaseAdd = true
+                    } label: {
+                        Label("Log Purchase", systemImage: "dollarsign.circle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
                 }
-                .buttonStyle(TTSecondaryButtonStyle())
 
                 if store.shoppingList.isEmpty {
                     TTEmptyState(icon: "cart",
@@ -452,7 +462,7 @@ struct ListsView: View {
     private func addTapped() {
         switch tab {
         case .wishlist: showingWishlistAdd = true
-        case .shopping: showingShoppingAdd = true
+        case .shopping: showingPurchaseAdd = true
         case .prices: showingPriceAdd = true
         }
     }
@@ -652,6 +662,34 @@ private enum WishlistReferenceResolver {
         }
 
         return nil
+    }
+}
+
+private struct ShopSelector: View {
+    @EnvironmentObject private var store: ShopStore
+    @Binding var selectedShopID: String?
+    var title: String = "Shop (optional)"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(title, selection: $selectedShopID) {
+                Text("None").tag(String?.none)
+                ForEach(store.selectableShops) { shop in
+                    Text(shop.name).tag(Optional(shop.id))
+                }
+            }
+            .pickerStyle(.menu)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(TTTheme.canvas.opacity(0.65),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            if store.selectableShops.isEmpty {
+                Text("Search for shops first, then pick one here.")
+                    .font(.caption2)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+        }
     }
 }
 
@@ -868,7 +906,7 @@ private struct LogPurchaseView: View {
     @State private var title = ""
     @State private var quantity = 1
     @State private var amount = ""
-    @State private var shopName = ""
+    @State private var selectedShopID: String?
     @State private var note = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -911,11 +949,7 @@ private struct LogPurchaseView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    TextField("Shop (optional)", text: $shopName)
-                        .textInputAutocapitalization(.words)
-                        .padding(12)
-                        .background(TTTheme.canvas.opacity(0.65),
-                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    ShopSelector(selectedShopID: $selectedShopID)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
@@ -941,11 +975,12 @@ private struct LogPurchaseView: View {
         guard let parsedAmount else { return }
         isSaving = true
 
+        let selectedShop = store.selectableShops.first { $0.id == selectedShopID }
         let success = await store.addShoppingPurchase(
             title: title,
             quantity: quantity,
             amount: parsedAmount,
-            shopName: shopName,
+            shopName: selectedShop?.name,
             note: note,
             currency: Locale.current.currency?.identifier ?? "USD"
         )
@@ -967,7 +1002,7 @@ private struct LogSpendView: View {
     let item: ShoppingListItem
 
     @State private var amount: String
-    @State private var shopName: String
+    @State private var selectedShopID: String?
     @State private var note: String
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -975,7 +1010,7 @@ private struct LogSpendView: View {
     init(item: ShoppingListItem) {
         self.item = item
         _amount = State(initialValue: item.actualPrice.map { String(format: "%.2f", $0) } ?? "")
-        _shopName = State(initialValue: item.shopName ?? "")
+        _selectedShopID = State(initialValue: nil)
         _note = State(initialValue: item.purchaseNote ?? "")
     }
 
@@ -1000,11 +1035,7 @@ private struct LogSpendView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    TextField("Shop (optional)", text: $shopName)
-                        .textInputAutocapitalization(.words)
-                        .padding(12)
-                        .background(TTTheme.canvas.opacity(0.65),
-                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    ShopSelector(selectedShopID: $selectedShopID)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
@@ -1020,6 +1051,11 @@ private struct LogSpendView: View {
                     .foregroundStyle(.red)
             }
         }
+        .onAppear {
+            if selectedShopID == nil, let name = item.shopName {
+                selectedShopID = store.selectableShops.first { $0.name == name }?.id
+            }
+        }
     }
 
     private var parsedAmount: Double? {
@@ -1029,10 +1065,12 @@ private struct LogSpendView: View {
     private func save() async {
         guard let parsedAmount else { return }
         isSaving = true
+
+        let selectedShop = store.selectableShops.first { $0.id == selectedShopID }
         let success = await store.recordShoppingSpend(
             item,
             amount: parsedAmount,
-            shopName: shopName,
+            shopName: selectedShop?.name ?? item.shopName,
             note: note
         )
         isSaving = false
@@ -1309,7 +1347,7 @@ struct AddPriceEntryView: View {
 
     let shop: Shop?
 
-    @State private var shopName = ""
+    @State private var selectedShopID: String?
     @State private var itemName = ""
     @State private var price = ""
     @State private var note = ""
@@ -1319,7 +1357,7 @@ struct AddPriceEntryView: View {
 
     init(shop: Shop? = nil) {
         self.shop = shop
-        _shopName = State(initialValue: shop?.name ?? "")
+        _selectedShopID = State(initialValue: shop?.id)
     }
 
     var body: some View {
@@ -1346,11 +1384,7 @@ struct AddPriceEntryView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    TextField("Shop (optional)", text: $shopName)
-                        .textInputAutocapitalization(.words)
-                        .padding(12)
-                        .background(TTTheme.canvas.opacity(0.65),
-                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    ShopSelector(selectedShopID: $selectedShopID)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
@@ -1392,10 +1426,10 @@ struct AddPriceEntryView: View {
         guard let parsedPrice else { return }
         isSaving = true
 
-        let trimmedShop = shopName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selectedShop = store.selectableShops.first { $0.id == selectedShopID }
         let success = await store.addPriceEntry(
-            shopID: shop?.id,
-            shopName: trimmedShop.isEmpty ? shop?.name : trimmedShop,
+            shopID: selectedShop?.id ?? shop?.id,
+            shopName: selectedShop?.name ?? shop?.name,
             itemName: itemName,
             price: parsedPrice,
             currency: Locale.current.currency?.identifier ?? "USD",

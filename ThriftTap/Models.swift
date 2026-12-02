@@ -9,7 +9,8 @@ struct ShopTag: Identifiable, Codable, Hashable, Sendable {
 
 extension ShopTag {
     static let presets: [ShopTag] = [
-        ShopTag(id: "clothing", name: "Clothing"),
+        ShopTag(id: "menswear", name: "Men's Clothing"),
+        ShopTag(id: "womenswear", name: "Women's Clothing"),
         ShopTag(id: "vintage", name: "Vintage"),
         ShopTag(id: "furniture", name: "Furniture"),
         ShopTag(id: "home", name: "Home & Decor"),
@@ -417,6 +418,9 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String
     let shopName: String?
+    let shopAddress: String?
+    let shopLatitude: Double?
+    let shopLongitude: Double?
     let userID: String
     let storagePath: String
     let caption: String?
@@ -433,6 +437,19 @@ struct ShopPhoto: Identifiable, Hashable, Sendable {
             .joined(separator: "/")
 
         return URL(string: "\(SupabaseConfig.projectURL)/storage/v1/object/public/shop-photos/\(encodedPath)")
+    }
+
+    var shop: Shop? {
+        guard let shopName, !shopName.isEmpty,
+              let shopLatitude, let shopLongitude else {
+            return nil
+        }
+
+        return Shop(id: shopID,
+                    name: shopName,
+                    latitude: shopLatitude,
+                    longitude: shopLongitude,
+                    address: shopAddress ?? "")
     }
 
     var isOwnedByCurrentUser: Bool {
@@ -604,6 +621,18 @@ struct PhotoReport: Identifiable, Hashable, Sendable {
     let reason: String
     let note: String?
     let createdAt: Date
+}
+
+struct ShopIssueReport: Identifiable, Hashable, Sendable {
+    let id: String
+    let shopID: String
+    let shopName: String?
+    let userID: String
+    let reason: String
+    let note: String?
+    let status: String
+    let createdAt: Date
+    let reviewedAt: Date?
 }
 
 enum PhotoReportReason: String, CaseIterable, Identifiable, Sendable {

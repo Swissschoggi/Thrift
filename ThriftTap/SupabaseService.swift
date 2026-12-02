@@ -328,6 +328,9 @@ final class SupabaseService: @unchecked Sendable {
             request.httpBody = try JSONEncoder().encode(
                 NewShopPhoto(shopID: shop.id,
                              shopName: shop.name,
+                             shopAddress: shop.address,
+                             shopLatitude: shop.latitude,
+                             shopLongitude: shop.longitude,
                              storagePath: storagePath,
                              caption: note)
             )
@@ -795,6 +798,38 @@ final class SupabaseService: @unchecked Sendable {
                             body: body)
     }
 
+    // MARK: - Issue reports (admin)
+
+    func fetchIssueReports(status: String = "pending") async throws -> [RemoteIssueReport] {
+        let token = try await authorizedToken()
+        return try await get(
+            "rest/v1/shop_issue_reports",
+            queryItems: [
+                URLQueryItem(name: "select", value: "*"),
+                URLQueryItem(name: "status", value: "eq.\(status)"),
+                URLQueryItem(name: "order", value: "created_at.desc")
+            ],
+            token: token
+        )
+    }
+
+    func reviewIssueReport(id: String, status: String) async throws {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        var body: [String: Any] = [
+            "status": status,
+            "reviewed_at": formatter.string(from: Date())
+        ]
+        if let userID = AuthTokenStore.shared.userID {
+            body["reviewed_by"] = userID.uuidString.lowercased()
+        }
+
+        try await patchRows(path: "rest/v1/shop_issue_reports",
+                            id: id,
+                            body: body)
+    }
+
     // MARK: - Wishlist / shopping / prices
 
     func fetchWishlist() async throws -> [RemoteWishlistItem] {
@@ -1137,6 +1172,9 @@ struct RemoteShopPhoto: Codable, Identifiable, Sendable {
     let id: String
     let shopID: String
     let shopName: String?
+    let shopAddress: String?
+    let shopLatitude: Double?
+    let shopLongitude: Double?
     let userID: String?
     let storagePath: String
     let caption: String?
@@ -1147,6 +1185,9 @@ struct RemoteShopPhoto: Codable, Identifiable, Sendable {
         case id, caption
         case shopID = "shop_id"
         case shopName = "shop_name"
+        case shopAddress = "shop_address"
+        case shopLatitude = "shop_latitude"
+        case shopLongitude = "shop_longitude"
         case userID = "user_id"
         case storagePath = "storage_path"
         case createdAt = "created_at"
@@ -1160,6 +1201,9 @@ extension ShopPhoto {
             id: remote.id,
             shopID: remote.shopID,
             shopName: remote.shopName,
+            shopAddress: remote.shopAddress,
+            shopLatitude: remote.shopLatitude,
+            shopLongitude: remote.shopLongitude,
             userID: remote.userID ?? "",
             storagePath: remote.storagePath,
             caption: remote.caption,
@@ -1185,6 +1229,9 @@ extension ShopPhoto {
 private struct NewShopPhoto: Encodable {
     let shopID: String
     let shopName: String?
+    let shopAddress: String?
+    let shopLatitude: Double?
+    let shopLongitude: Double?
     let storagePath: String
     let caption: String?
 
@@ -1192,6 +1239,9 @@ private struct NewShopPhoto: Encodable {
         case caption
         case shopID = "shop_id"
         case shopName = "shop_name"
+        case shopAddress = "shop_address"
+        case shopLatitude = "shop_latitude"
+        case shopLongitude = "shop_longitude"
         case storagePath = "storage_path"
     }
 }
@@ -1674,6 +1724,43 @@ private struct NewEditSuggestion: Encodable {
         case payload, note
         case shopID = "shop_id"
         case shopName = "shop_name"
+    }
+}
+
+struct RemoteIssueReport: Codable, Identifiable, Sendable {
+    let id: String
+    let shopID: String
+    let shopName: String?
+    let userID: String?
+    let reason: String
+    let note: String?
+    let status: String
+    let createdAt: String?
+    let reviewedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, reason, note, status
+        case shopID = "shop_id"
+        case shopName = "shop_name"
+        case userID = "user_id"
+        case createdAt = "created_at"
+        case reviewedAt = "reviewed_at"
+    }
+}
+
+extension ShopIssueReport {
+    init(remote: RemoteIssueReport) {
+        self.init(
+            id: remote.id,
+            shopID: remote.shopID,
+            shopName: remote.shopName,
+            userID: remote.userID ?? "",
+            reason: remote.reason,
+            note: remote.note,
+            status: remote.status,
+            createdAt: SupabaseTimestamp.parse(remote.createdAt),
+            reviewedAt: remote.reviewedAt.flatMap { SupabaseTimestamp.parseOptional($0) }
+        )
     }
 }
 

@@ -21,6 +21,7 @@ struct ShopDetailView: View {
     @State private var showingLogin = false
     @State private var showingLogPrice = false
     @State private var showingSuggestEdit = false
+    @State private var showingAdminEdit = false
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -132,6 +133,10 @@ struct ShopDetailView: View {
             }
             .sheet(isPresented: $showingSuggestEdit) {
                 SuggestEditView(shop: current)
+            }
+            .sheet(isPresented: $showingAdminEdit) {
+                AddShopView(shopToEdit: current)
+                    .environmentObject(store)
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -571,6 +576,7 @@ struct ShopDetailView: View {
             tripShareActions
             priceAction
             suggestEditAction
+            adminEditAction
             manageActions
             reportAction
         }
@@ -732,6 +738,19 @@ struct ShopDetailView: View {
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(TTSecondaryButtonStyle())
+    }
+
+    @ViewBuilder
+    private var adminEditAction: some View {
+        if session.currentUser?.isAdmin == true {
+            Button {
+                showingAdminEdit = true
+            } label: {
+                Label("Admin Edit", systemImage: "pencil")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(TTSecondaryButtonStyle())
+        }
     }
 
     @ViewBuilder

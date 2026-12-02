@@ -42,7 +42,6 @@ struct DiscoverView: View {
     @AppStorage("thrifttap.onboardingComplete") private var onboardingComplete = false
 
     @State private var activeSheet: ActiveSheet?
-    @State private var showingResetConfirmation = false
     @State private var showingOnboarding = false
     @State private var searchAreaCoordinate: CLLocationCoordinate2D?
     @State private var searchAreaLabel = ""
@@ -108,15 +107,14 @@ struct DiscoverView: View {
                         AccountView()
                     }
                 }
-                .alert("Reset App Data?", isPresented: $showingResetConfirmation) {
-                    Button("Reset", role: .destructive) { store.resetAllData() }
-                    Button("Cancel", role: .cancel) { }
-                } message: {
-                    Text("This removes your saved shops, visits, added shops, notes, trip, and categories. This can't be undone.")
-                }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        menu
+                        Button {
+                            activeSheet = .searchArea
+                        } label: {
+                            Image(systemName: "mappin.and.ellipse")
+                        }
+                        .accessibilityLabel("Search a different area")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -367,104 +365,6 @@ struct DiscoverView: View {
         )
     }
 
-    private var menu: some View {
-        Menu {
-            Button {
-                activeSheet = .filters
-            } label: {
-                Label(store.activeFilterCount > 0 ? "Filters (\(store.activeFilterCount))" : "Filters",
-                      systemImage: "line.3.horizontal.decrease.circle")
-            }
-
-            Button {
-                activeSheet = .trip
-            } label: {
-                Label(store.tripShopIDs.isEmpty ? "My Trip" : "My Trip (\(store.tripShopIDs.count))",
-                      systemImage: "map")
-            }
-
-            Button {
-                activeSheet = .tripGenerator
-            } label: {
-                Label("Generate a Trip", systemImage: "wand.and.stars")
-            }
-
-            Button {
-                activeSheet = .photoFeed
-            } label: {
-                Label("Photo Feed", systemImage: "photo.on.rectangle.angled")
-            }
-
-            Button {
-                activeSheet = .boards
-            } label: {
-                Label("Boards", systemImage: "rectangle.stack")
-            }
-
-            Button {
-                activeSheet = .lists
-            } label: {
-                Label("Wishlist & Lists", systemImage: "checklist")
-            }
-
-            Button {
-                if let shop = store.visibleShops.randomElement() {
-                    activeSheet = .shop(shop)
-                }
-            } label: {
-                Label("Surprise Me", systemImage: "sparkles")
-            }
-            .disabled(store.visibleShops.isEmpty)
-
-            Divider()
-
-            Button {
-                activeSheet = session.isLoggedIn ? .account : .login
-            } label: {
-                Label(session.isLoggedIn ? "Account" : "Sign In",
-                      systemImage: "person.crop.circle")
-            }
-
-            Button {
-                activeSheet = .searchArea
-            } label: {
-                Label("Search a Different Area", systemImage: "mappin.and.ellipse")
-            }
-
-            if store.searchCenter != nil {
-                Button {
-                    store.clearSearchCenter()
-                } label: {
-                    Label("Use My Location", systemImage: "location.fill")
-                }
-            }
-
-            Divider()
-
-            Button {
-                store.syncCommunity()
-            } label: {
-                Label(store.isSyncing ? "Syncing…" : "Sync Community",
-                      systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(store.isSyncing || !SupabaseConfig.isConfigured)
-
-            Button {
-                activeSheet = .settings
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-            }
-
-            Button(role: .destructive) {
-                showingResetConfirmation = true
-            } label: {
-                Label("Reset App Data", systemImage: "trash")
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-        }
-    }
-
     @ViewBuilder
     private var content: some View {
         if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
@@ -585,6 +485,21 @@ struct DiscoverView: View {
                 }
             }
             Spacer()
+            Button {
+                if let shop = store.visibleShops.randomElement() {
+                    activeSheet = .shop(shop)
+                }
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TTTheme.accent)
+                    .padding(8)
+                    .background(TTTheme.paper, in: Circle())
+                    .overlay(Circle().strokeBorder(TTTheme.stroke, lineWidth: 1))
+            }
+            .buttonStyle(TTPressableStyle(scale: 0.9))
+            .accessibilityLabel("Surprise me")
+
             TTPill(store.sortOption.rawValue, systemImage: "arrow.up.arrow.down") {
                 cycleSort()
             }

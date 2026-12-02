@@ -99,6 +99,10 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var isLoadingEditSuggestions = false
     @Published private(set) var editSuggestionError: String?
 
+    @Published private(set) var issueReports: [ShopIssueReport] = []
+    @Published private(set) var isLoadingIssueReports = false
+    @Published private(set) var issueReportsError: String?
+
     @Published private(set) var wishlist: [WishlistItem] = []
     @Published private(set) var shoppingList: [ShoppingListItem] = []
     @Published private(set) var priceEntries: [PriceEntry] = []
@@ -436,6 +440,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     func distanceText(for shop: Shop) -> String {
         guard let origin = searchOrigin else { return "" }
         return distanceFormatter.string(fromDistance: shop.distance(from: origin))
+    }
+
+    var selectableShops: [Shop] {
+        var seen = Set<String>()
+        return (customShops + communityShops + externalShops + shops + savedShops + taggedShops + visits.map(\.shop) + tripShopCache)
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     // MARK: - Filters
@@ -1497,6 +1508,50 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
     }
 
+    // MARK: - Issue reports
+
+    @MainActor
+    func loadIssueReports() async {
+        guard AuthTokenStore.shared.accessToken != nil else { return }
+        isLoadingIssueReports = true
+
+        do {
+            let remote = try await SupabaseService.shared.fetchIssueReports()
+            issueReports = remote.map { ShopIssueReport(remote: $0) }
+            issueReportsError = nil
+        } catch {
+            issueReportsError = error.localizedDescription
+        }
+
+        isLoadingIssueReports = false
+    }
+
+    @MainActor
+    func resolveIssueReport(_ report: ShopIssueReport) async -> Bool {
+        do {
+            try await SupabaseService.shared.reviewIssueReport(id: report.id, status: "resolved")
+            issueReports.removeAll { $0.id == report.id }
+            issueReportsError = nil
+            return true
+        } catch {
+            issueReportsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func dismissIssueReport(_ report: ShopIssueReport) async -> Bool {
+        do {
+            try await SupabaseService.shared.reviewIssueReport(id: report.id, status: "dismissed")
+            issueReports.removeAll { $0.id == report.id }
+            issueReportsError = nil
+            return true
+        } catch {
+            issueReportsError = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - Wishlist, shopping list, prices
 
     @MainActor
@@ -1535,6 +1590,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         boardsError = nil
         editSuggestions = []
         editSuggestionError = nil
+        issueReports = []
+        issueReportsError = nil
         likedPhotoIDs = []
         photoLikeCounts = [:]
         photoComments = [:]
@@ -2170,6 +2227,45 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         Haptics.success()
     }
 
+    func addSavedShopsToTrip() {
+        guard !savedShops.isEmpty else { return }
+        for shop in savedShops where !tripShopIDs.contains(shop.id) {
+            tripShopIDs.append(shop.id)
+            cacheTripShop(shop)
+        }
+        persistTrip()
+        persistTripCache()
+        Haptics.success()
+    }
+
+    func optimizeTripOrder() {
+        let stops = tripShops
+        guard stops.count > 1 else { return }
+
+        let start = searchOrigin?.coordinate ?? stops[0].coordinate
+        var remaining = stops
+        var ordered: [Shop] = []
+        var current = CLLocation(latitude: start.latitude, longitude: start.longitude)
+
+        while !remaining.isEmpty {
+            let nextIndex = remaining.indices.min { lhs, rhs in
+                let left = CLLocation(latitude: remaining[lhs].latitude,
+                                      longitude: remaining[lhs].longitude)
+                let right = CLLocation(latitude: remaining[rhs].latitude,
+                                       longitude: remaining[rhs].longitude)
+                return left.distance(from: current) < right.distance(from: current)
+            } ?? remaining.startIndex
+
+            let next = remaining.remove(at: nextIndex)
+            ordered.append(next)
+            current = CLLocation(latitude: next.latitude, longitude: next.longitude)
+        }
+
+        tripShopIDs = ordered.map(\.id)
+        persistTrip()
+        Haptics.success()
+    }
+
     func removeFromTrip(_ shop: Shop) {
         tripShopIDs.removeAll { $0 == shop.id }
         persistTrip()
@@ -2329,6 +2425,8 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         boardsError = nil
         editSuggestions = []
         editSuggestionError = nil
+        issueReports = []
+        issueReportsError = nil
         wishlist = []
         shoppingList = []
         priceEntries = []

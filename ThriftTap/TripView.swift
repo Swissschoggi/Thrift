@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 import Foundation
 
 struct TripView: View {
@@ -8,8 +9,33 @@ struct TripView: View {
 
     var isTab = false
 
+    private enum TravelMode: String, CaseIterable, Identifiable {
+        case walking = "Walk"
+        case driving = "Drive"
+        case transit = "Transit"
+
+        var id: String { rawValue }
+
+        var mapsMode: String {
+            switch self {
+            case .walking: return MKLaunchOptionsDirectionsModeWalking
+            case .driving: return MKLaunchOptionsDirectionsModeDriving
+            case .transit: return MKLaunchOptionsDirectionsModeTransit
+            }
+        }
+
+        var metersPerSecond: Double {
+            switch self {
+            case .walking: return 1.35
+            case .driving: return 8.0
+            case .transit: return 5.0
+            }
+        }
+    }
+
     @State private var showingMapError = false
     @State private var showingGenerator = false
+    @State private var travelMode: TravelMode = .driving
 
     init(isTab: Bool = false) {
         self.isTab = isTab
@@ -22,36 +48,50 @@ struct TripView: View {
                     TTEmptyState(icon: "map",
                                  title: "No stops yet",
                                  message: "Add shops from any shop's detail screen, or let Thrift build a route for what you want to shop.") {
-                        Button {
-                            showingGenerator = true
-                        } label: {
-                            Label("Generate a Trip", systemImage: "wand.and.stars")
+                        VStack(spacing: 8) {
+                            Button {
+                                showingGenerator = true
+                            } label: {
+                                Label("Generate a Trip", systemImage: "wand.and.stars")
+                            }
+                            .buttonStyle(TTPrimaryButtonStyle())
+
+                            if !store.savedShops.isEmpty {
+                                Button {
+                                    store.addSavedShopsToTrip()
+                                } label: {
+                                    Label("Add Saved Shops", systemImage: "heart")
+                                }
+                                .buttonStyle(TTSecondaryButtonStyle())
+                            }
                         }
-                        .buttonStyle(TTPrimaryButtonStyle())
                         .padding(.top, 4)
                     }
                 } else {
-                    List {
-                        ForEach(store.tripShops) { shop in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(shop.name)
-                                    .font(.headline)
-                                    .foregroundStyle(TTTheme.ink)
-                                if !shop.address.isEmpty {
-                                    Text(shop.address)
-                                        .font(.subheadline)
+                    VStack(spacing: 0) {
+                        tripSummary
+                        List {
+                            ForEach(store.tripShops) { shop in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(shop.name)
+                                        .font(.headline)
+                                        .foregroundStyle(TTTheme.ink)
+                                    if !shop.address.isEmpty {
+                                        Text(shop.address)
+                                            .font(.subheadline)
+                                            .foregroundStyle(TTTheme.subtleInk)
+                                    }
+                                    Text(store.distanceText(for: shop))
+                                        .font(.caption)
                                         .foregroundStyle(TTTheme.subtleInk)
                                 }
-                                Text(store.distanceText(for: shop))
-                                    .font(.caption)
-                                    .foregroundStyle(TTTheme.subtleInk)
+                                .listRowBackground(TTTheme.paper)
                             }
-                            .listRowBackground(TTTheme.paper)
+                            .onMove(perform: store.moveTrip)
+                            .onDelete(perform: delete)
                         }
-                        .onMove(perform: store.moveTrip)
-                        .onDelete(perform: delete)
+                        .scrollContentBackground(.hidden)
                     }
-                    .scrollContentBackground(.hidden)
                 }
             }
             .background(TTBackground())
@@ -102,6 +142,84 @@ struct TripView: View {
         }
     }
 
+    private var tripSummary: some View {
+        let stops = store.tripShops
+        let distance = totalDistance
+        let formatter = MKDistanceFormatter()
+        formatter.unitStyle = .abbreviated
+        let distanceText = formatter.string(fromDistance: distance)
+        let minutes = max(1, Int((distance / travelMode.metersPerSecond) / 60))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(stops.count) stop\(stops.count == 1 ? "" : "s")")
+                        .font(.headline)
+                        .foregroundStyle(TTTheme.ink)
+                    Text("\(distanceText) · about \(minutes) min by \(travelMode.rawValue.lowercased())")
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
+                Spacer()
+                Button {
+                    store.optimizeTripOrder()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TTTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Optimize stop order")
+            }
+
+            TTSegmentedControl(items: TravelMode.allCases,
+                               selection: $travelMode,
+                               title: { $0.rawValue })
+
+            HStack(spacing: 8) {
+                Button {
+                    store.addSavedShopsToTrip()
+                } label: {
+                    Label("Add Saved", systemImage: "heart")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+                .disabled(store.savedShops.isEmpty)
+
+                Button(role: .destructive) {
+                    store.clearTrip()
+                } label: {
+                    Label("Clear", systemImage: "trash")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+                .foregroundStyle(.red)
+            }
+        }
+        .padding(16)
+        .background(TTTheme.paper)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(TTTheme.stroke).frame(height: 1)
+        }
+    }
+
+    private var totalDistance: CLLocationDistance {
+        let stops = store.tripShops
+        guard let first = stops.first else { return 0 }
+
+        var total: CLLocationDistance = 0
+        var previous = store.searchOrigin
+            ?? CLLocation(latitude: first.latitude, longitude: first.longitude)
+
+        for shop in stops {
+            let current = CLLocation(latitude: shop.latitude, longitude: shop.longitude)
+            total += previous.distance(from: current)
+            previous = current
+        }
+
+        return total
+    }
+
     private var shareText: String {
         let lines = store.tripShops.enumerated().map { index, shop in
             "\(index + 1). \(shop.name) — \(shop.address)"
@@ -125,7 +243,7 @@ struct TripView: View {
         }
         guard !items.isEmpty else { return }
         let opened = MKMapItem.openMaps(with: items, launchOptions: [
-            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
+            MKLaunchOptionsDirectionsModeKey: travelMode.mapsMode
         ])
         if !opened {
             showingMapError = true

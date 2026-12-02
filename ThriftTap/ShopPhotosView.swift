@@ -866,6 +866,7 @@ struct PhotoFeedView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPhoto: ShopPhoto?
+    @State private var selectedShop: Shop?
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -888,12 +889,16 @@ struct PhotoFeedView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(store.photoFeed) { photo in
-                            Button {
-                                selectedPhoto = photo
-                            } label: {
-                                PhotoFeedCell(photo: photo, likeCount: store.photoLikeCounts[photo.id] ?? 0)
-                            }
-                            .buttonStyle(TTPressableStyle(scale: 0.97))
+                            PhotoFeedCell(
+                                photo: photo,
+                                likeCount: store.photoLikeCounts[photo.id] ?? 0,
+                                onPhotoTap: { selectedPhoto = photo },
+                                onShopTap: {
+                                    if let shop = photo.shop ?? store.shop(withID: photo.shopID) {
+                                        selectedShop = shop
+                                    }
+                                }
+                            )
                         }
                     }
                     .padding(16)
@@ -916,6 +921,9 @@ struct PhotoFeedView: View {
             .sheet(item: $selectedPhoto) { photo in
                 ShopPhotoViewer(photo: photo)
             }
+            .sheet(item: $selectedShop) { shop in
+                ShopDetailView(shop: shop)
+            }
         }
     }
 }
@@ -923,45 +931,63 @@ struct PhotoFeedView: View {
 private struct PhotoFeedCell: View {
     let photo: ShopPhoto
     let likeCount: Int
+    let onPhotoTap: () -> Void
+    let onShopTap: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            if let url = photo.imageURL {
-                AsyncImage(url: url) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    ZStack {
+            Button(action: onPhotoTap) {
+                ZStack(alignment: .bottomLeading) {
+                    if let url = photo.imageURL {
+                        AsyncImage(url: url) { image in
+                            image
+                                .resizable()
+                                .scaledToFill()
+                        } placeholder: {
+                            ZStack {
+                                TTTheme.accentSoft
+                                ProgressView()
+                            }
+                        }
+                    } else {
                         TTTheme.accentSoft
-                        ProgressView()
+                    }
+
+                    LinearGradient(colors: [.clear, .black.opacity(0.62)],
+                                   startPoint: .center,
+                                   endPoint: .bottom)
+
+                    if let caption = photo.caption, !caption.isEmpty {
+                        Text(caption)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .padding(9)
                     }
                 }
-            } else {
-                TTTheme.accentSoft
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+            .buttonStyle(.plain)
 
-            LinearGradient(colors: [.clear, .black.opacity(0.62)],
-                           startPoint: .center,
-                           endPoint: .bottom)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(photo.shopName ?? "Shop photo")
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-
-                if let caption = photo.caption, !caption.isEmpty {
-                    Text(caption)
-                        .font(.caption2)
-                        .lineLimit(2)
-                        .opacity(0.9)
+            Button(action: onShopTap) {
+                HStack(spacing: 4) {
+                    Text(photo.shopName ?? "Shop")
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8, weight: .bold))
                 }
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.46), in: Capsule(style: .continuous))
             }
-            .foregroundStyle(.white)
-            .padding(9)
+            .buttonStyle(.plain)
+            .padding(8)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(height: 190)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(TTTheme.stroke, lineWidth: 1)
