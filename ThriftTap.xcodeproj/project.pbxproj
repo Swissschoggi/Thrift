@@ -45,6 +45,7 @@
 		C2A2B3D4E5F60718293A4B01 /* SupabaseService+Shops.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B01 /* SupabaseService+Shops.swift */; };
 		C2A2B3D4E5F60718293A4B02 /* SupabaseService+Profiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B02 /* SupabaseService+Profiles.swift */; };
 		C2A2B3D4E5F60718293A4B03 /* SupabaseService+Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B03 /* SupabaseService+Photos.swift */; };
+		C2A2B3D4E5F60718293A4B04 /* SupabaseService+Boards.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A2B3C4D5E6F708192A3B04 /* SupabaseService+Boards.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -89,6 +90,7 @@
 		D2A2B3C4D5E6F708192A3B01 /* SupabaseService+Shops.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Shops.swift; sourceTree = "<group>"; };
 		D2A2B3C4D5E6F708192A3B02 /* SupabaseService+Profiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Profiles.swift; sourceTree = "<group>"; };
 		D2A2B3C4D5E6F708192A3B03 /* SupabaseService+Photos.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Photos.swift; sourceTree = "<group>"; };
+		D2A2B3C4D5E6F708192A3B04 /* SupabaseService+Boards.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService+Boards.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -166,6 +168,7 @@
 				D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */,
 				D1A2B3C4D5E6F708192A3B0F /* AdminDashboardView.swift */,
 				D1A2B3C4D5E6F708192A3B10 /* SpendSummaryView.swift */,
+				D2A2B3C4D5E6F708192A3B04 /* SupabaseService+Boards.swift */,
 				D2A2B3C4D5E6F708192A3B03 /* SupabaseService+Photos.swift */,
 				D2A2B3C4D5E6F708192A3B02 /* SupabaseService+Profiles.swift */,
 				D2A2B3C4D5E6F708192A3B01 /* SupabaseService+Shops.swift */,
@@ -279,6 +282,7 @@
 				C1A2B3D4E5F60718293A4B0B /* EditSuggestions.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0D /* AdminDashboardView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0E /* SpendSummaryView.swift in Sources */,
+				C2A2B3D4E5F60718293A4B04 /* SupabaseService+Boards.swift in Sources */,
 				C2A2B3D4E5F60718293A4B03 /* SupabaseService+Photos.swift in Sources */,
 				C2A2B3D4E5F60718293A4B02 /* SupabaseService+Profiles.swift in Sources */,
 				C2A2B3D4E5F60718293A4B01 /* SupabaseService+Shops.swift in Sources */,
