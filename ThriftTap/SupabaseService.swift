@@ -89,10 +89,6 @@ final class SupabaseService: @unchecked Sendable {
         }
     }
 
-    // MARK: - Profiles
-
-    // MARK: - Shop photos
-
     func deleteStorageObject(path: String, token: String) async throws {
         guard let url = URL(
             string: "\(SupabaseConfig.projectURL)/storage/v1/object/shop-photos/\(path)"
@@ -108,12 +104,6 @@ final class SupabaseService: @unchecked Sendable {
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response: response, data: data)
     }
-
-    // MARK: - Photo social
-
-    // MARK: - Boards
-
-    // MARK: - Pinterest
 
     func callFunction<T: Decodable>(_ name: String,
                                             body: [String: Any]? = nil) async throws -> T {
@@ -133,12 +123,6 @@ final class SupabaseService: @unchecked Sendable {
         try validate(response: response, data: data)
         return try JSONDecoder().decode(T.self, from: data)
     }
-
-    // MARK: - Edit suggestions
-
-    // MARK: - Issue reports (admin)
-
-    // MARK: - Friends
 
     func searchProfiles(query: String) async throws -> [ProfileSummary] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -186,10 +170,6 @@ final class SupabaseService: @unchecked Sendable {
         return profiles
     }
 
-    // MARK: - Admin analytics
-
-    // MARK: - Wishlist / shopping / prices
-
     func patchRows(path: String,
                            id: String,
                            body: [String: Any]) async throws {
@@ -220,8 +200,6 @@ final class SupabaseService: @unchecked Sendable {
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response: response, data: data)
     }
-
-    // MARK: - Wishlist photos & shopping spend
 
     func deleteAccount() async throws {
         guard let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/delete-account") else {
