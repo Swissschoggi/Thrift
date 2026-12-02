@@ -12,15 +12,17 @@ struct PassportView: View {
     @State private var showingCheckIns = false
     @State private var showingBoards = false
     @State private var showingPhotoFeed = false
+    @State private var showingFriends = false
     @State private var showingSettings = false
     @State private var nameDraft = ""
 
     private let milestones = [5, 10, 25, 50, 100, 250]
 
     private var displayName: String {
-        let accountName = session.currentUser?.username ?? ""
-        if !accountName.isEmpty { return accountName }
-        return store.displayName.isEmpty ? "Thrift Explorer" : store.displayName
+        if let user = session.currentUser, !user.username.isEmpty {
+            return user.username
+        }
+        return "Thrift Explorer"
     }
 
     private var stats: ShopStats {
@@ -119,6 +121,9 @@ struct PassportView: View {
             .sheet(isPresented: $showingPhotoFeed) {
                 PhotoFeedView()
             }
+            .sheet(isPresented: $showingFriends) {
+                FriendsView()
+            }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
             }
@@ -164,6 +169,7 @@ struct PassportView: View {
                 libraryTile("Check-ins", icon: "mappin.circle.fill") { showingCheckIns = true }
                 libraryTile("Boards", icon: "rectangle.stack.fill") { showingBoards = true }
                 libraryTile("Photo Feed", icon: "photo.on.rectangle.angled") { showingPhotoFeed = true }
+                libraryTile("Friends", icon: "person.2.fill") { showingFriends = true }
             }
         }
     }

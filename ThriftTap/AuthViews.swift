@@ -620,6 +620,8 @@ struct AccountView: View {
     @State private var showingModeration = false
     @State private var showingEditSuggestions = false
     @State private var showingIssueReports = false
+    @State private var showingAdminDashboard = false
+    @State private var showingSignOutConfirmation = false
     @State private var nameDraft = ""
     @State private var errorMessage: String?
 
@@ -676,6 +678,22 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showingIssueReports) {
                 IssueReportsView()
+            }
+            .sheet(isPresented: $showingAdminDashboard) {
+                AdminDashboardView()
+            }
+            .confirmationDialog("Sign out?",
+                                isPresented: $showingSignOutConfirmation,
+                                titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive) {
+                    Task {
+                        await session.logout()
+                        dismiss()
+                    }
+                }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("You’ll need to sign in again to add shops or review finds.")
             }
             .sheet(isPresented: $showingDeleteAccount) {
                 DeleteAccountView {
@@ -751,6 +769,14 @@ struct AccountView: View {
                                 subtitle: "Review reported photos")
 
                 Button {
+                    showingAdminDashboard = true
+                } label: {
+                    Label("Admin Dashboard", systemImage: "chart.bar.xaxis")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+
+                Button {
                     showingEditSuggestions = true
                 } label: {
                     Label("Edit Suggestions", systemImage: "pencil.and.list.clipboard")
@@ -779,10 +805,7 @@ struct AccountView: View {
 
     private var signOutButton: some View {
         Button(role: .destructive) {
-            Task {
-                await session.logout()
-                dismiss()
-            }
+            showingSignOutConfirmation = true
         } label: {
             Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
                 .frame(maxWidth: .infinity)

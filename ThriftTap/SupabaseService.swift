@@ -830,6 +830,121 @@ final class SupabaseService: @unchecked Sendable {
                             body: body)
     }
 
+    // MARK: - Friends
+
+    func searchProfiles(query: String) async throws -> [ProfileSummary] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return [] }
+
+        let token = try await authorizedToken()
+        let currentUserID = AuthTokenStore.shared.userID?.uuidString.lowercased()
+
+        var items = [
+            URLQueryItem(name: "select", value: "id,display_name"),
+            URLQueryItem(name: "display_name", value: "ilike.*\(trimmed)*"),
+            URLQueryItem(name: "order", value: "display_name.asc"),
+            URLQueryItem(name: "limit", value: "30")
+        ]
+        if let currentUserID {
+            items.append(URLQueryItem(name: "id", value: "neq.\(currentUserID)"))
+        }
+
+        return try await get("rest/v1/profiles", queryItems: items, token: token)
+    }
+
+    func fetchFollowingIDs() async throws -> [String] {
+        guard let userID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        let token = try await authorizedToken()
+        let rows: [RemoteFollow] = try await get(
+            "rest/v1/follows",
+            queryItems: [
+                URLQueryItem(name: "select", value: "following_id"),
+                URLQueryItem(name: "follower_id", value: "eq.\(userID.uuidString.lowercased())")
+            ],
+            token: token
+        )
+        return rows.map(\.followingID)
+    }
+
+    func fetchProfiles(ids: [String]) async throws -> [ProfileSummary] {
+        let unique = Array(Set(ids)).filter { !$0.isEmpty }
+        guard !unique.isEmpty else { return [] }
+
+        let token = try await authorizedToken()
+        var profiles: [ProfileSummary] = []
+        var start = 0
+
+        while start < unique.count {
+            let end = min(start + 50, unique.count)
+            let chunk = unique[start..<end].map { "\"\($0)\"" }
+            let page: [ProfileSummary] = try await get(
+                "rest/v1/profiles",
+                queryItems: [
+                    URLQueryItem(name: "select", value: "id,display_name"),
+                    URLQueryItem(name: "id", value: "in.(\(chunk.joined(separator: ",")))")
+                ],
+                token: token
+            )
+            profiles.append(contentsOf: page)
+            start = end
+        }
+
+        return profiles
+    }
+
+    func follow(userID: String) async throws {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/follows",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder().encode(NewFollow(followingID: userID))
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    func unfollow(userID: String) async throws {
+        guard let currentUserID = AuthTokenStore.shared.userID else {
+            throw SupabaseError.notSignedIn
+        }
+
+        let token = try await authorizedToken()
+        var request = try makeRequest(
+            path: "rest/v1/follows",
+            queryItems: [
+                URLQueryItem(name: "follower_id", value: "eq.\(currentUserID.uuidString.lowercased())"),
+                URLQueryItem(name: "following_id", value: "eq.\(userID.lowercased())")
+            ],
+            token: token
+        )
+        request.httpMethod = "DELETE"
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    // MARK: - Admin analytics
+
+    func fetchAdminStats() async throws -> AdminDashboardStats {
+        let token = try await authorizedToken()
+        var request = try makeRequest(path: "rest/v1/rpc/admin_dashboard_stats",
+                                      queryItems: [],
+                                      token: token)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response, data: data)
+        return try JSONDecoder().decode(AdminDashboardStats.self, from: data)
+    }
+
     // MARK: - Wishlist / shopping / prices
 
     func fetchWishlist() async throws -> [RemoteWishlistItem] {
@@ -1615,6 +1730,16 @@ private struct NewWishlistItem: Encodable {
         case referenceURL = "reference_url"
         case referencePageURL = "reference_page_url"
     }
+}
+
+private struct RemoteFollow: Codable, Sendable {
+    let followingID: String
+    enum CodingKeys: String, CodingKey { case followingID = "following_id" }
+}
+
+private struct NewFollow: Encodable {
+    let followingID: String
+    enum CodingKeys: String, CodingKey { case followingID = "following_id" }
 }
 
 private struct NewShoppingItem: Encodable {

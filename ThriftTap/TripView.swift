@@ -31,11 +31,32 @@ struct TripView: View {
             case .transit: return 5.0
             }
         }
+
+        var directionsTransportType: MKDirectionsTransportType {
+            switch self {
+            case .walking: return .walking
+            case .driving: return .automobile
+            case .transit: return .transit
+            }
+        }
+    }
+
+    private enum TripRouteError: LocalizedError {
+        case noRoute
+
+        var errorDescription: String? {
+            "No route found for this trip."
+        }
     }
 
     @State private var showingMapError = false
     @State private var showingGenerator = false
     @State private var travelMode: TravelMode = .driving
+    @State private var routeDistance: CLLocationDistance?
+    @State private var routeTravelTime: TimeInterval?
+    @State private var isEstimatingRoute = false
+    @State private var routeEstimateError: String?
+    @State private var showingClearConfirmation = false
 
     init(isTab: Bool = false) {
         self.isTab = isTab
@@ -139,16 +160,95 @@ struct TripView: View {
             .sheet(isPresented: $showingGenerator) {
                 TripGeneratorView()
             }
+            .task(id: routeKey) {
+                await estimateRoute()
+            }
+            .confirmationDialog("Clear this trip?",
+                                isPresented: $showingClearConfirmation,
+                                titleVisibility: .visible) {
+                Button("Clear Trip", role: .destructive) {
+                    store.clearTrip()
+                }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("This removes every stop from the current trip.")
+            }
+        }
+    }
+
+    private var routeKey: String {
+        "\(store.tripShopIDs.joined(separator: "|"))|\(travelMode.rawValue)"
+    }
+
+    @MainActor
+    private func estimateRoute() async {
+        let stops = store.tripShops
+        guard !stops.isEmpty else {
+            routeDistance = nil
+            routeTravelTime = nil
+            routeEstimateError = nil
+            isEstimatingRoute = false
+            return
+        }
+
+        isEstimatingRoute = true
+        defer { isEstimatingRoute = false }
+
+        var totalDistance: CLLocationDistance = 0
+        var totalTime: TimeInterval = 0
+        var previous = store.searchOrigin
+            ?? CLLocation(latitude: stops[0].latitude, longitude: stops[0].longitude)
+
+        do {
+            for shop in stops {
+                let response = try await directions(from: previous.coordinate,
+                                                    to: shop.coordinate)
+                guard let route = response.routes.first else {
+                    throw TripRouteError.noRoute
+                }
+                totalDistance += route.distance
+                totalTime += route.expectedTravelTime
+                previous = CLLocation(latitude: shop.latitude, longitude: shop.longitude)
+            }
+
+            routeDistance = totalDistance
+            routeTravelTime = totalTime
+            routeEstimateError = nil
+        } catch {
+            routeDistance = nil
+            routeTravelTime = nil
+            routeEstimateError = error.localizedDescription
+        }
+    }
+
+    private func directions(from source: CLLocationCoordinate2D,
+                            to destination: CLLocationCoordinate2D) async throws -> MKDirections.Response {
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: source))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
+        request.transportType = travelMode.directionsTransportType
+
+        return try await withCheckedThrowingContinuation { continuation in
+            MKDirections(request: request).calculate { response, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let response {
+                    continuation.resume(returning: response)
+                } else {
+                    continuation.resume(throwing: TripRouteError.noRoute)
+                }
+            }
         }
     }
 
     private var tripSummary: some View {
         let stops = store.tripShops
-        let distance = totalDistance
+        let distance = routeDistance ?? totalDistance
         let formatter = MKDistanceFormatter()
         formatter.unitStyle = .abbreviated
         let distanceText = formatter.string(fromDistance: distance)
-        let minutes = max(1, Int((distance / travelMode.metersPerSecond) / 60))
+        let minutes = routeTravelTime.map { max(1, Int($0 / 60)) }
+            ?? max(1, Int((distance / travelMode.metersPerSecond) / 60))
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -156,9 +256,17 @@ struct TripView: View {
                     Text("\(stops.count) stop\(stops.count == 1 ? "" : "s")")
                         .font(.headline)
                         .foregroundStyle(TTTheme.ink)
-                    Text("\(distanceText) · about \(minutes) min by \(travelMode.rawValue.lowercased())")
+                    Text(isEstimatingRoute
+                         ? "Calculating route…"
+                         : "\(distanceText) · about \(minutes) min by \(travelMode.rawValue.lowercased())")
                         .font(.caption)
                         .foregroundStyle(TTTheme.subtleInk)
+
+                    if let routeEstimateError, !isEstimatingRoute {
+                        Text("Using an estimate: \(routeEstimateError)")
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
                 }
                 Spacer()
                 Button {
@@ -187,7 +295,7 @@ struct TripView: View {
                 .disabled(store.savedShops.isEmpty)
 
                 Button(role: .destructive) {
-                    store.clearTrip()
+                    showingClearConfirmation = true
                 } label: {
                     Label("Clear", systemImage: "trash")
                         .frame(maxWidth: .infinity)

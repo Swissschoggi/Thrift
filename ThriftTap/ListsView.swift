@@ -42,6 +42,7 @@ struct ListsView: View {
     @State private var showingLogin = false
     @State private var photoTarget: WishlistItem?
     @State private var spendTarget: ShoppingListItem?
+    @State private var showingClearCheckedConfirmation = false
 
     init(isTab: Bool = false) {
         self.isTab = isTab
@@ -124,6 +125,16 @@ struct ListsView: View {
             .sheet(item: $spendTarget) { item in
                 LogSpendView(item: item)
                     .environmentObject(store)
+            }
+            .confirmationDialog("Clear checked items?",
+                                isPresented: $showingClearCheckedConfirmation,
+                                titleVisibility: .visible) {
+                Button("Clear Checked", role: .destructive) {
+                    Task { await store.clearCheckedShoppingItems() }
+                }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("This removes checked items from your shopping list.")
             }
             .task {
                 if session.isLoggedIn {
@@ -235,6 +246,10 @@ struct ListsView: View {
             LazyVStack(spacing: 10) {
                 shoppingTotal
 
+                if !store.shoppingList.isEmpty {
+                    categoryBreakdownCard
+                }
+
                 HStack(spacing: 8) {
                     Button {
                         showingShoppingAdd = true
@@ -265,7 +280,7 @@ struct ListsView: View {
 
                     if store.shoppingList.contains(where: { $0.isChecked }) {
                         Button(role: .destructive) {
-                            Task { await store.clearCheckedShoppingItems() }
+                            showingClearCheckedConfirmation = true
                         } label: {
                             Label("Clear Checked Items", systemImage: "trash")
                                 .frame(maxWidth: .infinity)
@@ -285,6 +300,79 @@ struct ListsView: View {
         .refreshable {
             await store.loadPersonalLists()
         }
+    }
+
+    private struct CategoryBreakdownRow: Identifiable {
+        let id: String
+        let planned: Double
+        let spent: Double
+    }
+
+    private var categoryBreakdownRows: [CategoryBreakdownRow] {
+        var planned: [String: Double] = [:]
+        var spent: [String: Double] = [:]
+
+        for item in store.shoppingList {
+            let name = categoryName(for: item.categoryID)
+            planned[name, default: 0] += item.lineTotal ?? 0
+            if item.isChecked {
+                spent[name, default: 0] += item.spentTotal ?? 0
+            }
+        }
+
+        return Set(planned.keys)
+            .union(spent.keys)
+            .map { CategoryBreakdownRow(id: $0, planned: planned[$0] ?? 0, spent: spent[$0] ?? 0) }
+            .sorted { $0.planned > $1.planned }
+    }
+
+    private var categoryBreakdownCard: some View {
+        let rows = categoryBreakdownRows
+        let currency = store.shoppingList.first?.currency ?? "USD"
+        let maxPlanned = max(rows.map(\.planned).max() ?? 0, 1)
+
+        return TTCard {
+            VStack(alignment: .leading, spacing: 10) {
+                TTSectionHeader(title: "By category",
+                                subtitle: "Planned vs spent")
+
+                ForEach(rows) { row in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(row.id)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(TTTheme.ink)
+                            Spacer()
+                            Text("Plan \(MoneyFormat.text(row.planned, currency: currency))")
+                                .font(.caption)
+                                .foregroundStyle(TTTheme.subtleInk)
+                            if row.spent > 0 {
+                                Text("Spent \(MoneyFormat.text(row.spent, currency: currency))")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(TTTheme.accent)
+                            }
+                        }
+
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(TTTheme.accentSoft)
+                                Capsule()
+                                    .fill(TTTheme.accent)
+                                    .frame(width: max(4, proxy.size.width * CGFloat(row.planned / maxPlanned)))
+                            }
+                        }
+                        .frame(height: 5)
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryName(for id: String?) -> String {
+        guard let id, let tag = store.availableCategories.first(where: { $0.id == id }) else {
+            return "Uncategorized"
+        }
+        return tag.name
     }
 
     private var shoppingTotal: some View {

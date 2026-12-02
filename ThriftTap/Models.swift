@@ -623,6 +623,41 @@ struct PhotoReport: Identifiable, Hashable, Sendable {
     let createdAt: Date
 }
 
+struct ProfileSummary: Identifiable, Hashable, Codable, Sendable {
+    let id: String
+    let displayName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case displayName = "display_name"
+    }
+
+    var name: String {
+        let trimmed = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "Thrifter" : trimmed
+    }
+}
+
+struct AdminDashboardStats: Decodable, Sendable {
+    let pendingEditSuggestions: Int
+    let pendingIssueReports: Int
+    let photoReports: Int
+    let hiddenPhotos: Int
+    let profiles: Int
+    let shops: Int
+    let photos: Int
+    let boardsVisible: Int
+
+    enum CodingKeys: String, CodingKey {
+        case profiles, shops, photos
+        case pendingEditSuggestions = "pending_edit_suggestions"
+        case pendingIssueReports = "pending_issue_reports"
+        case photoReports = "photo_reports"
+        case hiddenPhotos = "hidden_photos"
+        case boardsVisible = "boards_visible"
+    }
+}
+
 struct ShopIssueReport: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String

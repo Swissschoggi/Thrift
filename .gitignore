@@ -29,3 +29,4 @@ supabase/migrations/0018_wishlist_reference_links.sql
 supabase/migrations/0019_edit_suggestions_and_schedule.sql
 supabase/migrations/0020_photo_shop_snapshot.sql
 supabase/migrations/0021_issue_report_review.sql
+supabase/migrations/0022_friends_and_admin_stats.sql

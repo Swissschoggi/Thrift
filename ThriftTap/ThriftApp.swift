@@ -22,6 +22,7 @@ struct ThriftApp: App {
                 .onReceive(session.$currentUser) { user in
                     guard let user else {
                         store.clearPersonalLists()
+                        store.setDisplayName("")
                         return
                     }
 

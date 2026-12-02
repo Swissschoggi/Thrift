@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var exportURL: URL?
     @State private var showingLogin = false
     @State private var showingAccount = false
+    @State private var showingSignOutConfirmation = false
     @State private var showingImporter = false
     @State private var showingResetConfirmation = false
     @State private var showingOnboarding = false
@@ -60,6 +61,16 @@ struct SettingsView: View {
             .sheet(isPresented: $showingAccount) {
                 AccountView()
             }
+            .confirmationDialog("Sign out?",
+                                isPresented: $showingSignOutConfirmation,
+                                titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive) {
+                    Task { await session.logout() }
+                }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("You’ll need to sign in again to add shops or review finds.")
+            }
             .alert("Import", isPresented: $showingImportResult) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -97,7 +108,7 @@ struct SettingsView: View {
                 }
 
                 Button(role: .destructive) {
-                    Task { await session.logout() }
+                    showingSignOutConfirmation = true
                 } label: {
                     Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
