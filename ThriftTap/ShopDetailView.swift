@@ -79,6 +79,7 @@ struct ShopDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
+                    wishlistMatchBadge
                     mapPreview
                     info
                     ShopPhotosSection(shop: current)
@@ -173,6 +174,22 @@ struct ShopDetailView: View {
             }
             .font(.subheadline)
             .foregroundStyle(TTTheme.subtleInk)
+        }
+    }
+
+    @ViewBuilder
+    private var wishlistMatchBadge: some View {
+        let matches = store.wishlistMatchItems(for: current)
+        if let first = matches.first {
+            Label(matches.count > 1
+                  ? "\(matches.count) wishlist matches"
+                  : "Matches your wishlist: \(first.title)",
+                  systemImage: "sparkles")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
         }
     }
 

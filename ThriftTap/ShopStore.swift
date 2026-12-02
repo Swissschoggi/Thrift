@@ -104,6 +104,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var issueReportsError: String?
 
     @Published private(set) var wishlist: [WishlistItem] = []
+    @Published private(set) var wishlistMatches: [String: [WishlistItem]] = [:]
     @Published private(set) var shoppingList: [ShoppingListItem] = []
     @Published private(set) var priceEntries: [PriceEntry] = []
     @Published private(set) var listsError: String?
@@ -332,6 +333,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             let established = unique.filter(ShopClassifier.isEstablishedThrift)
             self.shops = established.sorted { $0.distance(from: origin) < $1.distance(from: origin) }
             self.syncReports(for: self.shops)
+            self.refreshWishlistMatches()
 
             if established.isEmpty {
                 self.errorMessage = snapshot.errors.isEmpty
@@ -697,6 +699,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 self.isSyncing = false
                 self.lastSyncedAt = Date()
                 self.syncReports(for: self.communityShops)
+                self.refreshWishlistMatches()
             } catch {
                 guard let self else { return }
                 self.isSyncing = false
@@ -897,6 +900,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistCustomShops()
         publishCustomShop(updated)
         recordActivity(.updated, shop: updated, detail: nil)
+        refreshWishlistMatches()
         Haptics.success()
         return updated
     }
@@ -909,6 +913,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 guard let self else { return }
                 self.communityShops.removeAll { $0.id == shop.id }
                 self.communityShops.insert(shop, at: 0)
+                self.refreshWishlistMatches()
             } catch {
                 self?.reportSyncError = error.localizedDescription
             }
@@ -938,6 +943,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         persistRatings()
         persistAmenities()
         persistPriceTiers()
+        refreshWishlistMatches()
     }
 
     private func replaceShopReferences(id: String, with shop: Shop) {
@@ -1543,10 +1549,12 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         }
 
         isLoadingLists = false
+        refreshWishlistMatches()
     }
 
     func clearPersonalLists() {
         wishlist = []
+        wishlistMatches = [:]
         shoppingList = []
         priceEntries = []
         listsError = nil
@@ -1594,6 +1602,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
                 referencePageURL: referencePageURL
             )
             wishlist.insert(WishlistItem(remote: remote), at: 0)
+            refreshWishlistMatches()
             listsError = nil
             return true
         } catch {
@@ -1677,6 +1686,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
                 wishlist[index].isFulfilled = next
             }
+            refreshWishlistMatches()
             listsError = nil
         } catch {
             listsError = error.localizedDescription
@@ -1688,6 +1698,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         do {
             try await SupabaseService.shared.deleteWishlistItem(id: item.id, photoPath: item.photoPath)
             wishlist.removeAll { $0.id == item.id }
+            refreshWishlistMatches()
         } catch {
             listsError = error.localizedDescription
         }
@@ -1903,6 +1914,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
 
         persistShopTags()
         persistTaggedShops()
+        refreshWishlistMatches()
         Haptics.tap()
         scheduleReportSubmit(for: shop)
     }
@@ -1918,6 +1930,47 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
             }
             return count + (matches ? 1 : 0)
         }
+    }
+
+    var wishlistMatchShopCount: Int {
+        wishlistMatches.count
+    }
+
+    func wishlistMatchItems(for shop: Shop) -> [WishlistItem] {
+        wishlistMatches[shop.id] ?? []
+    }
+
+    func refreshWishlistMatches() {
+        let activeItems = wishlist.filter {
+            !$0.isFulfilled && ($0.categoryID != nil || $0.shopID != nil)
+        }
+        guard !activeItems.isEmpty else {
+            wishlistMatches = [:]
+            return
+        }
+
+        var matches: [String: [WishlistItem]] = [:]
+
+        for shop in allKnownShops {
+            let categoryIDs = effectiveTagIDs(forShopID: shop.id)
+            let consensusIDs = Set(
+                consensus(for: shop).topCategories
+                    .filter { $0.confidence >= 0.5 }
+                    .map(\.id)
+            )
+
+            let matchingItems = activeItems.filter { item in
+                if item.shopID == shop.id { return true }
+                guard let categoryID = item.categoryID else { return false }
+                return categoryIDs.contains(categoryID) || consensusIDs.contains(categoryID)
+            }
+
+            if !matchingItems.isEmpty {
+                matches[shop.id] = matchingItems
+            }
+        }
+
+        wishlistMatches = matches
     }
 
     private var allKnownShops: [Shop] {
@@ -2394,6 +2447,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         issueReports = []
         issueReportsError = nil
         wishlist = []
+        wishlistMatches = [:]
         shoppingList = []
         priceEntries = []
         listsError = nil

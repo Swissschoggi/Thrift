@@ -62,6 +62,11 @@ struct DiscoverView: View {
                 CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters })
                     .padding(.vertical, 6)
 
+                if store.wishlistMatchShopCount > 0 {
+                    wishlistMatchBanner
+                        .padding(.bottom, 4)
+                }
+
                 content
                     .refreshable {
                         store.searchNearby()
@@ -423,6 +428,37 @@ struct DiscoverView: View {
         } else {
             resultsList
         }
+    }
+
+    private var wishlistMatchBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(TTTheme.accent)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(store.wishlistMatchShopCount) shop\(store.wishlistMatchShopCount == 1 ? "" : "s") match your wishlist")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(TTTheme.ink)
+                if !wishlistMatchSummary.isEmpty {
+                    Text(wishlistMatchSummary)
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+        }
+        .padding(10)
+        .background(TTTheme.accentSoft,
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal)
+    }
+
+    private var wishlistMatchSummary: String {
+        let titles = Array(Set(store.wishlistMatches.values.flatMap { $0 }.map(\.title)))
+            .sorted()
+        return titles.prefix(2).joined(separator: " · ")
     }
 
     private var resultsList: some View {
