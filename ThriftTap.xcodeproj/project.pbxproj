@@ -63,6 +63,7 @@
 		C3A2B3D4E5F60718293A4B10 /* ShopStore+Trips.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B10 /* ShopStore+Trips.swift */; };
 		C3A2B3D4E5F60718293A4B11 /* ShopStore+ProgressActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B11 /* ShopStore+ProgressActivity.swift */; };
 		C3A2B3D4E5F60718293A4B12 /* ShopStore+PersistenceBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B12 /* ShopStore+PersistenceBackup.swift */; };
+		C3A2B3D4E5F60718293A4B13 /* FriendsLeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B13 /* FriendsLeaderboardView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -125,6 +126,7 @@
 		D3A2B3C4D5E6F708192A3B10 /* ShopStore+Trips.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Trips.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B11 /* ShopStore+ProgressActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+ProgressActivity.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B12 /* ShopStore+PersistenceBackup.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+PersistenceBackup.swift"; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B13 /* FriendsLeaderboardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FriendsLeaderboardView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -202,6 +204,7 @@
 				D1A2B3C4D5E6F708192A3B0D /* EditSuggestions.swift */,
 				D1A2B3C4D5E6F708192A3B0F /* AdminDashboardView.swift */,
 				D1A2B3C4D5E6F708192A3B10 /* SpendSummaryView.swift */,
+				D3A2B3C4D5E6F708192A3B13 /* FriendsLeaderboardView.swift */,
 				D3A2B3C4D5E6F708192A3B01 /* ShopStore+LocationSearch.swift */,
 				D3A2B3C4D5E6F708192A3B02 /* ShopStore+Filters.swift */,
 				D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */,
@@ -333,6 +336,7 @@
 				C1A2B3D4E5F60718293A4B0B /* EditSuggestions.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0D /* AdminDashboardView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0E /* SpendSummaryView.swift in Sources */,
+				C3A2B3D4E5F60718293A4B13 /* FriendsLeaderboardView.swift in Sources */,
 				C3A2B3D4E5F60718293A4B01 /* ShopStore+LocationSearch.swift in Sources */,
 				C3A2B3D4E5F60718293A4B02 /* ShopStore+Filters.swift in Sources */,
 				C3A2B3D4E5F60718293A4B03 /* ShopStore+Sync.swift in Sources */,

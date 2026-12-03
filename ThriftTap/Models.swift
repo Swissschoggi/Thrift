@@ -638,6 +638,31 @@ struct ProfileSummary: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+struct FriendLeaderboardEntry: Identifiable, Decodable, Sendable {
+    let userID: String
+    let displayName: String?
+    let shopsAdded: Int
+    let photosUploaded: Int
+    let points: Int
+    let isMe: Bool
+
+    var id: String { userID }
+
+    var name: String {
+        let trimmed = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? "Thrifter" : trimmed
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case displayName = "display_name"
+        case shopsAdded = "shops_added"
+        case photosUploaded = "photos_uploaded"
+        case points
+        case isMe = "is_me"
+    }
+}
+
 struct AdminDashboardStats: Decodable, Sendable {
     let pendingEditSuggestions: Int
     let pendingIssueReports: Int
