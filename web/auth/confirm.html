@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thrift — Confirm your email</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="center-page">
+    <div style="max-width:560px">
+      <img src="/assets/icon.png" alt="" width="64" height="64" style="border-radius:16px;margin:0 auto 18px" />
+      <div class="eyebrow">Thrift</div>
+      <h1 id="title" style="font-size:clamp(38px,7vw,64px)">Confirm your email.</h1>
+      <p id="message">Opening Thrift… If nothing happens, use the button below.</p>
+      <a class="button" id="open-app" href="thrift://auth/confirm">Open Thrift</a>
+      <p style="margin-top:22px;font-size:13px;color:var(--soft)">
+        If the button does nothing, open this page in Safari and try again.
+        You can close this tab after returning to the app.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var tokenHash = params.get('token_hash');
+      var type = params.get('type') || 'signup';
+      var title = document.getElementById('title');
+      var message = document.getElementById('message');
+      var open = document.getElementById('open-app');
+
+      if (!tokenHash) {
+        title.textContent = 'Link incomplete';
+        message.textContent = 'This confirmation link is missing its token. Request a new email from Thrift.';
+        open.textContent = 'Back to Thrift';
+        open.href = 'https://thriftapp.info/';
+        return;
+      }
+
+      var target = 'thrift://auth/confirm?'
+        + 'token_hash=' + encodeURIComponent(tokenHash)
+        + '&type=' + encodeURIComponent(type);
+      open.href = target;
+
+      setTimeout(function () {
+        window.location.href = target;
+      }, 250);
+    })();
+  </script>
+</body>
+</html>

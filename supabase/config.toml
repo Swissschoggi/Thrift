@@ -35,14 +35,15 @@ content_path = "./templates/invite.html"
 subject = "Confirm your new Thrift email"
 content_path = "./templates/email_change.html"
 
-# Branded sending: point these at your own SMTP provider (Resend, Postmark,
-# SendGrid, SES, etc.). For the hosted project, mirror the same values in
-# Dashboard -> Authentication -> SMTP Settings.
+# Branded sending through Resend. For the hosted project, configure the same
+# values in Dashboard -> Authentication -> SMTP Settings.
+# Local development uses Mailpit by default. To test real delivery locally,
+# set enabled = true and export RESEND_API_KEY with the sending key.
 [auth.email.smtp]
 enabled = false
-host = "smtp.example.com"
-port = 587
-user = "smtp-user"
-pass = "replace-with-smtp-password"
-admin_email = "hello@example.com"
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "no-reply@mail.thriftapp.info"
 sender_name = "Thrift"
