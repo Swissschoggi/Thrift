@@ -1142,9 +1142,7 @@ private struct LogPurchaseView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    ShopSelector(selectedShopID: $selectedShopID,
-                                 fallbackShopID: shop?.id,
-                                 fallbackShopName: shop?.name)
+                    ShopSelector(selectedShopID: $selectedShopID)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
@@ -1579,7 +1577,9 @@ struct AddPriceEntryView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    ShopSelector(selectedShopID: $selectedShopID)
+                    ShopSelector(selectedShopID: $selectedShopID,
+                                 fallbackShopID: shop?.id,
+                                 fallbackShopName: shop?.name)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
