@@ -13,6 +13,7 @@ struct TripPreferences: Sendable {
     var amenityIDs: Set<String>
     var maxStops: Int
     var startAtUserLocation: Bool
+    var day: Date
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -120,6 +121,7 @@ enum TripPlanner {
             let shop = candidate.shop
             let distance = shop.distance(from: centerLocation)
             guard distance <= radiusMeters else { continue }
+            guard shop.schedule?.isClosed(on: preferences.day) != true else { continue }
 
             let consensus = store.consensus(for: shop)
             let keyword = preferences.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -330,6 +332,7 @@ struct TripGeneratorView: View {
     @State private var priceTier: ShopPriceTier?
     @State private var maxStops = 5
     @State private var startAtUserLocation = false
+    @State private var tripDay = Date()
     @State private var showingAreaPicker = false
     @State private var isGenerating = false
     @State private var generatedShops: [Shop] = []
@@ -454,6 +457,11 @@ struct TripGeneratorView: View {
         TTCard {
             VStack(alignment: .leading, spacing: 14) {
                 TTSectionHeader(title: "Trip preferences")
+
+                DatePicker("Day",
+                           selection: $tripDay,
+                           displayedComponents: .date)
+                    .font(.subheadline)
 
                 Stepper(value: $maxStops, in: 2...12) {
                     HStack {
@@ -630,7 +638,8 @@ struct TripGeneratorView: View {
             priceTier: priceTier,
             amenityIDs: selectedAmenities,
             maxStops: maxStops,
-            startAtUserLocation: startAtUserLocation
+            startAtUserLocation: startAtUserLocation,
+            day: tripDay
         )
 
         isGenerating = true

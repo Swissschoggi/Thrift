@@ -88,6 +88,27 @@ struct ShopSchedule: Codable, Hashable, Sendable {
         return isOpen(intervals: today.intervals, now: now)
     }
 
+    /// True only when the schedule explicitly says the shop is closed on this
+    /// date. Unknown/missing hours return false so those shops remain eligible.
+    func isClosed(on date: Date, calendar: Calendar = .current) -> Bool {
+        let components = calendar.dateComponents([.month, .day, .weekday], from: date)
+        guard let weekday = components.weekday else { return false }
+
+        if let special = specials.first(where: { calendar.isDate($0.date, inSameDayAs: date) }) {
+            return special.isClosed || special.intervals.isEmpty
+        }
+
+        let month = components.month ?? 1
+        let day = components.day ?? 1
+        let hours = activeWeekly(forMonth: month, day: day) ?? weekly
+
+        guard let today = hours.first(where: { $0.weekday == weekday }) else {
+            return false
+        }
+
+        return today.isClosed || today.intervals.isEmpty
+    }
+
     var summaryLines: [String] {
         Self.displayWeekdays.map { weekday in
             let day = weekly.first { $0.weekday == weekday }

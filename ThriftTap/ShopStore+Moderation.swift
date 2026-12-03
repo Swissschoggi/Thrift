@@ -41,6 +41,13 @@ extension ShopStore {
     func approveEditSuggestion(_ suggestion: ShopEditSuggestion) async -> Bool {
         do {
             try await SupabaseService.shared.approveEditSuggestion(suggestion)
+            let updated = suggestion.payload.shop
+            if let index = communityShops.firstIndex(where: { $0.id == updated.id }) {
+                communityShops[index] = updated
+            } else {
+                communityShops.insert(updated, at: 0)
+            }
+            replaceShopReferences(id: updated.id, with: updated)
             editSuggestions.removeAll { $0.id == suggestion.id }
             editSuggestionError = nil
             syncCommunity()

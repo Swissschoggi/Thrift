@@ -57,6 +57,7 @@ struct TripView: View {
     @State private var isEstimatingRoute = false
     @State private var routeEstimateError: String?
     @State private var showingClearConfirmation = false
+    @State private var mapPosition: MapCameraPosition = .automatic
 
     init(isTab: Bool = false) {
         self.isTab = isTab
@@ -92,6 +93,7 @@ struct TripView: View {
                 } else {
                     VStack(spacing: 0) {
                         tripSummary
+                        tripMap
                         List {
                             ForEach(store.tripShops) { shop in
                                 VStack(alignment: .leading, spacing: 4) {
@@ -129,30 +131,6 @@ struct TripView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()
                         .disabled(store.tripShops.isEmpty)
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    if !store.tripShops.isEmpty {
-                        HStack(spacing: 10) {
-                            Button {
-                                showingGenerator = true
-                            } label: {
-                                Label("Generate", systemImage: "wand.and.stars")
-                            }
-                            .buttonStyle(TTSecondaryButtonStyle())
-
-                            ShareLink(item: shareText) {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
-                            .buttonStyle(TTSecondaryButtonStyle())
-
-                            Button {
-                                openInMaps()
-                            } label: {
-                                Label("Maps", systemImage: "map")
-                            }
-                            .buttonStyle(TTSecondaryButtonStyle())
-                        }
-                    }
                 }
             }
             .alert("Couldn't open Maps", isPresented: $showingMapError) {
@@ -287,6 +265,30 @@ struct TripView: View {
 
             HStack(spacing: 8) {
                 Button {
+                    showingGenerator = true
+                } label: {
+                    Label("Generate", systemImage: "wand.and.stars")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+
+                ShareLink(item: shareText) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+
+                Button {
+                    openInMaps()
+                } label: {
+                    Label("Maps", systemImage: "map")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TTSecondaryButtonStyle())
+            }
+
+            HStack(spacing: 8) {
+                Button {
                     store.addSavedShopsToTrip()
                 } label: {
                     Label("Add Saved", systemImage: "heart")
@@ -310,6 +312,66 @@ struct TripView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(TTTheme.stroke).frame(height: 1)
         }
+    }
+
+    private var tripMap: some View {
+        Map(position: $mapPosition) {
+            if tripCoordinates.count > 1 {
+                MapPolyline(coordinates: tripCoordinates)
+                    .stroke(TTTheme.accent.opacity(0.8),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
+
+            ForEach(Array(store.tripShops.enumerated()), id: \.element.id) { index, shop in
+                Annotation(shop.name, coordinate: shop.coordinate, anchor: .bottom) {
+                    ZStack {
+                        Circle()
+                            .fill(TTTheme.accent)
+                            .frame(width: 30, height: 30)
+                            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                        Text("\(index + 1)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+            }
+        }
+        .mapControls {
+            MapCompass()
+        }
+        .frame(height: 190)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
+        )
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .onAppear(perform: updateMapCamera)
+        .onChange(of: store.tripShopIDs) { _, _ in
+            updateMapCamera()
+        }
+    }
+
+    private var tripCoordinates: [CLLocationCoordinate2D] {
+        store.tripShops.map(\.coordinate)
+    }
+
+    private func updateMapCamera() {
+        let coordinates = tripCoordinates
+        guard !coordinates.isEmpty else {
+            mapPosition = .automatic
+            return
+        }
+
+        var rect = MKMapRect.null
+        for coordinate in coordinates {
+            let point = MKMapPoint(coordinate)
+            rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 0, height: 0))
+        }
+
+        let padding = max(rect.width, rect.height) * 0.25 + 1_000
+        mapPosition = .rect(rect.insetBy(dx: -padding, dy: -padding))
     }
 
     private var totalDistance: CLLocationDistance {

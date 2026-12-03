@@ -164,6 +164,23 @@ extension ShopStore {
     }
 
     func replaceShopReferences(id: String, with shop: Shop) {
+        if let index = shops.firstIndex(where: { $0.id == id }) {
+            shops[index] = shop
+        }
+        if let index = externalShops.firstIndex(where: { $0.id == id }) {
+            externalShops[index] = shop
+        }
+        if let index = communityShops.firstIndex(where: { $0.id == id }) {
+            communityShops[index] = shop
+        }
+        if let index = customShops.firstIndex(where: { $0.id == id }) {
+            customShops[index] = shop
+            persistCustomShops()
+        }
+        if let index = tripShopCache.firstIndex(where: { $0.id == id }) {
+            tripShopCache[index] = shop
+            persistTripCache()
+        }
         if let index = savedShops.firstIndex(where: { $0.id == id }) {
             savedShops[index] = shop
             persistSavedShops()
