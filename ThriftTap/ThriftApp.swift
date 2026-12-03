@@ -5,6 +5,8 @@ struct ThriftApp: App {
     @StateObject private var store = ShopStore()
     @StateObject private var session = UserSession()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var pendingGoogleMapsURL: String?
+    @State private var sharedStorageError: String?
 
     var body: some Scene {
         WindowGroup {
@@ -37,6 +39,17 @@ struct ThriftApp: App {
                     }
                 }
                 .onOpenURL { url in
+                    if url.host == "google-maps-import" {
+                        switch SharedImportStore.consumePendingURL() {
+                        case .success(let pendingURL):
+                            pendingGoogleMapsURL = pendingURL
+                            sharedStorageError = nil
+                        case .failure(let error):
+                            sharedStorageError = error.localizedDescription
+                        }
+                        return
+                    }
+
                     Task {
                         if url.host == "auth", url.path == "/confirm" {
                             _ = await session.handleEmailConfirmation(url: url)
@@ -49,6 +62,17 @@ struct ThriftApp: App {
                             await store.refreshPinterestStatus()
                         }
                     }
+                }
+                .alert("Shared storage unavailable",
+                       isPresented: Binding(
+                           get: { sharedStorageError != nil },
+                           set: { if !$0 { sharedStorageError = nil } }
+                       )) {
+                    Button("OK", role: .cancel) {
+                        sharedStorageError = nil
+                    }
+                } message: {
+                    Text(sharedStorageError ?? "")
                 }
         }
     }
