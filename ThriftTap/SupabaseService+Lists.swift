@@ -48,6 +48,22 @@ extension SupabaseService {
         }
         return row
     }
+    func updateWishlistItem(id: String,
+                            title: String,
+                            note: String?,
+                            categoryID: String?,
+                            targetPrice: Double?) async throws {
+        try await patchRows(
+            path: "rest/v1/wishlist_items",
+            id: id,
+            body: [
+                "title": title,
+                "note": note ?? NSNull(),
+                "category_id": categoryID ?? NSNull(),
+                "target_price": targetPrice ?? NSNull()
+            ]
+        )
+    }
     func setWishlistFulfilled(id: String, fulfilled: Bool) async throws {
         try await patchRows(path: "rest/v1/wishlist_items",
                             id: id,
@@ -118,6 +134,22 @@ extension SupabaseService {
         }
         return row
     }
+    func updateShoppingItem(id: String,
+                            title: String,
+                            quantity: Int,
+                            categoryID: String?,
+                            estimatedPrice: Double?) async throws {
+        try await patchRows(
+            path: "rest/v1/shopping_list_items",
+            id: id,
+            body: [
+                "title": title,
+                "quantity": quantity,
+                "category_id": categoryID ?? NSNull(),
+                "estimated_price": estimatedPrice ?? NSNull()
+            ]
+        )
+    }
     func setShoppingItemChecked(id: String, checked: Bool) async throws {
         try await patchRows(path: "rest/v1/shopping_list_items",
                             id: id,
@@ -169,6 +201,26 @@ extension SupabaseService {
             throw SupabaseError.requestFailed(500, "Price entry was not saved.")
         }
         return row
+    }
+    func updatePriceEntry(id: String,
+                           shopID: String?,
+                           shopName: String?,
+                           itemName: String,
+                           price: Double,
+                           note: String?,
+                           wishlistItemID: String?) async throws {
+        try await patchRows(
+            path: "rest/v1/price_entries",
+            id: id,
+            body: [
+                "shop_id": shopID ?? NSNull(),
+                "shop_name": shopName ?? NSNull(),
+                "item_name": itemName,
+                "price": price,
+                "note": note ?? NSNull(),
+                "wishlist_item_id": wishlistItemID ?? NSNull()
+            ]
+        )
     }
     func deletePriceEntry(id: String) async throws {
         try await deleteRow(path: "rest/v1/price_entries", id: id)

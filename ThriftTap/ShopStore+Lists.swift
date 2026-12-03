@@ -156,6 +156,44 @@ extension ShopStore {
     }
 
     @MainActor
+    func updateWishlistItem(_ item: WishlistItem,
+                            title: String,
+                            note: String?,
+                            categoryID: String?,
+                            targetPrice: Double?) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            listsError = "Give the wishlist item a title."
+            return false
+        }
+
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        do {
+            try await SupabaseService.shared.updateWishlistItem(
+                id: item.id,
+                title: trimmed,
+                note: (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote,
+                categoryID: categoryID,
+                targetPrice: targetPrice
+            )
+            if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
+                wishlist[index].title = trimmed
+                wishlist[index].note = (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote
+                wishlist[index].categoryID = categoryID
+                wishlist[index].targetPrice = targetPrice
+                wishlist[index].updatedAt = Date()
+            }
+            refreshWishlistMatches()
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
     func toggleWishlistFulfilled(_ item: WishlistItem) async {
         let next = !item.isFulfilled
 
@@ -240,6 +278,43 @@ extension ShopStore {
             purchaseNote: note?.trimmingCharacters(in: .whitespacesAndNewlines),
             isChecked: true
         )
+    }
+
+    @MainActor
+    func updateShoppingItem(_ item: ShoppingListItem,
+                            title: String,
+                            quantity: Int,
+                            categoryID: String?,
+                            estimatedPrice: Double?) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            listsError = "Give the shopping item a title."
+            return false
+        }
+
+        let clamped = min(max(quantity, 1), 99)
+
+        do {
+            try await SupabaseService.shared.updateShoppingItem(
+                id: item.id,
+                title: trimmed,
+                quantity: clamped,
+                categoryID: categoryID,
+                estimatedPrice: estimatedPrice
+            )
+            if let index = shoppingList.firstIndex(where: { $0.id == item.id }) {
+                shoppingList[index].title = trimmed
+                shoppingList[index].quantity = clamped
+                shoppingList[index].categoryID = categoryID
+                shoppingList[index].estimatedPrice = estimatedPrice
+                shoppingList[index].updatedAt = Date()
+            }
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
     }
 
     @MainActor
@@ -337,6 +412,49 @@ extension ShopStore {
                 wishlistItemID: wishlistItemID
             )
             priceEntries.insert(PriceEntry(remote: remote), at: 0)
+            listsError = nil
+            return true
+        } catch {
+            listsError = error.localizedDescription
+            return false
+        }
+    }
+
+    @MainActor
+    func updatePriceEntry(_ entry: PriceEntry,
+                          shopID: String?,
+                          shopName: String?,
+                          itemName: String,
+                          price: Double,
+                          note: String?,
+                          wishlistItemID: String?) async -> Bool {
+        let trimmed = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, price >= 0 else {
+            listsError = "Enter an item and a valid price."
+            return false
+        }
+
+        let trimmedShop = shopName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        do {
+            try await SupabaseService.shared.updatePriceEntry(
+                id: entry.id,
+                shopID: shopID,
+                shopName: (trimmedShop?.isEmpty ?? true) ? nil : trimmedShop,
+                itemName: trimmed,
+                price: price,
+                note: (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote,
+                wishlistItemID: wishlistItemID
+            )
+            if let index = priceEntries.firstIndex(where: { $0.id == entry.id }) {
+                priceEntries[index].shopID = shopID
+                priceEntries[index].shopName = (trimmedShop?.isEmpty ?? true) ? nil : trimmedShop
+                priceEntries[index].itemName = trimmed
+                priceEntries[index].price = price
+                priceEntries[index].note = (trimmedNote?.isEmpty ?? true) ? nil : trimmedNote
+                priceEntries[index].wishlistItemID = wishlistItemID
+            }
             listsError = nil
             return true
         } catch {

@@ -42,6 +42,9 @@ struct ListsView: View {
     @State private var showingLogin = false
     @State private var photoTarget: WishlistItem?
     @State private var spendTarget: ShoppingListItem?
+    @State private var wishlistEditTarget: WishlistItem?
+    @State private var shoppingEditTarget: ShoppingListItem?
+    @State private var priceEditTarget: PriceEntry?
     @State private var showingClearCheckedConfirmation = false
 
     init(isTab: Bool = false) {
@@ -124,6 +127,18 @@ struct ListsView: View {
             }
             .sheet(item: $spendTarget) { item in
                 LogSpendView(item: item)
+                    .environmentObject(store)
+            }
+            .sheet(item: $wishlistEditTarget) { item in
+                EditWishlistItemView(item: item)
+                    .environmentObject(store)
+            }
+            .sheet(item: $shoppingEditTarget) { item in
+                EditShoppingItemView(item: item)
+                    .environmentObject(store)
+            }
+            .sheet(item: $priceEditTarget) { entry in
+                EditPriceEntryView(entry: entry)
                     .environmentObject(store)
             }
             .confirmationDialog("Clear checked items?",
@@ -214,6 +229,24 @@ struct ListsView: View {
                             .font(.caption)
                             .foregroundStyle(TTTheme.subtleInk)
                     }
+                    if let category = categoryLabel(for: item.categoryID) {
+                        Label(category, systemImage: "tag")
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+                    if let best = bestPrice(for: item) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "tag.fill")
+                            Text("Best \(MoneyFormat.text(best.price, currency: best.currency))")
+                            if let shop = best.shopName, !shop.isEmpty {
+                                Text("· \(shop)")
+                            }
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(item.targetPrice.map { best.price <= $0 } == true
+                                         ? TTTheme.accent
+                                         : TTTheme.subtleInk)
+                    }
                 }
 
                 Spacer()
@@ -228,14 +261,24 @@ struct ListsView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.photoPath == nil ? "Add photo" : "Change photo")
 
-                Button(role: .destructive) {
-                    Task { await store.deleteWishlistItem(item) }
+                Menu {
+                    Button {
+                        wishlistEditTarget = item
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        Task { await store.deleteWishlistItem(item) }
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("More actions")
             }
         }
         .opacity(item.isFulfilled ? 0.65 : 1)
@@ -441,6 +484,12 @@ struct ListsView: View {
                     .font(.caption)
                     .foregroundStyle(TTTheme.subtleInk)
 
+                    if let category = categoryLabel(for: item.categoryID) {
+                        Label(category, systemImage: "tag")
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
                     if let actual = item.actualPrice {
                         Text("Spent \(MoneyFormat.text(actual, currency: item.currency))")
                             .font(.caption.weight(.semibold))
@@ -465,14 +514,24 @@ struct ListsView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Log amount spent")
 
-                Button(role: .destructive) {
-                    Task { await store.deleteShoppingItem(item) }
+                Menu {
+                    Button {
+                        shoppingEditTarget = item
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        Task { await store.deleteShoppingItem(item) }
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("More actions")
             }
         }
         .opacity(item.isChecked ? 0.65 : 1)
@@ -522,6 +581,11 @@ struct ListsView: View {
                             .font(.caption)
                             .foregroundStyle(TTTheme.subtleInk)
                     }
+                    if let linked = store.wishlist.first(where: { $0.id == entry.wishlistItemID }) {
+                        Label(linked.title, systemImage: "sparkles")
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.accent)
+                    }
                 }
 
                 Spacer()
@@ -535,22 +599,46 @@ struct ListsView: View {
                         .foregroundStyle(TTTheme.subtleInk)
                 }
 
-                Button(role: .destructive) {
-                    Task { await store.deletePriceEntry(entry) }
+                Menu {
+                    Button {
+                        priceEditTarget = entry
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        Task { await store.deletePriceEntry(entry) }
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                        .foregroundStyle(TTTheme.subtleInk)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("More actions")
             }
         }
+    }
+
+    private func categoryLabel(for id: String?) -> String? {
+        guard let id,
+              let tag = store.availableCategories.first(where: { $0.id == id }) else {
+            return nil
+        }
+        return tag.name
+    }
+
+    private func bestPrice(for item: WishlistItem) -> PriceEntry? {
+        store.priceEntries
+            .filter { $0.wishlistItemID == item.id && $0.currency == item.currency }
+            .min { $0.price < $1.price }
     }
 
     private func addTapped() {
         switch tab {
         case .wishlist: showingWishlistAdd = true
-        case .shopping: showingPurchaseAdd = true
+        case .shopping: showingShoppingAdd = true
         case .prices: showingPriceAdd = true
         }
     }
@@ -757,12 +845,29 @@ private struct ShopSelector: View {
     @EnvironmentObject private var store: ShopStore
     @Binding var selectedShopID: String?
     var title: String = "Shop (optional)"
+    var fallbackShopID: String? = nil
+    var fallbackShopName: String? = nil
+
+    private struct Option: Identifiable {
+        let id: String
+        let name: String
+    }
+
+    private var options: [Option] {
+        var items = store.selectableShops.map { Option(id: $0.id, name: $0.name) }
+        if let fallbackShopID,
+           let fallbackShopName,
+           !items.contains(where: { $0.id == fallbackShopID }) {
+            items.append(Option(id: fallbackShopID, name: fallbackShopName))
+        }
+        return items
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Picker(title, selection: $selectedShopID) {
                 Text("None").tag(String?.none)
-                ForEach(store.selectableShops) { shop in
+                ForEach(options) { shop in
                     Text(shop.name).tag(Optional(shop.id))
                 }
             }
@@ -1037,7 +1142,9 @@ private struct LogPurchaseView: View {
                             .foregroundStyle(TTTheme.subtleInk)
                     }
 
-                    ShopSelector(selectedShopID: $selectedShopID)
+                    ShopSelector(selectedShopID: $selectedShopID,
+                                 fallbackShopID: shop?.id,
+                                 fallbackShopName: shop?.name)
 
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textInputAutocapitalization(.sentences)
@@ -1525,6 +1632,348 @@ struct AddPriceEntryView: View {
             wishlistItemID: wishlistItemID
         )
 
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't save that price."
+        }
+    }
+}
+
+private struct EditWishlistItemView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let item: WishlistItem
+
+    @State private var title: String
+    @State private var note: String
+    @State private var targetPrice: String
+    @State private var categoryID: String?
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(item: WishlistItem) {
+        self.item = item
+        _title = State(initialValue: item.title)
+        _note = State(initialValue: item.note ?? "")
+        _targetPrice = State(initialValue: item.targetPrice.map { String(format: "%.2f", $0) } ?? "")
+        _categoryID = State(initialValue: item.categoryID)
+    }
+
+    var body: some View {
+        ListEditorShell(title: "Edit Wishlist Item",
+                        isSaving: isSaving,
+                        canSave: !title.trimmed.isEmpty,
+                        onSave: { Task { await save() } }) {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("What are you looking for?", text: $title)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    HStack(spacing: 8) {
+                        TextField("Target price", text: $targetPrice)
+                            .keyboardType(.decimalPad)
+                            .padding(12)
+                            .background(TTTheme.canvas.opacity(0.65),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(item.currency)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    TextField("Notes (optional)", text: $note, axis: .vertical)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Category (optional)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+
+                        TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                            TTPill("Any", isSelected: categoryID == nil) {
+                                categoryID = nil
+                            }
+                            ForEach(store.availableCategories) { category in
+                                TTPill(category.name, isSelected: categoryID == category.id) {
+                                    categoryID = categoryID == category.id ? nil : category.id
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var parsedTarget: Double? {
+        let trimmed = targetPrice.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Double(trimmed.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func save() async {
+        isSaving = true
+        let success = await store.updateWishlistItem(
+            item,
+            title: title,
+            note: note,
+            categoryID: categoryID,
+            targetPrice: parsedTarget
+        )
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't save that item."
+        }
+    }
+}
+
+private struct EditShoppingItemView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let item: ShoppingListItem
+
+    @State private var title: String
+    @State private var quantity: Int
+    @State private var estimatedPrice: String
+    @State private var categoryID: String?
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(item: ShoppingListItem) {
+        self.item = item
+        _title = State(initialValue: item.title)
+        _quantity = State(initialValue: item.quantity)
+        _estimatedPrice = State(initialValue: item.estimatedPrice.map { String(format: "%.2f", $0) } ?? "")
+        _categoryID = State(initialValue: item.categoryID)
+    }
+
+    var body: some View {
+        ListEditorShell(title: "Edit Shopping Item",
+                        isSaving: isSaving,
+                        canSave: !title.trimmed.isEmpty,
+                        onSave: { Task { await save() } }) {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("What do you need?", text: $title)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    Stepper(value: $quantity, in: 1...99) {
+                        HStack {
+                            Text("Quantity")
+                            Spacer()
+                            Text("\(quantity)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(TTTheme.accent)
+                        }
+                        .font(.subheadline)
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField("Estimated price", text: $estimatedPrice)
+                            .keyboardType(.decimalPad)
+                            .padding(12)
+                            .background(TTTheme.canvas.opacity(0.65),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(item.currency)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Category (optional)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+
+                        TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                            TTPill("Any", isSelected: categoryID == nil) {
+                                categoryID = nil
+                            }
+                            ForEach(store.availableCategories) { category in
+                                TTPill(category.name, isSelected: categoryID == category.id) {
+                                    categoryID = categoryID == category.id ? nil : category.id
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var parsedEstimate: Double? {
+        let trimmed = estimatedPrice.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Double(trimmed.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func save() async {
+        isSaving = true
+        let success = await store.updateShoppingItem(
+            item,
+            title: title,
+            quantity: quantity,
+            categoryID: categoryID,
+            estimatedPrice: parsedEstimate
+        )
+        isSaving = false
+
+        if success {
+            dismiss()
+        } else {
+            errorMessage = store.listsError ?? "Couldn't save that item."
+        }
+    }
+}
+
+private struct EditPriceEntryView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let entry: PriceEntry
+
+    @State private var itemName: String
+    @State private var price: String
+    @State private var selectedShopID: String?
+    @State private var note: String
+    @State private var wishlistItemID: String?
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    init(entry: PriceEntry) {
+        self.entry = entry
+        _itemName = State(initialValue: entry.itemName)
+        _price = State(initialValue: String(format: "%.2f", entry.price))
+        _selectedShopID = State(initialValue: entry.shopID)
+        _note = State(initialValue: entry.note ?? "")
+        _wishlistItemID = State(initialValue: entry.wishlistItemID)
+    }
+
+    var body: some View {
+        ListEditorShell(title: "Edit Price",
+                        isSaving: isSaving,
+                        canSave: !itemName.trimmed.isEmpty && parsedPrice != nil,
+                        onSave: { Task { await save() } }) {
+            TTCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Item", text: $itemName)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    HStack(spacing: 8) {
+                        TextField("Price", text: $price)
+                            .keyboardType(.decimalPad)
+                            .padding(12)
+                            .background(TTTheme.canvas.opacity(0.65),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(entry.currency)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    ShopSelector(selectedShopID: $selectedShopID,
+                                 fallbackShopID: entry.shopID,
+                                 fallbackShopName: entry.shopName)
+
+                    TextField("Note (optional)", text: $note, axis: .vertical)
+                        .textInputAutocapitalization(.sentences)
+                        .padding(12)
+                        .background(TTTheme.canvas.opacity(0.65),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    if !wishlistOptions.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Link to wishlist (optional)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(TTTheme.subtleInk)
+
+                            Picker("Wishlist item", selection: $wishlistItemID) {
+                                Text("None").tag(String?.none)
+                                ForEach(wishlistOptions) { item in
+                                    Text(item.title).tag(String?.some(item.id))
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                    }
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var wishlistOptions: [WishlistItem] {
+        var options = store.wishlist.filter { !$0.isFulfilled }
+        if let id = entry.wishlistItemID,
+           let current = store.wishlist.first(where: { $0.id == id }),
+           !options.contains(where: { $0.id == id }) {
+            options.insert(current, at: 0)
+        }
+        return options
+    }
+
+    private var parsedPrice: Double? {
+        Double(price.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func save() async {
+        guard let parsedPrice else { return }
+        isSaving = true
+
+        let selectedShop = store.selectableShops.first { $0.id == selectedShopID }
+        let shopID = selectedShop?.id ?? (selectedShopID == nil ? nil : entry.shopID)
+        let shopName: String?
+        if let selectedShop {
+            shopName = selectedShop.name
+        } else if selectedShopID == nil {
+            shopName = entry.shopID == nil ? entry.shopName : nil
+        } else {
+            shopName = entry.shopName
+        }
+
+        let success = await store.updatePriceEntry(
+            entry,
+            shopID: shopID,
+            shopName: shopName,
+            itemName: itemName,
+            price: parsedPrice,
+            note: note,
+            wishlistItemID: wishlistItemID
+        )
         isSaving = false
 
         if success {
