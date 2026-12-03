@@ -294,6 +294,7 @@
 				B482DDB761BC758491773112 /* ShareViewController.swift */,
 			);
 			name = ThriftShareExtension;
+			path = ThriftShareExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
