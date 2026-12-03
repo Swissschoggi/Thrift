@@ -88,6 +88,7 @@ struct TripView: View {
                         }
                         .padding(.top, 4)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     VStack(spacing: 0) {
                         tripSummary
