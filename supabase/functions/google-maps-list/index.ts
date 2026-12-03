@@ -179,6 +179,11 @@ async function resolveList(
   inputURL: URL,
   cookieJar: Map<string, string>,
 ): Promise<ResolvedList> {
+  const direct = listIdentity(inputURL);
+  if (direct.listID) {
+    return direct as ResolvedList;
+  }
+
   const { finalURL } = await fetchWithCookies(
     inputURL,
     {
@@ -191,12 +196,8 @@ async function resolveList(
     cookieJar,
   );
 
-  const listIDMatch =
-    finalURL.href.match(/!2s(-?[\w-]+)!/) ??
-    finalURL.href.match(/\/placelists\/list\/(-?[\w-]+)/);
-  const listID = listIDMatch?.[1] ?? null;
-
-  if (!listID) {
+  const resolved = listIdentity(finalURL);
+  if (!resolved.listID) {
     throw new ImportError(
       "not_a_list",
       "That link does not point to a Google Maps list. Share the list itself, not a single place or map view.",
@@ -204,9 +205,19 @@ async function resolveList(
     );
   }
 
+  return resolved as ResolvedList;
+}
+
+function listIdentity(fromURL: URL): Partial<ResolvedList> {
+  const listIDMatch =
+    fromURL.href.match(/!2s(-?[\w-]+)!/) ??
+    fromURL.href.match(/\/placelists\/list\/(-?[\w-]+)/);
+  const listID = listIDMatch?.[1] ?? null;
+  if (!listID) return {};
+
   const tokenMatch =
-    finalURL.href.match(/token%3D([\w-]+)/) ??
-    finalURL.href.match(/[?&]token=([\w-]+)/);
+    fromURL.href.match(/token%3D([\w-]+)/) ??
+    fromURL.href.match(/[?&]token=([\w-]+)/);
   const token = tokenMatch?.[1] ?? null;
 
   const listPageURL = `https://www.google.com/maps/placelists/list/${listID}${
@@ -394,10 +405,6 @@ function parsePlace(raw: unknown, sourceIndex: number): ParsedPlace {
   const googlePlaceID = typeof rawPlaceID === "string" && rawPlaceID.trim().length
     ? rawPlaceID.trim()
     : null;
-
-  if (!googleCID && !googlePlaceID) {
-    throw invalidPlace(sourceIndex, "Place source identifier was missing.");
-  }
 
   return {
     name,

@@ -5,7 +5,8 @@ struct ThriftApp: App {
     @StateObject private var store = ShopStore()
     @StateObject private var session = UserSession()
     @Environment(\.scenePhase) private var scenePhase
-    @State private var pendingGoogleMapsURL: String?
+    @State private var googleMapsImportResult: GoogleMapsImportResult?
+    @State private var googleMapsImportAlert: GoogleMapsImportAlert?
     @State private var sharedStorageError: String?
 
     var body: some Scene {
@@ -42,8 +43,28 @@ struct ThriftApp: App {
                     if url.host == "google-maps-import" {
                         switch SharedImportStore.consumePendingURL() {
                         case .success(let pendingURL):
-                            pendingGoogleMapsURL = pendingURL
                             sharedStorageError = nil
+                            Task {
+                                do {
+                                    let result = try await SupabaseService.shared
+                                        .fetchGoogleMapsList(url: pendingURL)
+                                    await MainActor.run {
+                                        googleMapsImportResult = result
+                                        googleMapsImportAlert = GoogleMapsImportAlert(
+                                            title: "Google Maps list loaded",
+                                            message: "\(result.count) places are ready to review."
+                                        )
+                                    }
+                                } catch {
+                                    await MainActor.run {
+                                        googleMapsImportResult = nil
+                                        googleMapsImportAlert = GoogleMapsImportAlert(
+                                            title: "Couldn't import list",
+                                            message: error.localizedDescription
+                                        )
+                                    }
+                                }
+                            }
                         case .failure(let error):
                             sharedStorageError = error.localizedDescription
                         }
@@ -74,8 +95,19 @@ struct ThriftApp: App {
                 } message: {
                     Text(sharedStorageError ?? "")
                 }
+                .alert(item: $googleMapsImportAlert) { alert in
+                    Alert(title: Text(alert.title),
+                          message: Text(alert.message),
+                          dismissButton: .default(Text("OK")))
+                }
         }
     }
+}
+
+private struct GoogleMapsImportAlert: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
 }
 
 struct RootTabView: View {
