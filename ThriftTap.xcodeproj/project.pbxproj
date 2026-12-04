@@ -12,6 +12,7 @@
 		1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */; };
 		1C0F32F7054448F25933D971 /* SavedAndCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D791708CFB8F7D3F36F670 /* SavedAndCheckIns.swift */; };
 		20DFA903AD1EAA2E17884FA3 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B482DDB761BC758491773112 /* ShareViewController.swift */; };
+		3874CC2E820495CC9A1FB7EF /* GoogleMapsImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9B494B8D667D8D6AC4B9FA /* GoogleMapsImportView.swift */; };
 		4231F9F9C2AC1B62CDA1759D /* PlaceSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6217D1B355C01AA88B843010 /* PlaceSearchService.swift */; };
 		65A1CCF26E7678D82F96B974 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5476931E302957F531528C7A /* SupabaseConfig.swift */; };
 		669E681A1D37C7CE6E7C1D00 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBC6214BFC68BAE1DA3C731 /* MapScreen.swift */; };
@@ -117,6 +118,7 @@
 		6C4BFD5044F8EDFFC0F07322 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		789E76B55C4B39F44945FEED /* Haptics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		861A77354B11F34DCAA80025 /* SharedImportStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedImportStore.swift; sourceTree = "<group>"; };
+		8E9B494B8D667D8D6AC4B9FA /* GoogleMapsImportView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GoogleMapsImportView.swift; sourceTree = "<group>"; };
 		9B0671FA8276A576A682C358 /* PassportView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PassportView.swift; sourceTree = "<group>"; };
 		AFF28C48C0A4441E3FF211E4 /* SupabaseService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SupabaseService.swift; sourceTree = "<group>"; };
 		B482DDB761BC758491773112 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -276,6 +278,7 @@
 				D1A2B3C4D5E6F708192A3B0E /* FriendsView.swift */,
 				861A77354B11F34DCAA80025 /* SharedImportStore.swift */,
 				61A0B53D3671E6EF770D1B27 /* SupabaseService+GoogleMapsImport.swift */,
+				8E9B494B8D667D8D6AC4B9FA /* GoogleMapsImportView.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -458,6 +461,7 @@
 				C1A2B3D4E5F60718293A4B0C /* FriendsView.swift in Sources */,
 				9583F6AFC0C216C0FDD6EE2B /* SharedImportStore.swift in Sources */,
 				B27F6517EECFAFAAB3FE191D /* SupabaseService+GoogleMapsImport.swift in Sources */,
+				3874CC2E820495CC9A1FB7EF /* GoogleMapsImportView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

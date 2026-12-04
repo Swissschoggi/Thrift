@@ -1,0 +1,302 @@
+import SwiftUI
+
+struct GoogleMapsListImportView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var urlText = ""
+    @State private var isLoading = false
+    @State private var result: GoogleMapsImportResult?
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Group {
+            if let result {
+                ImportListReviewView(result: result)
+            } else {
+                pasteView
+            }
+        }
+    }
+
+    private var pasteView: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            TTSectionHeader(title: "Google Maps list",
+                                            subtitle: "Paste a public share link")
+                            Text("Open the list in Google Maps, tap Share, copy the link, and paste it here. The list must be shared by link.")
+                                .font(.footnote)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+                    }
+
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TextField("https://maps.app.goo.gl/…", text: $urlText, axis: .vertical)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .padding(12)
+                                .background(TTTheme.canvas.opacity(0.65),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        Task { await load() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isLoading {
+                                ProgressView().tint(.white)
+                            }
+                            Text(isLoading ? "Loading list…" : "Load List")
+                        }
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                    .disabled(isLoading || urlText.trimmed.isEmpty)
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Import Google Maps")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            result = try await SupabaseService.shared.fetchGoogleMapsList(url: urlText.trimmed)
+            errorMessage = nil
+        } catch {
+            result = nil
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct ImportListReviewView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    let result: GoogleMapsImportResult
+
+    private struct Candidate: Identifiable {
+        let place: GoogleMapsImportPlace
+        let shop: Shop
+        let isThrift: Bool
+        let duplicate: Shop?
+
+        var id: String { place.id }
+    }
+
+    @State private var candidates: [Candidate] = []
+    @State private var selectedIDs: Set<String> = []
+    @State private var isPreparing = true
+    @State private var isImporting = false
+    @State private var errorMessage: String?
+
+    private var thriftCandidates: [Candidate] {
+        candidates.filter(\.isThrift).sorted { $0.place.sourceIndex < $1.place.sourceIndex }
+    }
+
+    private var otherCandidates: [Candidate] {
+        candidates.filter { !$0.isThrift }.sorted { $0.place.sourceIndex < $1.place.sourceIndex }
+    }
+
+    private var selectedCandidates: [Candidate] {
+        candidates.filter { selectedIDs.contains($0.id) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    importHeader
+
+                    if isPreparing {
+                        TTLoadingView(message: "Checking places…")
+                            .frame(height: 220)
+                    } else {
+                        if !thriftCandidates.isEmpty {
+                            candidateSection(title: "Likely thrift shops",
+                                             subtitle: "\(thriftCandidates.count) places",
+                                             candidates: thriftCandidates)
+                        }
+
+                        if !otherCandidates.isEmpty {
+                            candidateSection(title: "Probably not a thrift shop",
+                                             subtitle: "Review before selecting",
+                                             candidates: otherCandidates)
+                        }
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        Task { await importSelected() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isImporting {
+                                ProgressView().tint(.white)
+                            }
+                            Text(importButtonTitle)
+                        }
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                    .disabled(selectedIDs.isEmpty || isImporting || isPreparing)
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Review Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .task(id: result.id) {
+                prepareCandidates()
+            }
+        }
+    }
+
+    private var importHeader: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 8) {
+                TTSectionHeader(title: result.list.title,
+                                subtitle: "\(result.count) places from Google Maps")
+                Text("Every place starts unchecked. Select only the ones you want to add. Duplicate warnings are based on nearby shops.")
+                    .font(.footnote)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+        }
+    }
+
+    private var importButtonTitle: String {
+        if isImporting {
+            return "Importing…"
+        }
+        let count = selectedIDs.count
+        return count == 1 ? "Import 1 Shop" : "Import \(count) Shops"
+    }
+
+    private func candidateSection(title: String,
+                                  subtitle: String,
+                                  candidates: [Candidate]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TTSectionHeader(title: title, subtitle: subtitle)
+
+            ForEach(candidates) { candidate in
+                candidateRow(candidate)
+            }
+        }
+    }
+
+    private func candidateRow(_ candidate: Candidate) -> some View {
+        let selected = selectedIDs.contains(candidate.id)
+
+        return TTCard {
+            HStack(alignment: .top, spacing: 12) {
+                Button {
+                    toggleSelection(candidate.id)
+                } label: {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selected ? TTTheme.accent : TTTheme.subtleInk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(selected ? "Deselect \(candidate.place.name)" : "Select \(candidate.place.name)")
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(candidate.place.name)
+                        .font(.headline)
+                        .foregroundStyle(TTTheme.ink)
+
+                    if let address = candidate.place.address, !address.isEmpty {
+                        Text(address)
+                            .font(.caption)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    if let duplicate = candidate.duplicate {
+                        Label("Looks like an existing shop: \(duplicate.name)",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                Spacer()
+            }
+        }
+    }
+
+    private func toggleSelection(_ id: String) {
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
+    }
+
+    private func prepareCandidates() {
+        isPreparing = true
+        defer { isPreparing = false }
+
+        candidates = result.places.map { place in
+            let shop = Shop(
+                id: "google:\(place.googlePlaceID ?? place.googleCID ?? String(place.sourceIndex))",
+                name: place.name,
+                latitude: place.latitude,
+                longitude: place.longitude,
+                address: place.address ?? ""
+            )
+            let duplicate = store.nearbyShop(near: shop.coordinate)
+
+            return Candidate(
+                place: place,
+                shop: shop,
+                isThrift: ShopClassifier.isEstablishedThrift(shop),
+                duplicate: duplicate
+            )
+        }
+    }
+
+    private func importSelected() async {
+        isImporting = true
+        defer { isImporting = false }
+
+        for candidate in selectedCandidates {
+            _ = store.addCustomShop(
+                name: candidate.place.name,
+                address: candidate.place.address ?? "",
+                coordinate: candidate.shop.coordinate,
+                phoneNumber: nil,
+                websiteURLString: nil
+            )
+        }
+
+        errorMessage = nil
+        dismiss()
+    }
+}

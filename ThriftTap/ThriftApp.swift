@@ -50,10 +50,7 @@ struct ThriftApp: App {
                                         .fetchGoogleMapsList(url: pendingURL)
                                     await MainActor.run {
                                         googleMapsImportResult = result
-                                        googleMapsImportAlert = GoogleMapsImportAlert(
-                                            title: "Google Maps list loaded",
-                                            message: "\(result.count) places are ready to review."
-                                        )
+                                        googleMapsImportAlert = nil
                                     }
                                 } catch {
                                     await MainActor.run {
@@ -99,6 +96,10 @@ struct ThriftApp: App {
                     Alert(title: Text(alert.title),
                           message: Text(alert.message),
                           dismissButton: .default(Text("OK")))
+                }
+                .sheet(item: $googleMapsImportResult) { result in
+                    ImportListReviewView(result: result)
+                        .environmentObject(store)
                 }
         }
     }

@@ -48,10 +48,12 @@ extension SupabaseService {
     }
 }
 
-struct GoogleMapsImportResult: Decodable, Sendable {
+struct GoogleMapsImportResult: Decodable, Identifiable, Sendable {
     let list: GoogleMapsImportList
     let places: [GoogleMapsImportPlace]
     let count: Int
+
+    var id: String { "\(list.id):\(count)" }
 }
 
 struct GoogleMapsImportList: Decodable, Sendable {

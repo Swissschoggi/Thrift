@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var showingImporter = false
     @State private var showingResetConfirmation = false
     @State private var showingOnboarding = false
+    @State private var showingGoogleMapsImport = false
     @State private var importMessage: String?
     @State private var showingImportResult = false
 
@@ -85,6 +86,10 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showingOnboarding) {
                 OnboardingView { showingOnboarding = false }
+            }
+            .sheet(isPresented: $showingGoogleMapsImport) {
+                GoogleMapsListImportView()
+                    .environmentObject(store)
             }
         }
     }
@@ -244,6 +249,16 @@ struct SettingsView: View {
                 showingImporter = true
             } label: {
                 Label("Import Backup", systemImage: "square.and.arrow.down")
+            }
+
+            Button {
+                if session.isLoggedIn {
+                    showingGoogleMapsImport = true
+                } else {
+                    showingLogin = true
+                }
+            } label: {
+                Label("Import Google Maps List", systemImage: "map")
             }
         }
     }
