@@ -79,8 +79,17 @@ final class ShareViewController: UIViewController {
             return
         }
 
-        extensionContext?.open(hostURL, completionHandler: nil)
-        extensionContext?.completeRequest(returningItems: nil)
+        guard let context = extensionContext else { return }
+        context.open(hostURL) { [weak self] opened in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if opened {
+                    self.extensionContext?.completeRequest(returningItems: nil)
+                } else {
+                    self.showError("Thrift couldn't be opened. Check that both targets are signed with the App Group entitlement and that Thrift is installed.")
+                }
+            }
+        }
     }
 
     private func isGoogleMapsURL(_ url: URL) -> Bool {
