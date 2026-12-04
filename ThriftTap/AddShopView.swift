@@ -26,6 +26,7 @@ struct AddShopView: View {
     @State private var schedule: ShopSchedule?
     @State private var showingLocationPicker = false
     @State private var showingScheduleEditor = false
+    @State private var showingGoogleMapsImport = false
 
     @State private var isResolving = false
     @State private var duplicate: Shop?
@@ -101,6 +102,10 @@ struct AddShopView: View {
                     get: { schedule ?? ShopSchedule.makeDefault() },
                     set: { schedule = $0 }
                 ))
+            }
+            .sheet(isPresented: $showingGoogleMapsImport) {
+                GoogleMapsListImportView()
+                    .environmentObject(store)
             }
             .alert("Shop may already exist", isPresented: $showingDuplicateAlert) {
                 Button("Add Anyway") { }
@@ -216,6 +221,15 @@ struct AddShopView: View {
                 Label("Pick a Location on the Map", systemImage: "mappin.and.ellipse")
             }
             .buttonStyle(TTPrimaryButtonStyle())
+            .padding(.horizontal, 32)
+
+            Button {
+                Haptics.tap()
+                showingGoogleMapsImport = true
+            } label: {
+                Label("Import from Google Maps", systemImage: "map")
+            }
+            .buttonStyle(TTSecondaryButtonStyle())
             .padding(.horizontal, 32)
 
             if let errorMessage {

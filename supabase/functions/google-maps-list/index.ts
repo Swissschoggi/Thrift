@@ -7,19 +7,12 @@ const MAX_REDIRECTS = 5;
 const MAX_IMPORT_PLACES = 500;
 const FETCH_TIMEOUT_MS = 20_000;
 
-const ALLOWED_INITIAL_HOSTS = new Set([
-  "maps.app.goo.gl",
-  "www.google.com",
-  "google.com",
-  "maps.google.com",
-]);
+const GOOGLE_HOST_PATTERN = /(^|\.)google\.[a-z]{2,}(\.[a-z]{2})?$/i;
 
-const ALLOWED_REDIRECT_HOSTS = new Set([
-  "www.google.com",
-  "google.com",
-  "maps.google.com",
-  "maps.app.goo.gl",
-]);
+function isGoogleMapsHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "maps.app.goo.gl" || GOOGLE_HOST_PATTERN.test(host);
+}
 
 type ImportErrorCode =
   | "invalid_request"
@@ -158,7 +151,7 @@ function parseInputURL(raw: string): URL {
     throw new ImportError("invalid_url", "Use a public https Google Maps list link.", 400);
   }
 
-  if (!ALLOWED_INITIAL_HOSTS.has(url.hostname.toLowerCase())) {
+  if (!isGoogleMapsHost(url.hostname)) {
     throw new ImportError(
       "invalid_url",
       "That link is not a Google Maps list link.",
@@ -474,7 +467,7 @@ async function fetchWithCookies(
     }
 
     const next = new URL(location, current);
-    if (next.protocol !== "https:" || !ALLOWED_REDIRECT_HOSTS.has(next.hostname.toLowerCase())) {
+    if (next.protocol !== "https:" || !isGoogleMapsHost(next.hostname)) {
       throw new ImportError(
         "list_unavailable",
         "That link redirected away from Google Maps.",

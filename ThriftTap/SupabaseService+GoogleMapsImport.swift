@@ -108,7 +108,7 @@ struct GoogleMapsImportError: LocalizedError, Sendable {
         case "not_a_list":
             return "That link points to a single place or map view, not a Google Maps list."
         case "list_unavailable":
-            return "That Google Maps list isn't publicly readable. Turn on link sharing and try again."
+            return "That Google Maps list isn't publicly readable. Turn on link sharing and confirm the link opens in a private browser without signing in."
         case "rate_limited":
             return "Google Maps is rate limiting imports right now. Try again later."
         case "empty_list":
