@@ -77,20 +77,12 @@ enum TripPlanner {
                             sourceBoost: store.isCommunityShop(shop) ? 1.5 : 1.0))
         }
 
-        // OpenStreetMap second-hand index for the chosen area.
-        if let results = try? await OpenStreetMapService.shared.fetchSecondHandShops(
+        // Start the optional OSM lookup alongside MapKit instead of waiting for it.
+        async let osmResultsTask = fetchOSMShops(
             latitude: center.latitude,
             longitude: center.longitude,
             radiusMeters: radiusMeters
-        ) {
-            for result in results {
-                let categories = Set(result.categoryIDs).union(inferredCategories(for: result.shop))
-                merge(Candidate(shop: result.shop,
-                                categoryIDs: categories,
-                                isVerifiedThrift: true,
-                                sourceBoost: 1.4))
-            }
-        }
+        )
 
         // MapKit search for the categories the user actually wants to shop.
         let queries = searchQueries(for: preferences.categoryIDs,
@@ -111,6 +103,16 @@ enum TripPlanner {
 
         for candidate in localResults {
             merge(candidate)
+        }
+
+        if let results = await osmResultsTask {
+            for result in results {
+                let categories = Set(result.categoryIDs).union(inferredCategories(for: result.shop))
+                merge(Candidate(shop: result.shop,
+                                categoryIDs: categories,
+                                isVerifiedThrift: true,
+                                sourceBoost: 1.4))
+            }
         }
 
         // Filter by area, relevance, and stated price tier.
@@ -211,6 +213,24 @@ enum TripPlanner {
         }
 
         return ordered
+    }
+
+    private static func fetchOSMShops(latitude: Double,
+                                      longitude: Double,
+                                      radiusMeters: CLLocationDistance) async -> [OSMShopResult]? {
+        let fetch = Task {
+            try await OpenStreetMapService.shared.fetchSecondHandShops(
+                latitude: latitude,
+                longitude: longitude,
+                radiusMeters: radiusMeters
+            )
+        }
+        let timeout = Task {
+            try await Task.sleep(nanoseconds: 8_000_000_000)
+            fetch.cancel()
+        }
+        defer { timeout.cancel() }
+        return try? await fetch.value
     }
 
     private static func routeValue(_ entry: (candidate: Candidate, score: Double),

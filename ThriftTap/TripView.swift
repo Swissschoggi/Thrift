@@ -57,6 +57,8 @@ struct TripView: View {
     @State private var isEstimatingRoute = false
     @State private var routeEstimateError: String?
     @State private var showingClearConfirmation = false
+    @State private var showingAddStop = false
+    @State private var selectedShop: Shop?
     @State private var mapPosition: MapCameraPosition = .automatic
 
     init(isTab: Bool = false) {
@@ -96,19 +98,12 @@ struct TripView: View {
                         tripMap
                         List {
                             ForEach(store.tripShops) { shop in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(shop.name)
-                                        .font(.headline)
-                                        .foregroundStyle(TTTheme.ink)
-                                    if !shop.address.isEmpty {
-                                        Text(shop.address)
-                                            .font(.subheadline)
-                                            .foregroundStyle(TTTheme.subtleInk)
-                                    }
-                                    Text(store.distanceText(for: shop))
-                                        .font(.caption)
-                                        .foregroundStyle(TTTheme.subtleInk)
+                                Button {
+                                    selectedShop = shop
+                                } label: {
+                                    tripStopRow(shop)
                                 }
+                                .buttonStyle(.plain)
                                 .listRowBackground(TTTheme.paper)
                             }
                             .onMove(perform: store.moveTrip)
@@ -138,6 +133,13 @@ struct TripView: View {
             }
             .sheet(isPresented: $showingGenerator) {
                 TripGeneratorView()
+            }
+            .sheet(isPresented: $showingAddStop) {
+                AddTripStopView()
+                    .environmentObject(store)
+            }
+            .sheet(item: $selectedShop) { shop in
+                ShopDetailView(shop: shop)
             }
             .task(id: routeKey) {
                 await estimateRoute()
@@ -248,6 +250,16 @@ struct TripView: View {
                     }
                 }
                 Spacer()
+                Button {
+                    showingAddStop = true
+                } label: {
+                    Image(systemName: "plus.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TTTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add stop")
+
                 Button {
                     store.optimizeTripOrder()
                 } label: {
@@ -374,6 +386,54 @@ struct TripView: View {
         mapPosition = .rect(rect.insetBy(dx: -padding, dy: -padding))
     }
 
+    private func tripStopRow(_ shop: Shop) -> some View {
+        let status = openStatus(for: shop)
+        let category = store.categories(for: shop).first?.name
+
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(shop.name)
+                    .font(.headline)
+                    .foregroundStyle(TTTheme.ink)
+                if !shop.address.isEmpty {
+                    Text(shop.address)
+                        .font(.subheadline)
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .lineLimit(2)
+                }
+                HStack(spacing: 8) {
+                    Text(store.distanceText(for: shop))
+                    Text("·")
+                    Text(status.text)
+                        .foregroundStyle(status.color)
+                    if let category {
+                        Text("·")
+                        Text(category)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(TTTheme.subtleInk)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.subtleInk)
+                .padding(.top, 3)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func openStatus(for shop: Shop) -> (text: String, color: Color) {
+        guard let schedule = shop.schedule, schedule.hasContent else {
+            return ("Hours unknown", TTTheme.subtleInk)
+        }
+        return schedule.isOpen()
+            ? ("Open now", .green)
+            : ("Closed now", .red)
+    }
+
     private var totalDistance: CLLocationDistance {
         let stops = store.tripShops
         guard let first = stops.first else { return 0 }
@@ -418,6 +478,91 @@ struct TripView: View {
         ])
         if !opened {
             showingMapError = true
+        }
+    }
+}
+
+
+private struct AddTripStopView: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var query = ""
+
+    private var suggestions: [Shop] {
+        let existing = Set(store.tripShopIDs)
+        let origin = store.tripShops.first?.coordinate ?? store.searchOrigin?.coordinate
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return store.selectableShops
+            .filter { shop in
+                guard !existing.contains(shop.id) else { return false }
+                guard !trimmed.isEmpty else { return true }
+                return shop.name.localizedCaseInsensitiveContains(trimmed)
+                    || shop.address.localizedCaseInsensitiveContains(trimmed)
+            }
+            .sorted { lhs, rhs in
+                guard let origin else {
+                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+                }
+                return lhs.distance(from: CLLocation(latitude: origin.latitude,
+                                                     longitude: origin.longitude))
+                    < rhs.distance(from: CLLocation(latitude: origin.latitude,
+                                                    longitude: origin.longitude))
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    TTSearchField(placeholder: "Search shops", text: $query)
+                        .padding(.bottom, 4)
+
+                    if suggestions.isEmpty {
+                        TTEmptyState(icon: "mappin.slash",
+                                     title: "No other shops nearby",
+                                     message: "Search for more shops on the map first, then add them here.")
+                            .padding(.top, 12)
+                    } else {
+                        ForEach(suggestions) { shop in
+                            TTCard {
+                                HStack(alignment: .top, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(shop.name)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(TTTheme.ink)
+                                        if !shop.address.isEmpty {
+                                            Text(shop.address)
+                                                .font(.caption)
+                                                .foregroundStyle(TTTheme.subtleInk)
+                                                .lineLimit(2)
+                                        }
+                                        Text(store.distanceText(for: shop))
+                                            .font(.caption2)
+                                            .foregroundStyle(TTTheme.subtleInk)
+                                    }
+
+                                    Spacer()
+
+                                    TTPill("Add", systemImage: "plus") {
+                                        store.toggleTrip(shop)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Add a Stop")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }
