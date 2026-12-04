@@ -1,7 +1,11 @@
 import Foundation
 
 enum SharedImportStore {
-    static let appGroup = "group.com.thrifttap.ThriftTap"
+    static let appGroupCandidates = [
+        "group.com.thrifttap.ThriftTap",
+        "group.com.thrifttap.ThriftTap.LUHP6G9833",
+        "group.LUHP6G9833.com.thrifttap.ThriftTap",
+    ]
     static let pendingURLKey = "pendingGoogleMapsListURL"
     static let pendingDateKey = "pendingGoogleMapsListCreatedAt"
 
@@ -17,8 +21,15 @@ enum SharedImportStore {
         }
     }
 
+    static var resolvedAppGroup: String? {
+        appGroupCandidates.first { group in
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+        }
+    }
+
     static var defaults: UserDefaults? {
-        UserDefaults(suiteName: appGroup)
+        guard let group = resolvedAppGroup else { return nil }
+        return UserDefaults(suiteName: group)
     }
 
     static func writePendingURL(_ url: String) -> StorageError? {
