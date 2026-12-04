@@ -5,6 +5,9 @@ struct ThriftApp: App {
     @StateObject private var store = ShopStore()
     @StateObject private var session = UserSession()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var googleMapsImportResult: GoogleMapsImportResult?
+    @State private var googleMapsImportAlert: GoogleMapsImportAlert?
+    @State private var sharedStorageError: String?
 
     var body: some Scene {
         WindowGroup {
@@ -37,6 +40,37 @@ struct ThriftApp: App {
                     }
                 }
                 .onOpenURL { url in
+                    if url.host == "google-maps-import" {
+                        switch SharedImportStore.consumePendingURL() {
+                        case .success(let pendingURL):
+                            sharedStorageError = nil
+                            Task {
+                                do {
+                                    let result = try await SupabaseService.shared
+                                        .fetchGoogleMapsList(url: pendingURL)
+                                    await MainActor.run {
+                                        googleMapsImportResult = result
+                                        googleMapsImportAlert = GoogleMapsImportAlert(
+                                            title: "Google Maps list loaded",
+                                            message: "\(result.count) places are ready to review."
+                                        )
+                                    }
+                                } catch {
+                                    await MainActor.run {
+                                        googleMapsImportResult = nil
+                                        googleMapsImportAlert = GoogleMapsImportAlert(
+                                            title: "Couldn't import list",
+                                            message: error.localizedDescription
+                                        )
+                                    }
+                                }
+                            }
+                        case .failure(let error):
+                            sharedStorageError = error.localizedDescription
+                        }
+                        return
+                    }
+
                     Task {
                         if url.host == "auth", url.path == "/confirm" {
                             _ = await session.handleEmailConfirmation(url: url)
@@ -50,8 +84,30 @@ struct ThriftApp: App {
                         }
                     }
                 }
+                .alert("Shared storage unavailable",
+                       isPresented: Binding(
+                           get: { sharedStorageError != nil },
+                           set: { if !$0 { sharedStorageError = nil } }
+                       )) {
+                    Button("OK", role: .cancel) {
+                        sharedStorageError = nil
+                    }
+                } message: {
+                    Text(sharedStorageError ?? "")
+                }
+                .alert(item: $googleMapsImportAlert) { alert in
+                    Alert(title: Text(alert.title),
+                          message: Text(alert.message),
+                          dismissButton: .default(Text("OK")))
+                }
         }
     }
+}
+
+private struct GoogleMapsImportAlert: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
 }
 
 struct RootTabView: View {
