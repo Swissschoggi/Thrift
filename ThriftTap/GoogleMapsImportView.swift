@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 struct GoogleMapsListImportView: View {
     @Environment(\.dismiss) private var dismiss
@@ -109,6 +110,7 @@ struct ImportListReviewView: View {
     @State private var isPreparing = true
     @State private var isImporting = false
     @State private var autoImportedCount = 0
+    @State private var inspectedCandidate: Candidate?
     @State private var errorMessage: String?
 
     private var thriftCandidates: [Candidate] {
@@ -183,6 +185,9 @@ struct ImportListReviewView: View {
             }
             .task(id: result.id) {
                 prepareCandidates()
+            }
+            .sheet(item: $inspectedCandidate) { candidate in
+                candidateDetailView(candidate)
             }
         }
     }
@@ -280,28 +285,164 @@ struct ImportListReviewView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(selected ? "Deselect \(candidate.place.name)" : "Select \(candidate.place.name)")
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(candidate.place.name)
-                        .font(.headline)
-                        .foregroundStyle(TTTheme.ink)
+                Button {
+                    inspectedCandidate = candidate
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(candidate.place.name)
+                                .font(.headline)
+                                .foregroundStyle(TTTheme.ink)
 
-                    if let address = candidate.place.address, !address.isEmpty {
-                        Text(address)
-                            .font(.caption)
+                            if let address = candidate.place.address, !address.isEmpty {
+                                Text(address)
+                                    .font(.caption)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+
+                            if candidate.place.osmType != nil {
+                                Label("OpenStreetMap verified", systemImage: "checkmark.seal.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(TTTheme.accent)
+                            } else if candidate.isThrift {
+                                Label("Likely thrift by name", systemImage: "sparkles")
+                                    .font(.caption2)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+
+                            if let duplicate = candidate.duplicate {
+                                Label("Looks like an existing shop: \(duplicate.name)",
+                                      systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(TTTheme.subtleInk)
-                    }
-
-                    if let duplicate = candidate.duplicate {
-                        Label("Looks like an existing shop: \(duplicate.name)",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .padding(.top, 2)
                     }
                 }
-
-                Spacer()
+                .buttonStyle(.plain)
+                .accessibilityLabel("View details for \(candidate.place.name)")
             }
         }
+    }
+
+    private func candidateDetailView(_ candidate: Candidate) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Map(initialPosition: .region(mapRegion(for: candidate.shop))) {
+                        Marker(candidate.place.name, coordinate: candidate.shop.coordinate)
+                            .tint(TTTheme.accent)
+                    }
+                    .frame(height: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                    )
+
+                    TTCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(candidate.place.name)
+                                .font(.title3.bold())
+                                .foregroundStyle(TTTheme.ink)
+
+                            if let address = candidate.place.address, !address.isEmpty {
+                                Text(address)
+                                    .font(.subheadline)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+
+                            Text(String(format: "%.5f, %.5f",
+                                        candidate.place.latitude,
+                                        candidate.place.longitude))
+                                .font(.caption.monospaced())
+                                .foregroundStyle(TTTheme.subtleInk)
+
+                            Divider()
+
+                            detailLine("Classification",
+                                       candidate.isThrift ? "Likely thrift shop" : "Probably not a thrift shop")
+                            detailLine("OSM type", candidate.place.osmType ?? "Not verified")
+
+                            if let duplicate = candidate.duplicate {
+                                Text("Nearby existing shop: \(duplicate.name)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                                if !duplicate.address.isEmpty {
+                                    Text(duplicate.address)
+                                        .font(.caption)
+                                        .foregroundStyle(TTTheme.subtleInk)
+                                }
+                            }
+                        }
+                    }
+
+                    if let mapsURL = googleMapsURL(for: candidate.place) {
+                        Link(destination: mapsURL) {
+                            Label("Open in Google Maps", systemImage: "arrow.up.right.square")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(TTSecondaryButtonStyle())
+                    }
+
+                    Button {
+                        toggleSelection(candidate.id)
+                    } label: {
+                        Label(selectedIDs.contains(candidate.id) ? "Remove from Import" : "Select for Import",
+                              systemImage: selectedIDs.contains(candidate.id) ? "minus.circle" : "plus.circle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                }
+                .padding(18)
+            }
+            .background(TTBackground())
+            .navigationTitle("Shop Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { inspectedCandidate = nil }
+                }
+            }
+        }
+    }
+
+    private func detailLine(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.subtleInk)
+                .frame(width: 96, alignment: .leading)
+            Text(value)
+                .font(.caption)
+                .foregroundStyle(TTTheme.ink)
+        }
+    }
+
+    private func mapRegion(for shop: Shop) -> MKCoordinateRegion {
+        MKCoordinateRegion(center: shop.coordinate,
+                           latitudinalMeters: 600,
+                           longitudinalMeters: 600)
+    }
+
+    private func googleMapsURL(for place: GoogleMapsImportPlace) -> URL? {
+        var components = URLComponents(string: "https://www.google.com/maps/search/")
+        var items = [
+            URLQueryItem(name: "api", value: "1"),
+            URLQueryItem(name: "query", value: "\(place.latitude),\(place.longitude)"),
+        ]
+        if let placeID = place.googlePlaceID, !placeID.isEmpty {
+            items.append(URLQueryItem(name: "query_place_id", value: placeID))
+        }
+        components?.queryItems = items
+        return components?.url
     }
 
     private func toggleSelection(_ id: String) {
