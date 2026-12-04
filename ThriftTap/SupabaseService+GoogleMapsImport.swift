@@ -69,6 +69,8 @@ struct GoogleMapsImportPlace: Identifiable, Decodable, Sendable {
     let googlePlaceID: String?
     let googleCID: String?
     let sourceIndex: Int
+    let autoImportEligible: Bool?
+    let osmType: String?
 
     var id: String {
         googlePlaceID ?? googleCID ?? "source:\(sourceIndex)"
@@ -82,6 +84,8 @@ struct GoogleMapsImportPlace: Identifiable, Decodable, Sendable {
         case googlePlaceID
         case googleCID
         case sourceIndex
+        case autoImportEligible
+        case osmType
     }
 }
 

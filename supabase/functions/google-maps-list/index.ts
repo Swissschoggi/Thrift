@@ -6,6 +6,14 @@ const LIST_USER_AGENT =
 const MAX_REDIRECTS = 5;
 const MAX_IMPORT_PLACES = 500;
 const FETCH_TIMEOUT_MS = 20_000;
+const OSM_MATCH_RADIUS_METERS = 120;
+const OSM_MAX_SPAN_DEGREES = 0.5;
+
+const OVERPASS_ENDPOINTS = [
+  "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
+];
 
 const GOOGLE_HOST_PATTERN = /(^|\.)google\.[a-z]{2,}(\.[a-z]{2})?$/i;
 
@@ -53,6 +61,8 @@ interface ParsedPlace {
   googlePlaceID: string | null;
   googleCID: string | null;
   sourceIndex: number;
+  autoImportEligible: boolean;
+  osmType: string | null;
 }
 
 interface ParsedList {
@@ -345,7 +355,144 @@ async function fetchListPlaces(
     places.push(parsePlace(rawPlaces[index], index));
   }
 
-  return { title, places };
+  const enriched = await enrichWithOSM(places);
+  return { title, places: enriched };
+}
+
+async function enrichWithOSM(places: ParsedPlace[]): Promise<ParsedPlace[]> {
+  if (places.length === 0) return places;
+
+  const latitudes = places.map((place) => place.latitude);
+  const longitudes = places.map((place) => place.longitude);
+  const south = Math.min(...latitudes) - 0.01;
+  const north = Math.max(...latitudes) + 0.01;
+  const west = Math.min(...longitudes) - 0.01;
+  const east = Math.max(...longitudes) + 0.01;
+
+  if (north - south > OSM_MAX_SPAN_DEGREES || east - west > OSM_MAX_SPAN_DEGREES) {
+    return places;
+  }
+
+  const query = `[out:json][timeout:25];
+(
+  nwr["shop"~"^(second_hand|charity|antiques|flea_market|consignment|vintage)$"](${south},${west},${north},${east});
+  nwr["amenity"="marketplace"]["marketplace"="flea_market"](${south},${west},${north},${east});
+  nwr["second_hand"="yes"](${south},${west},${north},${east});
+);
+out center tags;`;
+
+  let elements: OverpassElement[];
+  try {
+    elements = await fetchOSM(query);
+  } catch {
+    return places;
+  }
+
+  const osmPlaces: OSMCandidate[] = elements.flatMap((element) => {
+    const tags = element.tags ?? {};
+    const name = tags.name ?? tags.operator ?? tags.brand ?? "";
+    const latitude = element.lat ?? element.center?.lat;
+    const longitude = element.lon ?? element.center?.lon;
+    const normalizedName = normalizeName(name);
+
+    if (!normalizedName || latitude == null || longitude == null) {
+      return [];
+    }
+
+    const type = tags.shop ?? (tags.amenity === "marketplace" ? "flea_market" : null);
+    return [{ normalizedName, latitude, longitude, type }];
+  });
+
+  return places.map((place) => {
+    const normalizedName = normalizeName(place.name);
+    const match = osmPlaces.find((osm) =>
+      osm.normalizedName === normalizedName &&
+      distanceMeters(place.latitude, place.longitude, osm.latitude, osm.longitude) <= OSM_MATCH_RADIUS_METERS
+    );
+
+    return {
+      ...place,
+      autoImportEligible: Boolean(match),
+      osmType: match?.type ?? null,
+    };
+  });
+}
+
+interface OSMCandidate {
+  normalizedName: string;
+  latitude: number;
+  longitude: number;
+  type: string | null;
+}
+
+interface OverpassElement {
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+async function fetchOSM(query: string): Promise<OverpassElement[]> {
+  const body = `data=${encodeURIComponent(query)}`;
+  let lastError: unknown;
+
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+          "Accept": "application/json",
+          "User-Agent": "Thrift/1.0 (iOS Google Maps list import)",
+        },
+        body,
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        lastError = new Error(`Overpass ${response.status}`);
+        continue;
+      }
+
+      const data = await response.json();
+      if (!Array.isArray(data?.elements)) {
+        lastError = new Error("Overpass returned an unexpected shape");
+        continue;
+      }
+
+      return data.elements as OverpassElement[];
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError ?? new Error("Overpass request failed");
+}
+
+function normalizeName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function distanceMeters(
+  latitudeA: number,
+  longitudeA: number,
+  latitudeB: number,
+  longitudeB: number,
+): number {
+  const earthRadius = 6_371_000;
+  const toRadians = (value: number) => value * Math.PI / 180;
+  const deltaLatitude = toRadians(latitudeB - latitudeA);
+  const deltaLongitude = toRadians(longitudeB - longitudeA);
+  const a = Math.sin(deltaLatitude / 2) ** 2
+    + Math.cos(toRadians(latitudeA))
+    * Math.cos(toRadians(latitudeB))
+    * Math.sin(deltaLongitude / 2) ** 2;
+  return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function parsePlace(raw: unknown, sourceIndex: number): ParsedPlace {
@@ -407,6 +554,8 @@ function parsePlace(raw: unknown, sourceIndex: number): ParsedPlace {
     googlePlaceID,
     googleCID,
     sourceIndex,
+    autoImportEligible: false,
+    osmType: null,
   };
 }
 

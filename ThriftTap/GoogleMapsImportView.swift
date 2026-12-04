@@ -108,6 +108,7 @@ struct ImportListReviewView: View {
     @State private var selectedIDs: Set<String> = []
     @State private var isPreparing = true
     @State private var isImporting = false
+    @State private var autoImportedCount = 0
     @State private var errorMessage: String?
 
     private var thriftCandidates: [Candidate] {
@@ -127,6 +128,10 @@ struct ImportListReviewView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     importHeader
+
+                    if autoImportedCount > 0 {
+                        autoImportNotice
+                    }
 
                     if isPreparing {
                         TTLoadingView(message: "Checking places…")
@@ -188,6 +193,25 @@ struct ImportListReviewView: View {
                 Text("Every place starts unchecked. Select only the ones you want to add. Duplicate warnings are based on nearby shops.")
                     .font(.footnote)
                     .foregroundStyle(TTTheme.subtleInk)
+            }
+        }
+    }
+
+    private var autoImportNotice: some View {
+        TTCard {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark.seal.fill")
+                    .foregroundStyle(TTTheme.accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(autoImportedCount == 1
+                         ? "1 shop imported automatically"
+                         : "\(autoImportedCount) shops imported automatically")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TTTheme.ink)
+                    Text("OpenStreetMap confirmed these as second-hand shops. You can edit them from their shop pages.")
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
             }
         }
     }
@@ -263,7 +287,7 @@ struct ImportListReviewView: View {
         isPreparing = true
         defer { isPreparing = false }
 
-        candidates = result.places.map { place in
+        let allCandidates = result.places.map { place in
             let shop = Shop(
                 id: "google:\(place.googlePlaceID ?? place.googleCID ?? String(place.sourceIndex))",
                 name: place.name,
@@ -280,6 +304,36 @@ struct ImportListReviewView: View {
                 duplicate: duplicate
             )
         }
+
+        var remaining: [Candidate] = []
+        var importedKeys = Set<String>()
+        var imported = 0
+
+        for candidate in allCandidates {
+            guard candidate.place.autoImportEligible == true,
+                  candidate.duplicate == nil,
+                  !importedKeys.contains(autoImportKey(for: candidate.shop)) else {
+                remaining.append(candidate)
+                continue
+            }
+
+            importedKeys.insert(autoImportKey(for: candidate.shop))
+            _ = store.addCustomShop(
+                name: candidate.place.name,
+                address: candidate.place.address ?? "",
+                coordinate: candidate.shop.coordinate,
+                phoneNumber: nil,
+                websiteURLString: nil
+            )
+            imported += 1
+        }
+
+        candidates = remaining
+        autoImportedCount = imported
+    }
+
+    private func autoImportKey(for shop: Shop) -> String {
+        "\(shop.name.lowercased())|\(Int((shop.latitude * 10_000).rounded()))|\(Int((shop.longitude * 10_000).rounded()))"
     }
 
     private func importSelected() async {
