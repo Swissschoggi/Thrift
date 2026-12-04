@@ -260,6 +260,10 @@ struct SettingsView: View {
             } label: {
                 Label("Import Google Maps List", systemImage: "map")
             }
+
+            Text("Saved shops, check-ins, tags, ratings, trips, and activity live on this device. Export a backup before reinstalling.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

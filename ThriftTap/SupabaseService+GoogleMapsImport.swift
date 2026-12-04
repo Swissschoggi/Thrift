@@ -2,6 +2,10 @@ import Foundation
 
 extension SupabaseService {
     func fetchGoogleMapsList(url: String) async throws -> GoogleMapsImportResult {
+        if let cached = GoogleMapsImportCache.load(url: url) {
+            return cached
+        }
+
         let token = try await authorizedToken()
         guard let endpoint = URL(
             string: "\(SupabaseConfig.projectURL)/functions/v1/google-maps-list"
@@ -44,11 +48,41 @@ extension SupabaseService {
             )
         }
 
-        return try JSONDecoder().decode(GoogleMapsImportResult.self, from: data)
+        let result = try JSONDecoder().decode(GoogleMapsImportResult.self, from: data)
+        GoogleMapsImportCache.save(result, url: url)
+        return result
     }
 }
 
-struct GoogleMapsImportResult: Decodable, Identifiable, Sendable {
+private enum GoogleMapsImportCache {
+    private static let maxAge: TimeInterval = 60 * 60
+
+    private struct Entry: Codable {
+        let result: GoogleMapsImportResult
+        let savedAt: Date
+    }
+
+    static func load(url: String) -> GoogleMapsImportResult? {
+        guard let data = UserDefaults.standard.data(forKey: key(for: url)),
+              let entry = try? JSONDecoder().decode(Entry.self, from: data),
+              Date().timeIntervalSince(entry.savedAt) < maxAge else {
+            return nil
+        }
+        return entry.result
+    }
+
+    static func save(_ result: GoogleMapsImportResult, url: String) {
+        let entry = Entry(result: result, savedAt: Date())
+        guard let data = try? JSONEncoder().encode(entry) else { return }
+        UserDefaults.standard.set(data, forKey: key(for: url))
+    }
+
+    private static func key(for url: String) -> String {
+        "googleMapsImport." + Data(url.utf8).base64EncodedString()
+    }
+}
+
+struct GoogleMapsImportResult: Codable, Identifiable, Sendable {
     let list: GoogleMapsImportList
     let places: [GoogleMapsImportPlace]
     let count: Int
@@ -56,12 +90,12 @@ struct GoogleMapsImportResult: Decodable, Identifiable, Sendable {
     var id: String { "\(list.id):\(count)" }
 }
 
-struct GoogleMapsImportList: Decodable, Sendable {
+struct GoogleMapsImportList: Codable, Sendable {
     let id: String
     let title: String
 }
 
-struct GoogleMapsImportPlace: Identifiable, Decodable, Sendable {
+struct GoogleMapsImportPlace: Identifiable, Codable, Sendable {
     let name: String
     let address: String?
     let latitude: Double
@@ -114,7 +148,7 @@ struct GoogleMapsImportError: LocalizedError, Sendable {
         case "list_unavailable":
             return "That Google Maps list isn't publicly readable. Turn on link sharing and confirm the link opens in a private browser without signing in."
         case "rate_limited":
-            return "Google Maps is rate limiting imports right now. Try again later."
+            return "Google Maps is rate-limiting Thrift's import server, not your phone. Wait a few minutes and try again."
         case "empty_list":
             return "That Google Maps list is empty. Nothing was imported."
         case "list_truncated":
