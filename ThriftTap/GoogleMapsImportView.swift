@@ -140,13 +140,15 @@ struct ImportListReviewView: View {
                         if !thriftCandidates.isEmpty {
                             candidateSection(title: "Likely thrift shops",
                                              subtitle: "\(thriftCandidates.count) places",
-                                             candidates: thriftCandidates)
+                                             candidates: thriftCandidates,
+                                             allowsBulkSelection: true)
                         }
 
                         if !otherCandidates.isEmpty {
                             candidateSection(title: "Probably not a thrift shop",
                                              subtitle: "Review before selecting",
-                                             candidates: otherCandidates)
+                                             candidates: otherCandidates,
+                                             allowsBulkSelection: false)
                         }
                     }
 
@@ -226,13 +228,40 @@ struct ImportListReviewView: View {
 
     private func candidateSection(title: String,
                                   subtitle: String,
-                                  candidates: [Candidate]) -> some View {
+                                  candidates: [Candidate],
+                                  allowsBulkSelection: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            TTSectionHeader(title: title, subtitle: subtitle)
+            HStack(alignment: .bottom) {
+                TTSectionHeader(title: title, subtitle: subtitle)
+                Spacer()
+                if allowsBulkSelection {
+                    bulkSelectionButton(for: candidates)
+                }
+            }
 
             ForEach(candidates) { candidate in
                 candidateRow(candidate)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func bulkSelectionButton(for candidates: [Candidate]) -> some View {
+        let selectable = candidates.filter { $0.duplicate == nil }
+        let selected = selectable.filter { selectedIDs.contains($0.id) }
+
+        if !selectable.isEmpty {
+            Button(selected.count == selectable.count ? "Clear" : "Select All") {
+                let ids = Set(selectable.map(\.id))
+                if selected.count == selectable.count {
+                    selectedIDs.subtract(ids)
+                } else {
+                    selectedIDs.formUnion(ids)
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(TTTheme.accent)
+            .buttonStyle(.plain)
         }
     }
 

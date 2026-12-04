@@ -6,7 +6,7 @@ const LIST_USER_AGENT =
 const MAX_REDIRECTS = 5;
 const MAX_IMPORT_PLACES = 500;
 const FETCH_TIMEOUT_MS = 20_000;
-const OSM_MATCH_RADIUS_METERS = 120;
+const OSM_MATCH_RADIUS_METERS = 150;
 const OSM_MAX_SPAN_DEGREES = 0.5;
 
 const OVERPASS_ENDPOINTS = [
@@ -400,13 +400,14 @@ out center tags;`;
     }
 
     const type = tags.shop ?? (tags.amenity === "marketplace" ? "flea_market" : null);
-    return [{ normalizedName, latitude, longitude, type }];
+    return [{ normalizedName, tokens: nameTokens(normalizedName), latitude, longitude, type }];
   });
 
   return places.map((place) => {
     const normalizedName = normalizeName(place.name);
+    const tokens = nameTokens(normalizedName);
     const match = osmPlaces.find((osm) =>
-      osm.normalizedName === normalizedName &&
+      namesMatch(normalizedName, tokens, osm) &&
       distanceMeters(place.latitude, place.longitude, osm.latitude, osm.longitude) <= OSM_MATCH_RADIUS_METERS
     );
 
@@ -420,6 +421,7 @@ out center tags;`;
 
 interface OSMCandidate {
   normalizedName: string;
+  tokens: Set<string>;
   latitude: number;
   longitude: number;
   type: string | null;
@@ -476,6 +478,34 @@ function normalizeName(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+const NAME_STOP_WORDS = new Set([
+  "the", "and", "of", "store", "shop", "thrift", "charity", "second", "hand",
+  "secondhand", "inc", "ltd", "llc", "co", "company", "gmbh", "boutique",
+]);
+
+function nameTokens(normalizedName: string): Set<string> {
+  return new Set(
+    normalizedName
+      .split(" ")
+      .filter((token) => token.length >= 3 && !NAME_STOP_WORDS.has(token)),
+  );
+}
+
+function namesMatch(
+  normalizedName: string,
+  tokens: Set<string>,
+  osm: OSMCandidate,
+): boolean {
+  if (normalizedName === osm.normalizedName) return true;
+  if (tokens.size === 0 || osm.tokens.size === 0) return false;
+
+  const [smaller, larger] = tokens.size <= osm.tokens.size
+    ? [tokens, osm.tokens]
+    : [osm.tokens, tokens];
+
+  return Array.from(smaller).every((token) => larger.has(token));
 }
 
 function distanceMeters(
