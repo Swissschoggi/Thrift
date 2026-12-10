@@ -30,14 +30,7 @@ extension ShopStore {
     // MARK: - Location & search
 
     func start() {
-        switch locationManager.authorizationStatus {
-        case .notDetermined:
-            locationManager.requestWhenInUseAuthorization()
-        case .authorizedWhenInUse, .authorizedAlways:
-            locationManager.requestLocation()
-        default:
-            break
-        }
+        location.start()
     }
 
     var searchOrigin: CLLocation? {
@@ -57,9 +50,7 @@ extension ShopStore {
     }
 
     func setSearchCenter(coordinate: CLLocationCoordinate2D?, label: String?) {
-        searchCenter = coordinate
-        searchCenterLabel = coordinate == nil ? nil : label
-        searchCenterVersion += 1
+        location.setSearchCenter(coordinate, label: label)
         persistSettings()
         searchNearby()
         Haptics.tap()

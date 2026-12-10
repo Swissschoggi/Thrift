@@ -4,6 +4,7 @@ import UIKit
 
 struct ShopDetailView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var trips: TripStore
     @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -696,8 +697,8 @@ struct ShopDetailView: View {
                     store.toggleTrip(current)
                 }
             } label: {
-                Label(store.isInTrip(current) ? "In Trip" : "Add to Trip",
-                      systemImage: store.isInTrip(current) ? "checkmark.circle.fill" : "map")
+                Label(trips.contains(current.id) ? "In Trip" : "Add to Trip",
+                      systemImage: trips.contains(current.id) ? "checkmark.circle.fill" : "map")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(TTSecondaryButtonStyle())

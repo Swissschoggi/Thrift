@@ -44,11 +44,11 @@ extension ShopStore {
         editSuggestionError = nil
         issueReports = []
         issueReportsError = nil
-        likedPhotoIDs = []
-        photoLikeCounts = [:]
-        photoComments = [:]
-        photoReports = []
-        moderationPhotos = [:]
+        photos.likedPhotoIDs = []
+        photos.photoLikeCounts = [:]
+        photos.photoComments = [:]
+        photos.photoReports = []
+        photos.moderationPhotos = [:]
     }
 
     @MainActor

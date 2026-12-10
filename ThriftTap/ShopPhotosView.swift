@@ -40,6 +40,7 @@ enum ImageProcessing {
 
 struct ShopPhotosSection: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
     @EnvironmentObject private var session: UserSession
 
     let shop: Shop
@@ -48,8 +49,8 @@ struct ShopPhotosSection: View {
     @State private var showingLogin = false
     @State private var selectedPhoto: ShopPhoto?
 
-    private var photos: [ShopPhoto] {
-        store.photos(for: shop)
+    private var shopPhotos: [ShopPhoto] {
+        photos.photos(for: shop)
     }
 
     var body: some View {
@@ -72,7 +73,7 @@ struct ShopPhotosSection: View {
                     .accessibilityLabel("Add photo")
                 }
 
-                if photos.isEmpty {
+                if shopPhotos.isEmpty {
                     Button {
                         addPhoto()
                     } label: {
@@ -98,7 +99,7 @@ struct ShopPhotosSection: View {
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(photos) { photo in
+                            ForEach(shopPhotos) { photo in
                                 Button {
                                     selectedPhoto = photo
                                 } label: {
@@ -111,7 +112,7 @@ struct ShopPhotosSection: View {
                     }
                 }
 
-                if let error = store.photoError {
+                if let error = photos.photoError {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.red)
@@ -119,7 +120,7 @@ struct ShopPhotosSection: View {
             }
         }
         .task {
-            store.loadPhotos(for: shop)
+            photos.loadPhotos(for: shop)
         }
         .sheet(isPresented: $showingAddPhoto) {
             AddShopPhotoView(shop: shop)
@@ -192,6 +193,7 @@ private struct PhotoThumbnail: View {
 
 struct AddShopPhotoView: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
     @Environment(\.dismiss) private var dismiss
 
     let shop: Shop
@@ -299,20 +301,21 @@ struct AddShopPhotoView: View {
         isUploading = true
         errorMessage = nil
 
-        let success = await store.uploadPhoto(image, for: shop, caption: caption)
+        let success = await photos.uploadPhoto(image, for: shop, caption: caption)
 
         isUploading = false
 
         if success {
             dismiss()
         } else {
-            errorMessage = store.photoError ?? "Couldn't upload that photo."
+            errorMessage = photos.photoError ?? "Couldn't upload that photo."
         }
     }
 }
 
 struct ShopPhotoViewer: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
     @EnvironmentObject private var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
@@ -336,19 +339,19 @@ struct ShopPhotoViewer: View {
     }
 
     private var storedPhoto: ShopPhoto {
-        store.moderationPhotos[photo.id] ?? photo
+        photos.moderationPhotos[photo.id] ?? photo
     }
 
     private var isLiked: Bool {
-        store.likedPhotoIDs.contains(photo.id)
+        photos.likedPhotoIDs.contains(photo.id)
     }
 
     private var likeCount: Int {
-        store.photoLikeCounts[photo.id] ?? 0
+        photos.photoLikeCounts[photo.id] ?? 0
     }
 
     private var comments: [ShopPhotoComment] {
-        store.photoComments[photo.id] ?? []
+        photos.photoComments[photo.id] ?? []
     }
 
     var body: some View {
@@ -409,19 +412,19 @@ struct ShopPhotoViewer: View {
                 Button("Delete", role: .destructive) {
                     Task {
                         isDeleting = true
-                        let success = await store.deletePhoto(photo)
+                        let success = await photos.deletePhoto(photo)
                         isDeleting = false
                         if success {
                             dismiss()
                         } else {
-                            errorMessage = store.photoError ?? "Couldn't delete that photo."
+                            errorMessage = photos.photoError ?? "Couldn't delete that photo."
                         }
                     }
                 }
                 Button("Cancel", role: .cancel) { }
             }
             .task {
-                store.loadPhotoLikes(for: [photo])
+                photos.loadPhotoLikes(for: [photo])
                 store.loadComments(for: photo)
             }
         }
@@ -470,7 +473,7 @@ struct ShopPhotoViewer: View {
                     return
                 }
                 Task {
-                    _ = await store.togglePhotoLike(photo)
+                    _ = await photos.togglePhotoLike(photo)
                 }
             } label: {
                 Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
@@ -507,7 +510,7 @@ struct ShopPhotoViewer: View {
                     TTSectionHeader(title: "Comments",
                                     subtitle: comments.isEmpty ? "Start the conversation" : "\(comments.count)")
                     Spacer()
-                    if store.isLoadingComments {
+                    if photos.isLoadingComments {
                         ProgressView()
                             .controlSize(.small)
                     }
@@ -576,7 +579,7 @@ struct ShopPhotoViewer: View {
             if comment.isOwnedByCurrentUser {
                 Button {
                     Task {
-                        _ = await store.deleteComment(comment)
+                        _ = await photos.deleteComment(comment)
                     }
                 } label: {
                     Image(systemName: "trash")
@@ -608,10 +611,10 @@ struct ShopPhotoViewer: View {
     private var adminButton: some View {
         Button {
             Task {
-                let success = await store.setPhotoHidden(storedPhoto,
+                let success = await photos.setPhotoHidden(storedPhoto,
                                                          hidden: !storedPhoto.isHidden)
                 if !success {
-                    errorMessage = store.photoError ?? "Couldn't update this photo."
+                    errorMessage = photos.photoError ?? "Couldn't update this photo."
                 }
             }
         } label: {
@@ -625,20 +628,21 @@ struct ShopPhotoViewer: View {
 
     private func postComment() async {
         isPostingComment = true
-        let success = await store.addComment(to: photo, body: commentDraft)
+        let success = await photos.addComment(to: photo, body: commentDraft)
         isPostingComment = false
 
         if success {
             commentDraft = ""
             errorMessage = nil
         } else {
-            errorMessage = store.photoError ?? "Couldn't post that comment."
+            errorMessage = photos.photoError ?? "Couldn't post that comment."
         }
     }
 }
 
 private struct PhotoReportSheet: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
     @Environment(\.dismiss) private var dismiss
 
     let photo: ShopPhoto
@@ -726,13 +730,13 @@ private struct PhotoReportSheet: View {
 
     private func submit() async {
         isSubmitting = true
-        let success = await store.reportPhoto(photo, reason: reason, note: note)
+        let success = await photos.reportPhoto(photo, reason: reason, note: note)
         isSubmitting = false
 
         if success {
             dismiss()
         } else {
-            errorMessage = store.photoError ?? "Couldn't send that report."
+            errorMessage = photos.photoError ?? "Couldn't send that report."
         }
     }
 }
@@ -746,10 +750,11 @@ private struct ModerationGroup: Identifiable {
 
 struct PhotoModerationView: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
     @Environment(\.dismiss) private var dismiss
 
     private var groupedReports: [ModerationGroup] {
-        Dictionary(grouping: store.photoReports, by: \.photoID)
+        Dictionary(grouping: photos.photoReports, by: \.photoID)
             .map { ModerationGroup(photoID: $0.key, reports: $0.value) }
             .sorted { ($0.reports.first?.createdAt ?? .distantPast) > ($1.reports.first?.createdAt ?? .distantPast) }
     }
@@ -758,7 +763,7 @@ struct PhotoModerationView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if store.isModerating && store.photoReports.isEmpty {
+                    if photos.isModerating && photos.photoReports.isEmpty {
                         TTLoadingView(message: "Loading reports…")
                             .frame(height: 300)
                     } else if groupedReports.isEmpty {
@@ -768,13 +773,13 @@ struct PhotoModerationView: View {
                             .padding(.top, 24)
                     } else {
                         ForEach(groupedReports) { group in
-                            if let photo = store.moderationPhotos[group.photoID] {
+                            if let photo = photos.moderationPhotos[group.photoID] {
                                 moderationCard(photo: photo, reports: group.reports)
                             }
                         }
                     }
 
-                    if let error = store.photoError {
+                    if let error = photos.photoError {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.red)
@@ -791,7 +796,7 @@ struct PhotoModerationView: View {
                 }
             }
             .task {
-                await store.loadPhotoReports()
+                await photos.loadPhotoReports()
             }
         }
     }
@@ -848,7 +853,7 @@ struct PhotoModerationView: View {
 
                 Button {
                     Task {
-                        _ = await store.setPhotoHidden(photo, hidden: !photo.isHidden)
+                        _ = await photos.setPhotoHidden(photo, hidden: !photo.isHidden)
                     }
                 } label: {
                     Label(photo.isHidden ? "Restore to feed" : "Hide from feed",
@@ -863,6 +868,7 @@ struct PhotoModerationView: View {
 
 struct PhotoFeedView: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var photos: PhotosStore
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPhoto: ShopPhoto?
@@ -876,8 +882,8 @@ struct PhotoFeedView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if store.photoFeed.isEmpty {
-                    if store.isLoadingPhotos {
+                if photos.photoFeed.isEmpty {
+                    if photos.isLoadingPhotos {
                         TTLoadingView(message: "Loading community photos…")
                             .frame(height: 320)
                     } else {
@@ -888,10 +894,10 @@ struct PhotoFeedView: View {
                     }
                 } else {
                     LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(store.photoFeed) { photo in
+                        ForEach(photos.photoFeed) { photo in
                             PhotoFeedCell(
                                 photo: photo,
-                                likeCount: store.photoLikeCounts[photo.id] ?? 0,
+                                likeCount: photos.photoLikeCounts[photo.id] ?? 0,
                                 onPhotoTap: { selectedPhoto = photo },
                                 onShopTap: {
                                     if let shop = photo.shop ?? store.shop(withID: photo.shopID) {
@@ -913,10 +919,10 @@ struct PhotoFeedView: View {
                 }
             }
             .refreshable {
-                store.loadPhotoFeed(force: true)
+                photos.loadPhotoFeed(force: true)
             }
             .task {
-                store.loadPhotoFeed()
+                photos.loadPhotoFeed()
             }
             .sheet(item: $selectedPhoto) { photo in
                 ShopPhotoViewer(photo: photo)

@@ -8,6 +8,7 @@ struct AddShopView: View {
     let onSaved: ((Shop) -> Void)?
 
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
@@ -85,7 +86,7 @@ struct AddShopView: View {
                 LocationPickerView(
                     coordinate: $coordinate,
                     address: $address,
-                    initialCoordinate: store.searchCenter ?? store.userLocation?.coordinate,
+                    initialCoordinate: location.searchCenter ?? location.userLocation?.coordinate,
                     onSelect: { coordinate, label in
                         self.coordinate = coordinate
                         if address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -121,9 +122,9 @@ struct AddShopView: View {
                     }
                 }
 
-                if let location = store.userLocation {
+                if let userLocation = location.userLocation {
                     searchService.setRegion(
-                        MKCoordinateRegion(center: location.coordinate,
+                        MKCoordinateRegion(center: userLocation.coordinate,
                                            latitudinalMeters: 40_000,
                                            longitudinalMeters: 40_000)
                     )

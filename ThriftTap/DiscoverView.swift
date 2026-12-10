@@ -37,6 +37,7 @@ struct DiscoverView: View {
     }
 
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.openURL) private var openURL
     @AppStorage("thrifttap.onboardingComplete") private var onboardingComplete = false
@@ -101,7 +102,7 @@ struct DiscoverView: View {
                         LocationPickerView(
                             coordinate: $searchAreaCoordinate,
                             address: $searchAreaLabel,
-                            initialCoordinate: store.searchCenter ?? store.userLocation?.coordinate,
+                            initialCoordinate: location.searchCenter ?? location.userLocation?.coordinate,
                             onSelect: { coordinate, label in
                                 store.setSearchCenter(coordinate: coordinate, label: label)
                             }
@@ -151,10 +152,10 @@ struct DiscoverView: View {
                 .onChange(of: store.searchText) { _, newValue in
                     placeSearch.updateQuery(newValue)
                 }
-                .onChange(of: store.locationVersion) { _, _ in
+                .onChange(of: location.locationVersion) { _, _ in
                     updateSearchRegion()
                 }
-                .onChange(of: store.searchCenterVersion) { _, _ in
+                .onChange(of: location.searchCenterVersion) { _, _ in
                     updateSearchRegion()
                 }
                 .onAppear {
@@ -372,8 +373,8 @@ struct DiscoverView: View {
 
     @ViewBuilder
     private var content: some View {
-        if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
-            if store.visibleShops.isEmpty && store.searchCenter == nil {
+        if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
+            if store.visibleShops.isEmpty && location.searchCenter == nil {
                 LocationPermissionView {
                     if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                         openURL(settingsURL)
@@ -463,7 +464,7 @@ struct DiscoverView: View {
 
     private var resultsList: some View {
         ScrollView {
-            if store.searchCenter != nil {
+            if location.searchCenter != nil {
                 HStack {
                     Label("Near \(store.searchOriginLabel)", systemImage: "mappin.and.ellipse")
                     Spacer()

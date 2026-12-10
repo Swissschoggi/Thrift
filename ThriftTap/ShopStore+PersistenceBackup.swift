@@ -142,16 +142,7 @@ extension ShopStore {
         externalRequestToken = UUID()
         isLoadingExternal = false
         communityReportsByShop = [:]
-        photosByShop = [:]
-        photoFeed = []
-        photoError = nil
-        isLoadingPhotos = false
-        photoLikeCounts = [:]
-        likedPhotoIDs = []
-        photoComments = [:]
-        photoReports = []
-        moderationPhotos = [:]
-        isModerating = false
+        photos.reset()
         boards = []
         boardPhotos = [:]
         pinterestConnected = false

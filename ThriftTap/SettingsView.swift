@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
@@ -139,7 +140,7 @@ struct SettingsView: View {
                 }
             }
 
-            if store.searchCenter != nil {
+            if location.searchCenter != nil {
                 HStack {
                     Label(store.searchOriginLabel, systemImage: "mappin.and.ellipse")
                     Spacer()

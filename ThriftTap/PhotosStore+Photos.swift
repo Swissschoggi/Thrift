@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-extension ShopStore {
+extension PhotosStore {
     // MARK: - Photos
 
     func photos(for shop: Shop) -> [ShopPhoto] {
@@ -200,7 +200,8 @@ extension ShopStore {
             return false
         }
 
-        let author = displayName.isEmpty ? "Thrifter" : displayName
+        let name = displayNameProvider()
+        let author = name.isEmpty ? "Thrifter" : name
 
         do {
             let remote = try await SupabaseService.shared.addPhotoComment(

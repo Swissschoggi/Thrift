@@ -32,12 +32,10 @@ enum TripPlanner {
     @MainActor
     static func generate(preferences: TripPreferences,
                          store: ShopStore,
-                         userLocation: CLLocation?) async -> [Shop] {
+                         userLocation: CLLocation?,
+                         includeRemoteResults: Bool = true) async -> [Shop] {
         let center = preferences.coordinate
         let radiusMeters = CLLocationDistance(max(preferences.radiusKm, 1)) * 1000
-        let region = MKCoordinateRegion(center: center,
-                                        latitudinalMeters: radiusMeters * 2.2,
-                                        longitudinalMeters: radiusMeters * 2.2)
 
         var candidates: [String: Candidate] = [:]
 
@@ -77,41 +75,47 @@ enum TripPlanner {
                             sourceBoost: store.isCommunityShop(shop) ? 1.5 : 1.0))
         }
 
-        // Start the optional OSM lookup alongside MapKit instead of waiting for it.
-        async let osmResultsTask = fetchOSMShops(
-            latitude: center.latitude,
-            longitude: center.longitude,
-            radiusMeters: radiusMeters
-        )
+        if includeRemoteResults {
+            let region = MKCoordinateRegion(center: center,
+                                            latitudinalMeters: radiusMeters * 2.2,
+                                            longitudinalMeters: radiusMeters * 2.2)
 
-        // MapKit search for the categories the user actually wants to shop.
-        let queries = searchQueries(for: preferences.categoryIDs,
-                                    keyword: preferences.keyword)
-        let localResults = await withTaskGroup(of: [Candidate].self) { group in
-            for query in queries {
-                group.addTask {
-                    await search(query: query, region: region)
+            // Start the optional OSM lookup alongside MapKit instead of waiting for it.
+            async let osmResultsTask = fetchOSMShops(
+                latitude: center.latitude,
+                longitude: center.longitude,
+                radiusMeters: radiusMeters
+            )
+
+            // MapKit search for the categories the user actually wants to shop.
+            let queries = searchQueries(for: preferences.categoryIDs,
+                                        keyword: preferences.keyword)
+            let localResults = await withTaskGroup(of: [Candidate].self) { group in
+                for query in queries {
+                    group.addTask {
+                        await search(query: query, region: region)
+                    }
                 }
+
+                var collected: [Candidate] = []
+                for await results in group {
+                    collected.append(contentsOf: results)
+                }
+                return collected
             }
 
-            var collected: [Candidate] = []
-            for await results in group {
-                collected.append(contentsOf: results)
+            for candidate in localResults {
+                merge(candidate)
             }
-            return collected
-        }
 
-        for candidate in localResults {
-            merge(candidate)
-        }
-
-        if let results = await osmResultsTask {
-            for result in results {
-                let categories = Set(result.categoryIDs).union(inferredCategories(for: result.shop))
-                merge(Candidate(shop: result.shop,
-                                categoryIDs: categories,
-                                isVerifiedThrift: true,
-                                sourceBoost: 1.4))
+            if let results = await osmResultsTask {
+                for result in results {
+                    let categories = Set(result.categoryIDs).union(inferredCategories(for: result.shop))
+                    merge(Candidate(shop: result.shop,
+                                    categoryIDs: categories,
+                                    isVerifiedThrift: true,
+                                    sourceBoost: 1.4))
+                }
             }
         }
 
@@ -341,6 +345,7 @@ enum TripPlanner {
 
 struct TripGeneratorView: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var location: LocationStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var areaCoordinate: CLLocationCoordinate2D?
@@ -396,7 +401,7 @@ struct TripGeneratorView: View {
                 LocationPickerView(
                     coordinate: $areaCoordinate,
                     address: $areaLabel,
-                    initialCoordinate: areaCoordinate ?? store.searchCenter ?? store.userLocation?.coordinate,
+                    initialCoordinate: areaCoordinate ?? location.searchCenter ?? location.userLocation?.coordinate,
                     onSelect: { coordinate, label in
                         areaCoordinate = coordinate
                         if !label.isEmpty {
@@ -604,11 +609,11 @@ struct TripGeneratorView: View {
 
     private func primeDefaults() {
         if areaCoordinate == nil {
-            if let center = store.searchCenter {
+            if let center = location.searchCenter {
                 areaCoordinate = center
-                areaLabel = store.searchCenterLabel ?? "Selected area"
-            } else if let location = store.userLocation?.coordinate {
-                areaCoordinate = location
+                areaLabel = location.searchCenterLabel ?? "Selected area"
+            } else if let userCoordinate = location.userLocation?.coordinate {
+                areaCoordinate = userCoordinate
                 areaLabel = "Near me"
             }
         }
@@ -642,8 +647,8 @@ struct TripGeneratorView: View {
 
     private func generate() {
         guard let coordinate = areaCoordinate
-                ?? store.searchCenter
-                ?? store.userLocation?.coordinate else {
+                ?? location.searchCenter
+                ?? location.userLocation?.coordinate else {
             errorMessage = "Choose an area first."
             return
         }
@@ -664,7 +669,7 @@ struct TripGeneratorView: View {
 
         isGenerating = true
         errorMessage = nil
-        let userLocation = store.userLocation
+        let userLocation = location.userLocation
 
         Task {
             let shops = await TripPlanner.generate(preferences: preferences,

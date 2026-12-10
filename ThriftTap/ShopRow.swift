@@ -4,6 +4,7 @@ import UIKit
 
 struct ShopRow: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var trips: TripStore
     let shop: Shop
 
     private var distanceText: String {
@@ -156,7 +157,7 @@ struct ShopRow: View {
             Button {
                 store.toggleTrip(shop)
             } label: {
-                Label(store.isInTrip(shop) ? "Remove from Trip" : "Add to Trip",
+                Label(trips.contains(shop.id) ? "Remove from Trip" : "Add to Trip",
                       systemImage: "map")
             }
 

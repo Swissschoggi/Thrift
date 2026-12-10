@@ -16,8 +16,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published internal(set) var taggedShops: [Shop] = []
     @Published internal(set) var shopTags: [String: [String]] = [:]
     @Published internal(set) var shopNotes: [String: String] = [:]
-    @Published internal(set) var tripShopIDs: [String] = []
-    @Published internal(set) var tripShopCache: [Shop] = []
 
     @Published internal(set) var communityShops: [Shop] = []
     @Published internal(set) var externalShops: [Shop] = []
@@ -31,19 +29,6 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published internal(set) var isLoadingReports = false
     @Published internal(set) var reportSyncError: String?
     @Published internal(set) var issueReportError: String?
-
-    @Published internal(set) var photosByShop: [String: [ShopPhoto]] = [:]
-    @Published internal(set) var photoFeed: [ShopPhoto] = []
-    @Published internal(set) var isLoadingPhotos = false
-    @Published internal(set) var photoError: String?
-
-    @Published internal(set) var photoLikeCounts: [String: Int] = [:]
-    @Published internal(set) var likedPhotoIDs: Set<String> = []
-    @Published internal(set) var photoComments: [String: [ShopPhotoComment]] = [:]
-    @Published internal(set) var isLoadingComments = false
-    @Published internal(set) var photoReports: [PhotoReport] = []
-    @Published internal(set) var moderationPhotos: [String: ShopPhoto] = [:]
-    @Published internal(set) var isModerating = false
 
     @Published internal(set) var boards: [Board] = []
     @Published internal(set) var boardPhotos: [String: [ShopPhoto]] = [:]
@@ -86,18 +71,13 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published internal(set) var activity: [ActivityItem] = []
     @Published internal(set) var displayName: String = ""
 
-    @Published internal(set) var userLocation: CLLocation?
-    @Published internal(set) var locationVersion = 0
-    @Published internal(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
-    @Published internal(set) var searchCenter: CLLocationCoordinate2D?
-    @Published internal(set) var searchCenterLabel: String?
-    @Published internal(set) var searchCenterVersion = 0
-
     @Published internal(set) var isLoading = false
     @Published internal(set) var hasSearched = false
     @Published internal(set) var errorMessage: String?
 
-    let locationManager = CLLocationManager()
+    let location = LocationStore()
+    let trips = TripStore()
+    let photos = PhotosStore()
     var cancellables = Set<AnyCancellable>()
     var currentSearchID = UUID()
 
@@ -167,9 +147,31 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
         legacyKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         loadPersistedState()
 
-        authorizationStatus = locationManager.authorizationStatus
-        locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        location.onFirstLocation = { [weak self] _ in
+            self?.searchNearby()
+        }
+        location.onLocationError = { [weak self] error in
+            guard let self,
+                  self.userLocation == nil,
+                  self.searchCenter == nil else { return }
+            self.errorMessage = error.localizedDescription
+        }
+
+        photos.displayNameProvider = { [weak self] in self?.displayName ?? "" }
+
+        // Temporary bridge: keep ShopStore observers correct while views
+        // migrate to observing the extracted stores directly. ShopStore's
+        // computed properties (searchOrigin, visibleShops, tripShops) depend
+        // on these stores, so they still need to trigger updates here.
+        location.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+        trips.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+        photos.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
 
         $searchText
             .dropFirst()
@@ -180,29 +182,36 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     }
 }
 
-extension ShopStore: CLLocationManagerDelegate {
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        authorizationStatus = manager.authorizationStatus
-        switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
-        default:
-            break
-        }
+extension ShopStore {
+    // Compatibility accessors while views migrate to observing LocationStore.
+    // Change notifications are forwarded through the objectWillChange bridge
+    // installed in init, so observers of ShopStore stay up to date too.
+    var userLocation: CLLocation? { location.userLocation }
+    var locationVersion: Int {
+        get { location.locationVersion }
+        set { location.locationVersion = newValue }
     }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else { return }
-        userLocation = location
-        locationVersion += 1
-        if searchCenter == nil {
-            searchNearby()
-        }
+    var authorizationStatus: CLAuthorizationStatus { location.authorizationStatus }
+    var searchCenter: CLLocationCoordinate2D? {
+        get { location.searchCenter }
+        set { location.searchCenter = newValue }
     }
+    var searchCenterLabel: String? {
+        get { location.searchCenterLabel }
+        set { location.searchCenterLabel = newValue }
+    }
+    var searchCenterVersion: Int {
+        get { location.searchCenterVersion }
+        set { location.searchCenterVersion = newValue }
+    }
+    var locationManager: CLLocationManager { location.manager }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        if userLocation == nil && searchCenter == nil {
-            errorMessage = error.localizedDescription
-        }
+    var tripShopIDs: [String] {
+        get { trips.tripShopIDs }
+        set { trips.tripShopIDs = newValue }
+    }
+    var tripShopCache: [Shop] {
+        get { trips.tripShopCache }
+        set { trips.tripShopCache = newValue }
     }
 }

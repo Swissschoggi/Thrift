@@ -1,6 +1,16 @@
 import Foundation
 
 extension ShopStore {
+    /// Groups remote reports by shop and converts them into local models.
+    /// Kept pure so merge behavior can be tested without a network round trip.
+    static func groupedReports(from reports: [RemoteShopReport]) -> [String: [ShopReport]] {
+        var grouped: [String: [ShopReport]] = [:]
+        for report in reports {
+            grouped[report.shopID, default: []].append(ShopReport(remote: report))
+        }
+        return grouped
+    }
+
     func syncCommunity() {
         guard SupabaseService.shared.isConfigured else { return }
         guard !isSyncing else { return }
@@ -44,10 +54,7 @@ extension ShopStore {
             do {
                 let reports = try await SupabaseService.shared.fetchReports(shopIDs: shopIDs)
                 guard let self, self.reportsFetchToken == token else { return }
-                var grouped: [String: [ShopReport]] = [:]
-                for report in reports {
-                    grouped[report.shopID, default: []].append(ShopReport(remote: report))
-                }
+                let grouped = Self.groupedReports(from: reports)
                 for (shopID, items) in grouped {
                     self.communityReportsByShop[shopID] = items
                 }

@@ -5,6 +5,7 @@ import Foundation
 
 struct TripView: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var trips: TripStore
     @Environment(\.dismiss) private var dismiss
 
     var isTab = false
@@ -158,7 +159,7 @@ struct TripView: View {
     }
 
     private var routeKey: String {
-        "\(store.tripShopIDs.joined(separator: "|"))|\(travelMode.rawValue)"
+        "\(trips.tripShopIDs.joined(separator: "|"))|\(travelMode.rawValue)"
     }
 
     @MainActor
@@ -360,7 +361,7 @@ struct TripView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .onAppear(perform: updateMapCamera)
-        .onChange(of: store.tripShopIDs) { _, _ in
+        .onChange(of: trips.tripShopIDs) { _, _ in
             updateMapCamera()
         }
     }
@@ -485,12 +486,13 @@ struct TripView: View {
 
 private struct AddTripStopView: View {
     @EnvironmentObject private var store: ShopStore
+    @EnvironmentObject private var trips: TripStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var query = ""
 
     private var suggestions: [Shop] {
-        let existing = Set(store.tripShopIDs)
+        let existing = Set(trips.tripShopIDs)
         let origin = store.tripShops.first?.coordinate ?? store.searchOrigin?.coordinate
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
 

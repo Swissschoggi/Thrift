@@ -7,6 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7A0000000000000000000016 /* TripStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000015 /* TripStore.swift */; };
+		7A000000000000000000001A /* PhotosStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000019 /* PhotosStore.swift */; };
+		7A000000000000000000001C /* PhotosStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A000000000000000000001B /* PhotosStoreTests.swift */; };
+		7A0000000000000000000018 /* TripStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000017 /* TripStoreTests.swift */; };
+		7A0000000000000000000014 /* LocationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000013 /* LocationStoreTests.swift */; };
+		7A0000000000000000000012 /* LocationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000011 /* LocationStore.swift */; };
+		7A0000000000000000000002 /* ThriftTapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000001 /* ThriftTapTests.swift */; };
+		7A0000000000000000000004 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000003 /* TestSupport.swift */; };
+		7A0000000000000000000006 /* TripPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000005 /* TripPlannerTests.swift */; };
+		7A0000000000000000000008 /* ShopStoreFiltersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000007 /* ShopStoreFiltersTests.swift */; };
+		7A000000000000000000000A /* ShopStoreSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000009 /* ShopStoreSyncTests.swift */; };
 		12ABE67F36D192CB723219D5 /* ThriftShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 69C063A44F1F11CAC2DE6FD2 /* ThriftShareExtension.appex */; };
 		16F62CA2278CF6CBFBCC3837 /* PassportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B0671FA8276A576A682C358 /* PassportView.swift */; };
 		1BEE7363D9A12903802291BB /* ShopRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 345FA5ADF6A1C3863FA73F35 /* ShopRow.swift */; };
@@ -55,7 +66,7 @@
 		C3A2B3D4E5F60718293A4B03 /* ShopStore+Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */; };
 		C3A2B3D4E5F60718293A4B04 /* ShopStore+ShopsAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */; };
 		C3A2B3D4E5F60718293A4B05 /* ShopStore+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */; };
-		C3A2B3D4E5F60718293A4B06 /* ShopStore+Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */; };
+		C3A2B3D4E5F60718293A4B06 /* PhotosStore+Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B06 /* PhotosStore+Photos.swift */; };
 		C3A2B3D4E5F60718293A4B07 /* ShopStore+BoardsPinterest.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */; };
 		C3A2B3D4E5F60718293A4B08 /* ShopStore+Moderation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */; };
 		C3A2B3D4E5F60718293A4B09 /* ShopStore+Lists.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */; };
@@ -74,6 +85,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		7A0000000000000000000030 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DE96407AE5F4751A44C4DB0A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D0E1E15506FBE347FB3A6624;
+			remoteInfo = ThriftTap;
+		};
 		EBECFEAFFC76BE82E35FC362 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = DE96407AE5F4751A44C4DB0A /* Project object */;
@@ -98,6 +116,18 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7A0000000000000000000015 /* TripStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripStore.swift; sourceTree = "<group>"; };
+		7A0000000000000000000019 /* PhotosStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotosStore.swift; sourceTree = "<group>"; };
+		7A000000000000000000001B /* PhotosStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotosStoreTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000017 /* TripStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripStoreTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000013 /* LocationStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationStoreTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000011 /* LocationStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationStore.swift; sourceTree = "<group>"; };
+		7A0000000000000000000001 /* ThriftTapTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftTapTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000003 /* TestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		7A0000000000000000000005 /* TripPlannerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripPlannerTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000007 /* ShopStoreFiltersTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStoreFiltersTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000009 /* ShopStoreSyncTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStoreSyncTests.swift; sourceTree = "<group>"; };
+		7A0000000000000000000010 /* ThriftTapTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ThriftTapTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		12A15E694A87E8AAFCF59634 /* ShopStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShopStore.swift; sourceTree = "<group>"; };
 		2077414EE2D6361D8E2DAB4B /* AddShopView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AddShopView.swift; sourceTree = "<group>"; };
@@ -156,7 +186,7 @@
 		D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Sync.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+ShopsAttributes.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Library.swift"; sourceTree = "<group>"; };
-		D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Photos.swift"; sourceTree = "<group>"; };
+		D3A2B3C4D5E6F708192A3B06 /* PhotosStore+Photos.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "PhotosStore+Photos.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+BoardsPinterest.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Moderation.swift"; sourceTree = "<group>"; };
 		D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Lists.swift"; sourceTree = "<group>"; };
@@ -184,6 +214,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000042 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -192,6 +229,7 @@
 			children = (
 				2C4E3F33D8DBB783D916B93A /* Thrift.app */,
 				69C063A44F1F11CAC2DE6FD2 /* ThriftShareExtension.appex */,
+				7A0000000000000000000010 /* ThriftTapTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -203,7 +241,24 @@
 				6739CD80257375F31AFBCE3F /* Frameworks */,
 				6B4E87672F873C82AA484993 /* ThriftTap */,
 				AB8A7E2C98DA3C1988D91F09 /* ThriftShareExtension */,
+				7A0000000000000000000020 /* ThriftTapTests */,
 			);
+			sourceTree = "<group>";
+		};
+		7A0000000000000000000020 /* ThriftTapTests */ = {
+			isa = PBXGroup;
+			children = (
+				7A0000000000000000000001 /* ThriftTapTests.swift */,
+				7A0000000000000000000003 /* TestSupport.swift */,
+				7A0000000000000000000005 /* TripPlannerTests.swift */,
+				7A0000000000000000000007 /* ShopStoreFiltersTests.swift */,
+				7A0000000000000000000009 /* ShopStoreSyncTests.swift */,
+				7A0000000000000000000013 /* LocationStoreTests.swift */,
+				7A0000000000000000000017 /* TripStoreTests.swift */,
+				7A000000000000000000001B /* PhotosStoreTests.swift */,
+			);
+			name = ThriftTapTests;
+			path = ThriftTapTests;
 			sourceTree = "<group>";
 		};
 		6739CD80257375F31AFBCE3F /* Frameworks */ = {
@@ -254,12 +309,15 @@
 				D1A2B3C4D5E6F708192A3B0F /* AdminDashboardView.swift */,
 				D1A2B3C4D5E6F708192A3B10 /* SpendSummaryView.swift */,
 				D3A2B3C4D5E6F708192A3B13 /* FriendsLeaderboardView.swift */,
+				7A0000000000000000000011 /* LocationStore.swift */,
+				7A0000000000000000000015 /* TripStore.swift */,
+				7A0000000000000000000019 /* PhotosStore.swift */,
 				D3A2B3C4D5E6F708192A3B01 /* ShopStore+LocationSearch.swift */,
 				D3A2B3C4D5E6F708192A3B02 /* ShopStore+Filters.swift */,
 				D3A2B3C4D5E6F708192A3B03 /* ShopStore+Sync.swift */,
 				D3A2B3C4D5E6F708192A3B04 /* ShopStore+ShopsAttributes.swift */,
 				D3A2B3C4D5E6F708192A3B05 /* ShopStore+Library.swift */,
-				D3A2B3C4D5E6F708192A3B06 /* ShopStore+Photos.swift */,
+				D3A2B3C4D5E6F708192A3B06 /* PhotosStore+Photos.swift */,
 				D3A2B3C4D5E6F708192A3B07 /* ShopStore+BoardsPinterest.swift */,
 				D3A2B3C4D5E6F708192A3B08 /* ShopStore+Moderation.swift */,
 				D3A2B3C4D5E6F708192A3B09 /* ShopStore+Lists.swift */,
@@ -342,6 +400,24 @@
 			productReference = 2C4E3F33D8DBB783D916B93A /* Thrift.app */;
 			productType = "com.apple.product-type.application";
 		};
+		7A0000000000000000000040 /* ThriftTapTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A0000000000000000000050 /* Build configuration list for PBXNativeTarget "ThriftTapTests" */;
+			buildPhases = (
+				7A0000000000000000000041 /* Sources */,
+				7A0000000000000000000042 /* Frameworks */,
+				7A0000000000000000000043 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A0000000000000000000031 /* PBXTargetDependency */,
+			);
+			name = ThriftTapTests;
+			productName = ThriftTapTests;
+			productReference = 7A0000000000000000000010 /* ThriftTapTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -367,6 +443,7 @@
 			targets = (
 				D0E1E15506FBE347FB3A6624 /* ThriftTap */,
 				1AD606674420F93B3E5152CA /* ThriftShareExtension */,
+				7A0000000000000000000040 /* ThriftTapTests */,
 			);
 		};
 /* End PBXProject section */
@@ -381,6 +458,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		8B0BF559F913B0C56DA02459 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A0000000000000000000043 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -437,12 +521,15 @@
 				C1A2B3D4E5F60718293A4B0D /* AdminDashboardView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0E /* SpendSummaryView.swift in Sources */,
 				C3A2B3D4E5F60718293A4B13 /* FriendsLeaderboardView.swift in Sources */,
+				7A0000000000000000000012 /* LocationStore.swift in Sources */,
+				7A0000000000000000000016 /* TripStore.swift in Sources */,
+				7A000000000000000000001A /* PhotosStore.swift in Sources */,
 				C3A2B3D4E5F60718293A4B01 /* ShopStore+LocationSearch.swift in Sources */,
 				C3A2B3D4E5F60718293A4B02 /* ShopStore+Filters.swift in Sources */,
 				C3A2B3D4E5F60718293A4B03 /* ShopStore+Sync.swift in Sources */,
 				C3A2B3D4E5F60718293A4B04 /* ShopStore+ShopsAttributes.swift in Sources */,
 				C3A2B3D4E5F60718293A4B05 /* ShopStore+Library.swift in Sources */,
-				C3A2B3D4E5F60718293A4B06 /* ShopStore+Photos.swift in Sources */,
+				C3A2B3D4E5F60718293A4B06 /* PhotosStore+Photos.swift in Sources */,
 				C3A2B3D4E5F60718293A4B07 /* ShopStore+BoardsPinterest.swift in Sources */,
 				C3A2B3D4E5F60718293A4B08 /* ShopStore+Moderation.swift in Sources */,
 				C3A2B3D4E5F60718293A4B09 /* ShopStore+Lists.swift in Sources */,
@@ -465,6 +552,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000041 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A0000000000000000000002 /* ThriftTapTests.swift in Sources */,
+				7A0000000000000000000004 /* TestSupport.swift in Sources */,
+				7A0000000000000000000006 /* TripPlannerTests.swift in Sources */,
+				7A0000000000000000000008 /* ShopStoreFiltersTests.swift in Sources */,
+				7A000000000000000000000A /* ShopStoreSyncTests.swift in Sources */,
+				7A0000000000000000000014 /* LocationStoreTests.swift in Sources */,
+				7A0000000000000000000018 /* TripStoreTests.swift in Sources */,
+				7A000000000000000000001C /* PhotosStoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -473,6 +575,11 @@
 			name = ThriftShareExtension;
 			target = 1AD606674420F93B3E5152CA /* ThriftShareExtension */;
 			targetProxy = EBECFEAFFC76BE82E35FC362 /* PBXContainerItemProxy */;
+		};
+		7A0000000000000000000031 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D0E1E15506FBE347FB3A6624 /* ThriftTap */;
+			targetProxy = 7A0000000000000000000030 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -724,6 +831,49 @@
 			};
 			name = Debug;
 		};
+		7A0000000000000000000060 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.thrifttap.ThriftTapTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Thrift.app/Thrift";
+			};
+			name = Debug;
+		};
+		7A0000000000000000000061 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.thrifttap.ThriftTapTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Thrift.app/Thrift";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -750,6 +900,15 @@
 			buildConfigurations = (
 				A77871C9F7595414F26E4E69 /* Debug */,
 				1FE53EDC24BDA480D79CFA14 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A0000000000000000000050 /* Build configuration list for PBXNativeTarget "ThriftTapTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A0000000000000000000060 /* Debug */,
+				7A0000000000000000000061 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

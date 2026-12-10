@@ -13,6 +13,9 @@ struct ThriftApp: App {
         WindowGroup {
             RootTabView()
                 .environmentObject(store)
+                .environmentObject(store.location)
+                .environmentObject(store.trips)
+                .environmentObject(store.photos)
                 .environmentObject(session)
                 .tint(Color("AccentBrown"))
                 .task {

@@ -5,6 +5,7 @@ import UIKit
 
 struct MapScreen: View {
     @EnvironmentObject var store: ShopStore
+    @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.openURL) private var openURL
     @State private var cameraPosition: MapCameraPosition = .automatic
@@ -41,7 +42,7 @@ struct MapScreen: View {
                 }
                 .ignoresSafeArea(edges: .bottom)
 
-                if store.authorizationStatus == .denied || store.authorizationStatus == .restricted {
+                if location.authorizationStatus == .denied || location.authorizationStatus == .restricted {
                     Text("Enable location access in Settings to find nearby shops.")
                         .font(.caption)
                         .padding(.horizontal, 10)
@@ -139,27 +140,27 @@ struct MapScreen: View {
                 store.syncCommunity()
             }
             .onAppear {
-                if let center = store.searchCenter {
+                if let center = location.searchCenter {
                     centerCamera(on: center, meters: 12_000)
-                } else if let location = store.userLocation {
-                    centerCamera(on: location.coordinate, meters: 12_000)
+                } else if let userLocation = location.userLocation {
+                    centerCamera(on: userLocation.coordinate, meters: 12_000)
                 }
             }
-            .onChange(of: store.locationVersion) { _, _ in
-                guard let location = store.userLocation else { return }
+            .onChange(of: location.locationVersion) { _, _ in
+                guard let userLocation = location.userLocation else { return }
 
                 if pendingLocate {
                     pendingLocate = false
-                    centerCamera(on: location.coordinate, meters: 12_000)
-                } else if store.searchCenter == nil {
-                    centerCamera(on: location.coordinate, meters: 12_000)
+                    centerCamera(on: userLocation.coordinate, meters: 12_000)
+                } else if location.searchCenter == nil {
+                    centerCamera(on: userLocation.coordinate, meters: 12_000)
                 }
             }
-            .onChange(of: store.searchCenterVersion) { _, _ in
-                if let center = store.searchCenter {
+            .onChange(of: location.searchCenterVersion) { _, _ in
+                if let center = location.searchCenter {
                     centerCamera(on: center, meters: 12_000)
-                } else if let location = store.userLocation {
-                    centerCamera(on: location.coordinate, meters: 12_000)
+                } else if let userLocation = location.userLocation {
+                    centerCamera(on: userLocation.coordinate, meters: 12_000)
                 }
             }
         }
@@ -277,7 +278,7 @@ struct MapScreen: View {
     private func locateMe() {
         Haptics.tap()
 
-        switch store.authorizationStatus {
+        switch location.authorizationStatus {
         case .denied, .restricted:
             if let url = URL(string: UIApplication.openSettingsURLString) {
                 openURL(url)
@@ -289,9 +290,9 @@ struct MapScreen: View {
             pendingLocate = true
             store.start()
 
-            if let location = store.userLocation {
+            if let userLocation = location.userLocation {
                 pendingLocate = false
-                centerCamera(on: location.coordinate, meters: 12_000)
+                centerCamera(on: userLocation.coordinate, meters: 12_000)
             }
         @unknown default:
             break
