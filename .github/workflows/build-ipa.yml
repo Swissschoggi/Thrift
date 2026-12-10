@@ -32,12 +32,45 @@ jobs:
           xcodebuild -version
           xcodebuild -list -project "$PROJECT"
 
+      - name: Pick an available iOS simulator
+        id: simulator
+        run: |
+          set -euo pipefail
+
+          pick_simulator() {
+            xcrun simctl list devices available \
+              | awk -F '[()]' '/iPhone/ && !seen { print $2; seen = 1 }'
+          }
+
+          UDID="$(pick_simulator)"
+
+          if [ -z "$UDID" ]; then
+            echo "No iOS simulator runtime installed; downloading the iOS platform..."
+            xcodebuild -downloadPlatform iOS || true
+            UDID="$(pick_simulator)"
+          fi
+
+          if [ -z "$UDID" ]; then
+            echo "No pre-created iPhone simulator found; creating one..."
+            RUNTIME="$(xcrun simctl list runtimes | awk '/iOS/ && !seen { print $NF; seen = 1 }')"
+            TYPE="$(xcrun simctl list devicetypes | awk -F '[()]' '/iPhone/ && !seen { print $2; seen = 1 }')"
+            UDID="$(xcrun simctl create "CI iPhone" "$TYPE" "$RUNTIME")"
+          fi
+
+          if [ -z "$UDID" ]; then
+            echo "Unable to find or create an iPhone simulator." >&2
+            exit 1
+          fi
+
+          echo "Selected simulator: $UDID"
+          echo "destination=platform=iOS Simulator,id=$UDID" >> "$GITHUB_OUTPUT"
+
       - name: Run tests
         run: |
           xcodebuild test \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
-            -destination "platform=iOS Simulator,name=iPhone 16,OS=latest" \
+            -destination "${{ steps.simulator.outputs.destination }}" \
             -derivedDataPath build-tests \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
