@@ -425,7 +425,7 @@ struct ShopPhotoViewer: View {
             }
             .task {
                 photos.loadPhotoLikes(for: [photo])
-                store.loadComments(for: photo)
+                photos.loadComments(for: photo)
             }
         }
     }
