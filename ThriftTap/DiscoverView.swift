@@ -200,6 +200,7 @@ struct DiscoverView: View {
                         .foregroundStyle(TTTheme.subtleInk)
                 }
                 .buttonStyle(TTPressableStyle(scale: 0.85))
+                .accessibilityLabel("Clear search")
             }
         }
         .padding(.horizontal, 14)
@@ -288,6 +289,7 @@ struct DiscoverView: View {
             }
             .buttonStyle(.plain)
             .padding(.trailing)
+            .accessibilityLabel("Clear recent searches")
         }
         .padding(.vertical, 6)
     }

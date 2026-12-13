@@ -505,6 +505,8 @@ struct TTTabBar: View {
                     }
                 }
                 .buttonStyle(TTPressableStyle(scale: 0.92))
+                .accessibilityLabel(Text(tab.title))
+                .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }
         .padding(6)

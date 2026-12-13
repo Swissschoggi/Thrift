@@ -82,6 +82,8 @@
 		F4FC4235BF100CD0034F1619 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6C4BFD5044F8EDFFC0F07322 /* Foundation.framework */; };
 		F96D24D7E8B5D41416A8DAB7 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 789E76B55C4B39F44945FEED /* Haptics.swift */; };
 		FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */; };
+		C4A2B3D4E5F60718293A4B01 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4A2B3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */; };
+		C4A2B3D4E5F60718293A4B03 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4A2B3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -196,6 +198,8 @@
 		D3A2B3C4D5E6F708192A3B13 /* FriendsLeaderboardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FriendsLeaderboardView.swift; sourceTree = "<group>"; };
 		D6934578E44B42A4C1A51534 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FB252E1BF648D650DC51996F /* ThriftApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftApp.swift; sourceTree = "<group>"; };
+		C4A2B3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C4A2B3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -282,6 +286,7 @@
 				FB252E1BF648D650DC51996F /* ThriftApp.swift */,
 				D1E51A2B3C4D5E6F70819201 /* DesignSystem.swift */,
 				26684939240CD0737EEACDC3 /* Assets.xcassets */,
+				C4A2B3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */,
 				6217D1B355C01AA88B843010 /* PlaceSearchService.swift */,
 				C6EA8E49E23D0941F636B522 /* LocationPickerView.swift */,
 				2077414EE2D6361D8E2DAB4B /* AddShopView.swift */,
@@ -356,6 +361,7 @@
 				D6934578E44B42A4C1A51534 /* Info.plist */,
 				B80EDF2A4E5C10833963B8FD /* ThriftShareExtension.entitlements */,
 				B482DDB761BC758491773112 /* ShareViewController.swift */,
+				C4A2B3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */,
 			);
 			name = ThriftShareExtension;
 			path = ThriftShareExtension;
@@ -454,6 +460,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B4CAE9D06E471B5250001E4A /* Assets.xcassets in Resources */,
+				C4A2B3D4E5F60718293A4B01 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -461,6 +468,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C4A2B3D4E5F60718293A4B03 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -727,7 +735,7 @@
 				SKIP_INSTALL = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -763,7 +771,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -792,7 +800,7 @@
 				SKIP_INSTALL = YES;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -827,7 +835,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};

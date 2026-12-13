@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     @State private var exportURL: URL?
     @State private var showingLogin = false
@@ -41,6 +42,7 @@ struct SettingsView: View {
                 reportsSection
                 dataSection
                 helpSection
+                aboutSection
                 resetSection
             }
             .scrollContentBackground(.hidden)
@@ -276,6 +278,48 @@ struct SettingsView: View {
                 Label("Show Welcome Screens", systemImage: "sparkles")
             }
         }
+    }
+
+    private var aboutSection: some View {
+        Section("About") {
+            Button {
+                open("https://thriftapp.info/privacy.html")
+            } label: {
+                Label("Privacy Policy", systemImage: "hand.raised")
+            }
+
+            Button {
+                open("https://thriftapp.info/terms.html")
+            } label: {
+                Label("Terms of Use", systemImage: "doc.text")
+            }
+
+            Button {
+                open("mailto:support@thriftapp.info")
+            } label: {
+                Label("Contact Support", systemImage: "envelope")
+            }
+
+            HStack {
+                Label("Version", systemImage: "info.circle")
+                Spacer()
+                Text(versionText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var versionText: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        return "\(version) (\(build))"
+    }
+
+    private func open(_ string: String) {
+        guard let url = URL(string: string) else { return }
+        Haptics.tap()
+        openURL(url)
     }
 
     private var resetSection: some View {
