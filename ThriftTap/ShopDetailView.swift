@@ -23,6 +23,7 @@ struct ShopDetailView: View {
     @State private var showingLogPrice = false
     @State private var showingSuggestEdit = false
     @State private var showingAdminEdit = false
+    @State private var selectedEvent: ShopEvent?
 
     private var current: Shop {
         store.shop(withID: shop.id) ?? shop
@@ -30,6 +31,10 @@ struct ShopDetailView: View {
 
     private var shopVisits: [Visit] {
         store.visits(for: current)
+    }
+
+    private var shopEvents: [ShopEvent] {
+        store.events(for: current)
     }
 
     private var consensus: ShopConsensus {
@@ -85,6 +90,9 @@ struct ShopDetailView: View {
                     info
                     ShopPhotosSection(shop: current)
                     scheduleSection
+                    if !shopEvents.isEmpty {
+                        eventsSection
+                    }
                     if let publicNotes = current.publicNotes, !publicNotes.isEmpty {
                         section(title: "Public Notes") {
                             Text(publicNotes)
@@ -109,6 +117,7 @@ struct ShopDetailView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .task { [store, shop] in
                 store.syncReports(for: [shop], force: true)
+                store.syncEvents()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -139,6 +148,9 @@ struct ShopDetailView: View {
             .sheet(isPresented: $showingAdminEdit) {
                 AddShopView(shopToEdit: current)
                     .environmentObject(store)
+            }
+            .sheet(item: $selectedEvent) { event in
+                EventDetailView(event: event)
             }
             .confirmationDialog("Remove this shop?",
                                 isPresented: $showingDeleteConfirmation,
@@ -317,6 +329,57 @@ struct ShopDetailView: View {
                     }
                     .font(.subheadline)
                     .foregroundStyle(TTTheme.ink)
+                }
+            }
+        }
+    }
+
+    private var eventsSection: some View {
+        section(title: "Events at this shop") {
+            VStack(spacing: 10) {
+                ForEach(shopEvents) { event in
+                    Button {
+                        Haptics.tap()
+                        selectedEvent = event
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: event.kind.icon)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(TTTheme.accent)
+                                .frame(width: 26)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(event.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(TTTheme.ink)
+                                    .lineLimit(1)
+                                Text(event.dateRangeText)
+                                    .font(.caption)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                            }
+
+                            Spacer(minLength: 6)
+
+                            if event.isLive {
+                                Text("LIVE")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .tracking(0.5)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .foregroundStyle(.white)
+                                    .background(TTTheme.accent, in: Capsule(style: .continuous))
+                            }
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+                        .padding(10)
+                        .background(TTTheme.accentSoft,
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TTPressableStyle(scale: 0.98))
                 }
             }
         }

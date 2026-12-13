@@ -17,6 +17,7 @@ struct DiscoverView: View {
         case searchArea
         case login
         case account
+        case events
 
         var id: String {
             switch self {
@@ -32,6 +33,7 @@ struct DiscoverView: View {
             case .searchArea: return "searchArea"
             case .login: return "login"
             case .account: return "account"
+            case .events: return "events"
             }
         }
     }
@@ -68,10 +70,16 @@ struct DiscoverView: View {
                         .padding(.bottom, 4)
                 }
 
+                if let featuredEvent = store.featuredEvent {
+                    eventBanner(featuredEvent)
+                        .padding(.bottom, 4)
+                }
+
                 content
                     .refreshable {
                         store.searchNearby()
                         store.syncCommunity()
+                        store.syncEvents(force: true)
                         store.syncReports(for: store.visibleShops, force: true)
                     }
             }
@@ -111,6 +119,8 @@ struct DiscoverView: View {
                         LoginView()
                     case .account:
                         AccountView()
+                    case .events:
+                        EventsView()
                     }
                 }
                 .toolbar {
@@ -121,6 +131,14 @@ struct DiscoverView: View {
                             Image(systemName: "mappin.and.ellipse")
                         }
                         .accessibilityLabel("Search a different area")
+                    }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            activeSheet = .events
+                        } label: {
+                            Image(systemName: "calendar")
+                        }
+                        .accessibilityLabel("Pop-ups and events")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -147,6 +165,7 @@ struct DiscoverView: View {
                 .task {
                     store.start()
                     store.syncCommunity()
+                    store.syncEvents()
                     updateSearchRegion()
                 }
                 .onChange(of: store.searchText) { _, newValue in
@@ -456,6 +475,60 @@ struct DiscoverView: View {
         .background(TTTheme.accentSoft,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal)
+    }
+
+    private func eventBanner(_ event: ShopEvent) -> some View {
+        Button {
+            Haptics.tap()
+            activeSheet = .events
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: event.kind.icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TTTheme.accent)
+                    .frame(width: 30, height: 30)
+                    .background(TTTheme.accentSoft, in: Circle())
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(event.isLive ? "Happening now" : "Coming up")
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.4)
+                        .foregroundStyle(TTTheme.accent)
+                    Text(event.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TTTheme.ink)
+                        .lineLimit(1)
+                    Text("\(event.dateRangeText) · \(event.locationName)")
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                if store.activeEvents.count > 1 {
+                    Text("\(store.activeEvents.count)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(TTTheme.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+            .padding(10)
+            .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(TTPressableStyle(scale: 0.98))
+        .padding(.horizontal)
+        .accessibilityLabel("Pop-ups and events. \(event.title). \(event.dateRangeText)")
     }
 
     private var wishlistMatchSummary: String {

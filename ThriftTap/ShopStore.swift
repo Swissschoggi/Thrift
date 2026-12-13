@@ -44,6 +44,11 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     @Published internal(set) var isLoadingIssueReports = false
     @Published internal(set) var issueReportsError: String?
 
+    @Published internal(set) var events: [ShopEvent] = []
+    @Published internal(set) var isLoadingEvents = false
+    @Published internal(set) var eventsError: String?
+    @Published internal(set) var lastEventsSyncedAt: Date?
+
     @Published internal(set) var wishlist: [WishlistItem] = []
     @Published internal(set) var wishlistMatches: [String: [WishlistItem]] = [:]
     @Published internal(set) var shoppingList: [ShoppingListItem] = []
@@ -115,6 +120,7 @@ final class ShopStore: NSObject, ObservableObject, @unchecked Sendable {
     let priceTiersKey = "thrifttap.v4.priceTiers"
     let activityKey = "thrifttap.v4.activity"
     let profileKey = "thrifttap.v4.profile"
+    let eventsKey = "thrifttap.v5.events"
 
     let legacyKeys = [
         "thrifttap.saved",

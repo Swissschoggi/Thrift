@@ -26,6 +26,7 @@ extension ShopStore {
                 self.isSyncing = false
                 self.lastSyncedAt = Date()
                 self.syncReports(for: self.communityShops)
+                self.syncEvents()
                 self.refreshWishlistMatches()
             } catch {
                 guard let self else { return }

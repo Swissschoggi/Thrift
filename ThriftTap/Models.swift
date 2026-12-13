@@ -414,6 +414,85 @@ extension Shop {
     }
 }
 
+enum ShopEventKind: String, CaseIterable, Identifiable, Codable, Sendable {
+    case popUp = "pop_up"
+    case fleaMarket = "flea_market"
+    case sale = "sale"
+    case charity = "charity"
+    case community = "community"
+    case other = "other"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .popUp: return "Pop-up"
+        case .fleaMarket: return "Flea market"
+        case .sale: return "Sale"
+        case .charity: return "Charity"
+        case .community: return "Community"
+        case .other: return "Other"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .popUp: return "sparkles"
+        case .fleaMarket: return "tent"
+        case .sale: return "tag.fill"
+        case .charity: return "heart.fill"
+        case .community: return "person.3.fill"
+        case .other: return "calendar"
+        }
+    }
+}
+
+struct ShopEvent: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let userID: String?
+    var title: String
+    var details: String?
+    var kind: ShopEventKind
+    var latitude: Double
+    var longitude: Double
+    var locationName: String
+    var address: String?
+    var startDate: Date
+    var endDate: Date
+    var shopID: String?
+    var shopName: String?
+    var createdAt: Date
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var hasEnded: Bool { endDate < Date() }
+    var isLive: Bool { startDate <= Date() && endDate >= Date() }
+    var isUpcoming: Bool { startDate > Date() }
+
+    var dateRangeText: String {
+        let calendar = Calendar.current
+        if calendar.isDate(startDate, inSameDayAs: endDate) {
+            let start = startDate.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+            let end = endDate.formatted(.dateTime.hour().minute())
+            return "\(start) – \(end)"
+        }
+        let start = startDate.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        let end = endDate.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        return "\(start) – \(end)"
+    }
+
+    var isOwnedByCurrentUser: Bool {
+        guard let userID else { return false }
+        return AuthTokenStore.shared.userID?.uuidString.lowercased() == userID.lowercased()
+    }
+
+    func distance(from location: CLLocation) -> CLLocationDistance {
+        CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
+    }
+}
+
 struct ShopPhoto: Identifiable, Hashable, Sendable {
     let id: String
     let shopID: String

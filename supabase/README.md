@@ -4,7 +4,7 @@ This directory contains the database migrations and Edge Functions for ThriftTap
 
 ## Migrations
 
-The version-controlled history runs continuously from `0001` through `0024`:
+The version-controlled history runs continuously from `0001` through `0025`:
 
 | Range | Concern |
 | --- | --- |
@@ -16,10 +16,11 @@ The version-controlled history runs continuously from `0001` through `0024`:
 | 0017–0018 | Personal lists and wishlist reference links |
 | 0019–0021 | Edit suggestions, schedules, issue-report review |
 | 0022–0024 | Friends, follow requests, leaderboards, admin stats |
+| 0025 | Temporary pop-ups and events (auto-expire from reads) |
 
 > Note: the original project brief described the migrations as only `0004`,
 > `0006`, `0015`, and `0016`. That description is out of date. The repository
-> now contains `0001`–`0024` with no gaps, and no migrations were renumbered.
+> now contains `0001`–`0025` with no gaps, and no migrations were renumbered.
 
 ### Live-schema reconciliation status
 

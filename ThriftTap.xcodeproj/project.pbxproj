@@ -84,6 +84,9 @@
 		FB4BB9C5103843722360F036 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053641B9B4741C0F8D46D6B6 /* OnboardingView.swift */; };
 		C4A2B3D4E5F60718293A4B01 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4A2B3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */; };
 		C4A2B3D4E5F60718293A4B03 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4A2B3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */; };
+		C5A2B3D4E5F60718293A4B01 /* ShopStore+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A2B3D4E5F60718293A4B11 /* ShopStore+Events.swift */; };
+		C5A2B3D4E5F60718293A4B02 /* SupabaseService+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */; };
+		C5A2B3D4E5F60718293A4B03 /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A2B3D4E5F60718293A4B13 /* EventsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -200,6 +203,9 @@
 		FB252E1BF648D650DC51996F /* ThriftApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThriftApp.swift; sourceTree = "<group>"; };
 		C4A2B3D4E5F60718293A4B02 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C4A2B3D4E5F60718293A4B04 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C5A2B3D4E5F60718293A4B11 /* ShopStore+Events.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ShopStore+Events.swift"; sourceTree = "<group>"; };
+		C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "SupabaseService+Events.swift"; sourceTree = "<group>"; };
+		C5A2B3D4E5F60718293A4B13 /* EventsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -342,6 +348,9 @@
 				861A77354B11F34DCAA80025 /* SharedImportStore.swift */,
 				61A0B53D3671E6EF770D1B27 /* SupabaseService+GoogleMapsImport.swift */,
 				8E9B494B8D667D8D6AC4B9FA /* GoogleMapsImportView.swift */,
+				C5A2B3D4E5F60718293A4B11 /* ShopStore+Events.swift */,
+				C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */,
+				C5A2B3D4E5F60718293A4B13 /* EventsView.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -553,6 +562,9 @@
 				C2A2B3D4E5F60718293A4B03 /* SupabaseService+Photos.swift in Sources */,
 				C2A2B3D4E5F60718293A4B02 /* SupabaseService+Profiles.swift in Sources */,
 				C2A2B3D4E5F60718293A4B01 /* SupabaseService+Shops.swift in Sources */,
+				C5A2B3D4E5F60718293A4B01 /* ShopStore+Events.swift in Sources */,
+				C5A2B3D4E5F60718293A4B02 /* SupabaseService+Events.swift in Sources */,
+				C5A2B3D4E5F60718293A4B03 /* EventsView.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0C /* FriendsView.swift in Sources */,
 				9583F6AFC0C216C0FDD6EE2B /* SharedImportStore.swift in Sources */,
 				B27F6517EECFAFAAB3FE191D /* SupabaseService+GoogleMapsImport.swift in Sources */,

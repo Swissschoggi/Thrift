@@ -151,6 +151,10 @@ extension ShopStore {
         editSuggestionError = nil
         issueReports = []
         issueReportsError = nil
+        events = []
+        eventsError = nil
+        isLoadingEvents = false
+        lastEventsSyncedAt = nil
         wishlist = []
         wishlistMatches = [:]
         shoppingList = []
@@ -203,7 +207,8 @@ extension ShopStore {
         [
             savedKey, visitsKey, customKey, tagsKey, taggedKey,
             notesKey, tripKey, tripCacheKey, settingsKey, recentSearchesKey,
-            ratingsKey, amenitiesKey, priceTiersKey, activityKey, profileKey
+            ratingsKey, amenitiesKey, priceTiersKey, activityKey, profileKey,
+            eventsKey
         ] + legacyKeys
     }
 
@@ -268,6 +273,10 @@ extension ShopStore {
            let stored = try? decoder.decode(String.self, from: data) {
             displayName = stored
         }
+        if let data = UserDefaults.standard.data(forKey: eventsKey),
+           let stored = try? decoder.decode([ShopEvent].self, from: data) {
+            events = stored.filter { !$0.hasEnded }
+        }
         if let data = UserDefaults.standard.data(forKey: settingsKey),
            let stored = try? decoder.decode(StoredSettings.self, from: data) {
             searchRadiusKm = min(max(stored.searchRadiusKm, 1), 200)
@@ -308,6 +317,7 @@ extension ShopStore {
         persistActivity()
         persistProfile()
         persistSettings()
+        persistEvents()
     }
 
     func persistSavedShops() {
@@ -378,6 +388,11 @@ extension ShopStore {
     func persistProfile() {
         guard let data = try? JSONEncoder().encode(displayName) else { return }
         UserDefaults.standard.set(data, forKey: profileKey)
+    }
+
+    func persistEvents() {
+        guard let data = try? JSONEncoder().encode(events) else { return }
+        UserDefaults.standard.set(data, forKey: eventsKey)
     }
 
     func persistSettings() {

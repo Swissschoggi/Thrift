@@ -32,6 +32,10 @@ struct MapScreen: View {
                             .tint(.brown)
                             .tag(shop)
                     }
+                    ForEach(store.liveEvents) { event in
+                        Marker(event.title, systemImage: event.kind.icon, coordinate: event.coordinate)
+                            .tint(TTTheme.accent)
+                    }
                     UserAnnotation()
                 }
                 .mapControls {
