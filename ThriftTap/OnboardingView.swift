@@ -25,7 +25,8 @@ struct OnboardingView: View {
              points: [
                 Point(icon: "sparkles", text: "Community ratings, price ranges and amenities"),
                 Point(icon: "line.3.horizontal.decrease.circle", text: "Filter by category, open now, saved, visited or trip"),
-                Point(icon: "mappin.and.ellipse", text: "Search a different area without moving")
+                Point(icon: "mappin.and.ellipse", text: "Search a different area without moving"),
+                Point(icon: "calendar", text: "Temporary pop-ups and sales near you")
              ]),
 
         Page(icon: "tag.fill",

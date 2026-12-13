@@ -60,6 +60,18 @@ struct EventsView: View {
             .sheet(item: $selectedEvent) { event in
                 EventDetailView(event: event)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    addTapped()
+                } label: {
+                    Label("Add a Pop-up", systemImage: "plus")
+                }
+                .buttonStyle(TTPrimaryButtonStyle())
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                .background(.ultraThinMaterial)
+            }
         }
     }
 
@@ -252,6 +264,7 @@ private struct EventRow: View {
 struct AddEventView: View {
     @EnvironmentObject var store: ShopStore
     @EnvironmentObject var location: LocationStore
+    @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
@@ -264,70 +277,26 @@ struct AddEventView: View {
     @State private var address = ""
     @State private var linkedShopID: String?
     @State private var showingLocationPicker = false
+    @State private var showingLogin = false
     @State private var isSaving = false
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("What") {
-                    TextField("Event name", text: $title)
-
-                    Picker("Type", selection: $kind) {
-                        ForEach(ShopEventKind.allCases) { kind in
-                            Label(kind.title, systemImage: kind.icon).tag(kind)
-                        }
-                    }
-
-                    TextField("Details (optional)", text: $details, axis: .vertical)
-                        .lineLimit(3...6)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    detailsCard
+                    typeCard
+                    whenCard
+                    whereCard
+                    linkCard
                 }
-
-                Section("When") {
-                    DatePicker("Starts",
-                               selection: $startDate,
-                               displayedComponents: [.date, .hourAndMinute])
-
-                    DatePicker("Ends",
-                               selection: $endDate,
-                               in: startDate...,
-                               displayedComponents: [.date, .hourAndMinute])
-                }
-
-                Section("Where") {
-                    Button {
-                        Haptics.tap()
-                        showingLocationPicker = true
-                    } label: {
-                        HStack {
-                            Label(coordinate == nil ? "Choose on map" : locationLabel,
-                                  systemImage: "mappin.and.ellipse")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    if !address.trimmed.isEmpty {
-                        Text(address)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("Link a shop (optional)") {
-                    Picker("Shop", selection: $linkedShopID) {
-                        Text("None").tag(nil as String?)
-                        ForEach(linkableShops) { shop in
-                            Text(shop.name).tag(Optional(shop.id))
-                        }
-                    }
-                }
+                .padding()
+                .padding(.bottom, 12)
             }
-            .scrollContentBackground(.hidden)
             .background(TTBackground())
-            .navigationTitle("New Event")
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .navigationTitle("New Pop-up")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -339,30 +308,12 @@ struct AddEventView: View {
                 }
             }
             .sheet(isPresented: $showingLocationPicker) {
-                LocationPickerView(
-                    coordinate: $coordinate,
-                    address: $address,
-                    initialCoordinate: coordinate ?? location.searchCenter ?? location.userLocation?.coordinate,
-                    onSelect: { coordinate, label in
-                        self.coordinate = coordinate
-                        if locationName.trimmed.isEmpty {
-                            locationName = label
-                        }
-                        if address.trimmed.isEmpty {
-                            address = label
-                        }
-                    }
-                )
+                locationPicker
+            }
+            .sheet(isPresented: $showingLogin) {
+                LoginView()
             }
             .screenErrorAlert(message: $errorMessage)
-            .onAppear {
-                if coordinate == nil {
-                    coordinate = location.searchCenter ?? location.userLocation?.coordinate
-                }
-                if locationName.trimmed.isEmpty {
-                    locationName = location.searchCenterLabel ?? ""
-                }
-            }
             .onChange(of: startDate) { _, newValue in
                 if endDate <= newValue {
                     endDate = newValue.addingTimeInterval(3600)
@@ -371,9 +322,198 @@ struct AddEventView: View {
         }
     }
 
+    private var detailsCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Event details",
+                                subtitle: "Name it, add a note, and choose a type")
+                field("Name", text: $title)
+                field("Details", text: $details, axis: .vertical)
+            }
+        }
+    }
+
+    private var typeCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Type")
+
+                TTFlowLayout(spacing: 8, lineSpacing: 8) {
+                    ForEach(ShopEventKind.allCases) { option in
+                        TTPill(option.title,
+                               systemImage: option.icon,
+                               isSelected: kind == option) {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                kind = option
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var whenCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "When",
+                                subtitle: "It disappears automatically after it ends")
+
+                dateField("Starts") {
+                    DatePicker("",
+                               selection: $startDate,
+                               displayedComponents: [.date, .hourAndMinute])
+                        .labelsHidden()
+                }
+
+                dateField("Ends") {
+                    DatePicker("",
+                               selection: $endDate,
+                               in: startDate...,
+                               displayedComponents: [.date, .hourAndMinute])
+                        .labelsHidden()
+                }
+            }
+        }
+    }
+
+    private var whereCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Where",
+                                subtitle: coordinate == nil
+                                    ? "Pick the spot on the map"
+                                    : "Tap to change the spot")
+
+                if coordinate != nil {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(locationLabel, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(TTTheme.ink)
+                        if !address.trimmed.isEmpty {
+                            Text(address)
+                                .font(.caption)
+                                .foregroundStyle(TTTheme.subtleInk)
+                        }
+                    }
+                }
+
+                if coordinate == nil {
+                    Button {
+                        Haptics.tap()
+                        showingLocationPicker = true
+                    } label: {
+                        Label("Pick a Location on the Map", systemImage: "mappin.and.ellipse")
+                    }
+                    .buttonStyle(TTPrimaryButtonStyle())
+                } else {
+                    Button {
+                        Haptics.tap()
+                        showingLocationPicker = true
+                    } label: {
+                        Label("Change Location", systemImage: "mappin.and.ellipse")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TTSecondaryButtonStyle())
+                }
+            }
+        }
+    }
+
+    private var linkCard: some View {
+        TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Link a shop", subtitle: "Optional")
+
+                Menu {
+                    Button("None") { linkedShopID = nil }
+                    ForEach(linkableShops) { shop in
+                        Button(shop.name) { linkedShopID = shop.id }
+                    }
+                } label: {
+                    HStack {
+                        Label(linkedShopName ?? "Choose a shop", systemImage: "bag")
+                            .foregroundStyle(TTTheme.ink)
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                            .foregroundStyle(TTTheme.subtleInk)
+                    }
+                    .padding(12)
+                    .background(TTTheme.canvas.opacity(0.65),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                    )
+                }
+            }
+        }
+    }
+
+    private var locationPicker: some View {
+        LocationPickerView(
+            coordinate: $coordinate,
+            address: $address,
+            initialCoordinate: coordinate ?? location.searchCenter ?? location.userLocation?.coordinate,
+            onSelect: { coordinate, label in
+                self.coordinate = coordinate
+                locationName = label
+                if address.trimmed.isEmpty {
+                    address = label
+                }
+            }
+        )
+    }
+
+    private func field(_ title: String,
+                       text: Binding<String>,
+                       axis: Axis = .horizontal) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.subtleInk)
+            TextField(title, text: text, axis: axis)
+                .textInputAutocapitalization(axis == .vertical ? .sentences : .words)
+                .autocorrectionDisabled(axis == .horizontal)
+                .foregroundStyle(TTTheme.ink)
+                .padding(12)
+                .background(TTTheme.canvas.opacity(0.65),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                )
+        }
+    }
+
+    private func dateField<Content: View>(_ title: String,
+                                          @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.subtleInk)
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(TTTheme.canvas.opacity(0.65),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(TTTheme.stroke, lineWidth: 1)
+                )
+        }
+    }
+
     private var locationLabel: String {
         let trimmed = locationName.trimmed
         return trimmed.isEmpty ? "Pinned location" : trimmed
+    }
+
+    private var linkedShopName: String? {
+        guard let linkedShopID else { return nil }
+        return store.allKnownShops.first { $0.id == linkedShopID }?.name
     }
 
     private var linkableShops: [Shop] {
@@ -407,7 +547,12 @@ struct AddEventView: View {
 
     private func save() {
         guard let coordinate else {
-            errorMessage = "Choose a location on the map first."
+            errorMessage = "Pick a location on the map first."
+            return
+        }
+
+        guard session.isLoggedIn else {
+            showingLogin = true
             return
         }
 

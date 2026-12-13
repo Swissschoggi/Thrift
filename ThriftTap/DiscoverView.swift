@@ -62,7 +62,8 @@ struct DiscoverView: View {
                     recentSearchesBar
                 }
 
-                CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters })
+                CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters },
+                                      onOpenEvents: { activeSheet = .events })
                     .padding(.vertical, 6)
 
                 if store.wishlistMatchShopCount > 0 {
@@ -70,10 +71,8 @@ struct DiscoverView: View {
                         .padding(.bottom, 4)
                 }
 
-                if let featuredEvent = store.featuredEvent {
-                    eventBanner(featuredEvent)
-                        .padding(.bottom, 4)
-                }
+                eventsEntry
+                    .padding(.bottom, 4)
 
                 content
                     .refreshable {
@@ -477,6 +476,59 @@ struct DiscoverView: View {
         .padding(.horizontal)
     }
 
+    @ViewBuilder
+    private var eventsEntry: some View {
+        if let featuredEvent = store.featuredEvent {
+            eventBanner(featuredEvent)
+        } else {
+            eventsDiscoverCard
+        }
+    }
+
+    private var eventsDiscoverCard: some View {
+        Button {
+            Haptics.tap()
+            activeSheet = .events
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TTTheme.accent)
+                    .frame(width: 30, height: 30)
+                    .background(TTTheme.accentSoft, in: Circle())
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Pop-ups & events")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TTTheme.ink)
+                    Text("Flea markets, sales and one-day pop-ups")
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Text("Add one")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(TTTheme.accent)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+            .padding(10)
+            .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(TTPressableStyle(scale: 0.98))
+        .padding(.horizontal)
+        .accessibilityLabel("Pop-ups and events. Add one or browse what's happening.")
+    }
+
     private func eventBanner(_ event: ShopEvent) -> some View {
         Button {
             Haptics.tap()
@@ -648,6 +700,7 @@ struct LocationPermissionView: View {
 struct CustomCategoryChipRow: View {
     @EnvironmentObject var store: ShopStore
     var onOpenFilters: (() -> Void)? = nil
+    var onOpenEvents: (() -> Void)? = nil
 
     private var orderedCategories: [(tag: ShopTag, count: Int)] {
         store.availableCategories
@@ -668,6 +721,13 @@ struct CustomCategoryChipRow: View {
                          systemImage: "line.3.horizontal.decrease.circle",
                          isActive: store.activeFilterCount > 0,
                          action: onOpenFilters)
+                }
+
+                if let onOpenEvents {
+                    chip(title: store.activeEvents.isEmpty ? "Events" : "Events \(store.activeEvents.count)",
+                         systemImage: "calendar",
+                         isActive: false,
+                         action: onOpenEvents)
                 }
 
                 chip(title: "All",
