@@ -27,7 +27,7 @@ struct WishlistMatchesView: View {
                         if matchedShops.isEmpty {
                             TTEmptyState(icon: "sparkles",
                                          title: "No matches yet",
-                                         message: "Add categories or specific shops to your wishlist and matching shops will show up here.")
+                                         message: "Add a category, shop, or title keyword to your wishlist and matching shops will show up here.")
                                 .padding(.top, 20)
                         } else {
                             Text("Shops that match something on your wishlist.")
@@ -42,6 +42,7 @@ struct WishlistMatchesView: View {
                                     matchRow(shop)
                                 }
                                 .buttonStyle(TTPressableStyle(scale: 0.98))
+                                .accessibilityHint("Opens shop details")
                             }
                         }
                     }
@@ -57,12 +58,16 @@ struct WishlistMatchesView: View {
             }
             .sheet(item: $selectedShop) { shop in
                 ShopDetailView(shop: shop)
+                    .presentationDetents([.medium, .large])
             }
         }
     }
 
     private func matchRow(_ shop: Shop) -> some View {
-        TTCard(padding: 14) {
+        let matchedItems = store.wishlistMatchItems(for: shop)
+        let distance = store.distanceText(for: shop)
+
+        return TTCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "bag.fill")
@@ -83,8 +88,8 @@ struct WishlistMatchesView: View {
 
                     Spacer()
 
-                    if !store.distanceText(for: shop).isEmpty {
-                        Text(store.distanceText(for: shop))
+                    if !distance.isEmpty {
+                        Text(distance)
                             .font(.caption2)
                             .foregroundStyle(TTTheme.subtleInk)
                     }
@@ -95,13 +100,22 @@ struct WishlistMatchesView: View {
                 }
 
                 TTFlowLayout(spacing: 6, lineSpacing: 6) {
-                    ForEach(store.wishlistMatchItems(for: shop).prefix(4)) { item in
+                    ForEach(matchedItems.prefix(4)) { item in
                         Text(item.title)
                             .font(.caption2)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3)
                             .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
                             .foregroundStyle(TTTheme.subtleInk)
+                    }
+
+                    if matchedItems.count > 4 {
+                        Text("+\(matchedItems.count - 4)")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
+                            .foregroundStyle(TTTheme.accent)
                     }
                 }
             }

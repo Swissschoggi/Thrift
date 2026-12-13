@@ -70,12 +70,12 @@ struct DiscoverView: View {
                 CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters })
                     .padding(.vertical, 6)
 
-                if store.wishlistMatchShopCount > 0 {
+                if !isSearching && store.wishlistMatchShopCount > 0 {
                     wishlistMatchBanner
                         .padding(.bottom, 4)
                 }
 
-                if !store.activeEvents.isEmpty {
+                if !isSearching && !store.activeEvents.isEmpty {
                     eventsStrip
                         .padding(.bottom, 4)
                 }
@@ -444,6 +444,26 @@ struct DiscoverView: View {
         }
     }
 
+    private var isSearching: Bool {
+        searchFocused || !store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var eventsStripSubtitle: String {
+        let live = store.liveEvents.count
+        let upcoming = store.upcomingEvents.count
+
+        switch (live, upcoming) {
+        case (0, 0):
+            return ""
+        case (0, _):
+            return upcoming == 1 ? "1 upcoming" : "\(upcoming) upcoming"
+        case (_, 0):
+            return live == 1 ? "1 live now" : "\(live) live now"
+        default:
+            return "\(live) live · \(upcoming) upcoming"
+        }
+    }
+
     private var wishlistMatchBanner: some View {
         Button {
             Haptics.tap()
@@ -488,8 +508,8 @@ struct DiscoverView: View {
     private var eventsStrip: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                TTSectionHeader(title: "Happening nearby",
-                                subtitle: "\(store.activeEvents.count) pop-up\(store.activeEvents.count == 1 ? "" : "s") and events")
+                TTSectionHeader(title: "Pop-ups & events",
+                                subtitle: eventsStripSubtitle)
                 Spacer()
                 Button("See all") {
                     Haptics.tap()

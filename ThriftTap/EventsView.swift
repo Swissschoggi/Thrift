@@ -110,7 +110,7 @@ struct EventsView: View {
     @ViewBuilder
     private var content: some View {
         if store.isLoadingEvents && store.activeEvents.isEmpty {
-            TTLoadingView(message: "Finding pop-ups near you…")
+            TTLoadingView(message: "Finding pop-ups…")
                 .frame(height: 260)
         } else if store.activeEvents.isEmpty {
             VStack(spacing: 12) {
