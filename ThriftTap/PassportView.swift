@@ -16,6 +16,7 @@ struct PassportView: View {
     @State private var showingSpendSummary = false
     @State private var showingSettings = false
     @State private var nameDraft = ""
+    @State private var nameError: String?
 
     private let milestones = [5, 10, 25, 50, 100, 250]
 
@@ -140,12 +141,25 @@ struct PassportView: View {
                      ? "This name is saved to your account and shown on your passport."
                      : "This name shows on your passport.")
             }
+            .alert("Name not allowed",
+                   isPresented: Binding(
+                    get: { nameError != nil },
+                    set: { if !$0 { nameError = nil } }
+                   )) {
+                Button("OK", role: .cancel) { nameError = nil }
+            } message: {
+                Text(nameError ?? "")
+            }
         }
     }
 
     private func saveName() {
         let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if let message = ContentFilter.message(for: [trimmed]) {
+            nameError = message
+            return
+        }
 
         if session.isLoggedIn {
             Task {

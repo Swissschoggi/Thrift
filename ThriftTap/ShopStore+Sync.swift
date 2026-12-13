@@ -79,6 +79,11 @@ extension ShopStore {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let reportNote = (trimmed?.isEmpty ?? true) ? nil : trimmed
 
+        if let message = ContentFilter.message(for: [reportNote]) {
+            issueReportError = message
+            return false
+        }
+
         do {
             try await SupabaseService.shared.submitIssueReport(shopID: shop.id,
                                                                shopName: shop.name,

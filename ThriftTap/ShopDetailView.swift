@@ -1034,7 +1034,7 @@ private struct ShopIssueReportView: View {
             } message: {
                 Text(reportSucceeded
                      ? "Your report helps keep Thrift accurate."
-                     : "Please check your connection and try again.")
+                     : (store.issueReportError ?? "Please check your connection and try again."))
             }
         }
     }

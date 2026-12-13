@@ -249,6 +249,13 @@ struct AddShopView: View {
     private var selectedContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 TTCard {
                     VStack(alignment: .leading, spacing: 12) {
                         TTSectionHeader(title: shopToEdit == nil ? "Shop details" : "Edit shop",
@@ -455,6 +462,19 @@ struct AddShopView: View {
         let trimmedPublicNotes = publicNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         let legacyHours = schedule?.summaryText
         let scheduleNotesText = schedule?.notes
+
+        var filterTexts: [String?] = [
+            trimmedName, trimmedAddress, trimmedPublicNotes,
+            scheduleNotesText, legacyHours
+        ]
+        if let schedule {
+            filterTexts.append(contentsOf: schedule.seasons.flatMap { [$0.name, $0.note] })
+            filterTexts.append(contentsOf: schedule.specials.map(\.note))
+        }
+        if let message = ContentFilter.message(for: filterTexts) {
+            errorMessage = message
+            return
+        }
 
         let saved: Shop
         if let shopToEdit {

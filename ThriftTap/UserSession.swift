@@ -129,6 +129,9 @@ final class UserSession: ObservableObject {
     func updateUsername(_ newUsername: String) async throws {
         let trimmed = newUsername.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if let message = ContentFilter.message(for: [trimmed]) {
+            throw ContentFilterError(message: message)
+        }
 
         guard let session = await authService.validSession() else {
             throw SupabaseAuthService.AuthError.invalidResponse

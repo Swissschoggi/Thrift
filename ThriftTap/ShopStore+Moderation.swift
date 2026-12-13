@@ -7,6 +7,20 @@ extension ShopStore {
     func submitEditSuggestion(shop: Shop,
                               payload: SuggestedShopPayload,
                               note: String?) async -> Bool {
+        var filterTexts: [String?] = [
+            payload.name, payload.address, payload.publicNotes,
+            payload.scheduleNotes, payload.openingHours, note
+        ]
+        if let schedule = payload.schedule {
+            filterTexts.append(schedule.notes)
+            filterTexts.append(contentsOf: schedule.seasons.flatMap { [$0.name, $0.note] })
+            filterTexts.append(contentsOf: schedule.specials.map(\.note))
+        }
+        if let message = ContentFilter.message(for: filterTexts) {
+            editSuggestionError = message
+            return false
+        }
+
         do {
             try await SupabaseService.shared.submitEditSuggestion(
                 shop: shop,

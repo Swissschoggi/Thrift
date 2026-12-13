@@ -136,19 +136,6 @@ struct DiscoverView: View {
                         }
                         .accessibilityLabel("Add a shop or pop-up")
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            if store.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                store.runSearch("thrift")
-                            } else {
-                                store.searchNearby()
-                            }
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        .disabled(store.searchOrigin == nil || store.isLoading)
-                        .accessibilityLabel("Refresh results")
-                    }
                 }
                 .task {
                     store.start()

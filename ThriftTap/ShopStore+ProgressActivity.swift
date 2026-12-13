@@ -39,7 +39,9 @@ extension ShopStore {
     }
 
     func setDisplayName(_ name: String) {
-        displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ContentFilter.message(for: [trimmed]) == nil else { return }
+        displayName = trimmed
         persistProfile()
     }
 

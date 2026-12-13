@@ -836,6 +836,10 @@ struct AccountView: View {
             errorMessage = "Names must be \(InputValidator.maxDisplayNameLength) characters or fewer."
             return
         }
+        if let message = ContentFilter.message(for: [trimmed]) {
+            errorMessage = message
+            return
+        }
 
         Task {
             do {

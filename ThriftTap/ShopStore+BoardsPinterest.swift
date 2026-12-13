@@ -29,6 +29,11 @@ extension ShopStore {
             return nil
         }
 
+        if let message = ContentFilter.message(for: [trimmed, description]) {
+            boardsError = message
+            return nil
+        }
+
         do {
             let remote = try await SupabaseService.shared.createBoard(
                 name: trimmed,

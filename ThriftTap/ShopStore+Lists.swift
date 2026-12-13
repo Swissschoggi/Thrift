@@ -66,6 +66,10 @@ extension ShopStore {
             listsError = "Give the wishlist item a title."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed, note]) {
+            listsError = message
+            return false
+        }
 
         do {
             let remote = try await SupabaseService.shared.addWishlistItem(
@@ -166,6 +170,10 @@ extension ShopStore {
             listsError = "Give the wishlist item a title."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed, note]) {
+            listsError = message
+            return false
+        }
 
         let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -236,6 +244,10 @@ extension ShopStore {
             listsError = "Give the shopping item a title."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed, shopName, purchaseNote]) {
+            listsError = message
+            return false
+        }
 
         do {
             let remote = try await SupabaseService.shared.addShoppingItem(
@@ -291,6 +303,10 @@ extension ShopStore {
             listsError = "Give the shopping item a title."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed]) {
+            listsError = message
+            return false
+        }
 
         let clamped = min(max(quantity, 1), 99)
 
@@ -339,6 +355,10 @@ extension ShopStore {
                              note: String?) async -> Bool {
         guard amount >= 0 else {
             listsError = "Enter a valid amount."
+            return false
+        }
+        if let message = ContentFilter.message(for: [shopName, note]) {
+            listsError = message
             return false
         }
 
@@ -400,6 +420,10 @@ extension ShopStore {
             listsError = "Enter an item and a valid price."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed, shopName, note]) {
+            listsError = message
+            return false
+        }
 
         do {
             let remote = try await SupabaseService.shared.addPriceEntry(
@@ -431,6 +455,10 @@ extension ShopStore {
         let trimmed = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, price >= 0 else {
             listsError = "Enter an item and a valid price."
+            return false
+        }
+        if let message = ContentFilter.message(for: [trimmed, shopName, note]) {
+            listsError = message
             return false
         }
 

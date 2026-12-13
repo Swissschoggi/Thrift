@@ -82,6 +82,11 @@ extension PhotosStore {
             return false
         }
 
+        if let message = ContentFilter.message(for: [caption]) {
+            photoError = message
+            return false
+        }
+
         do {
             let remote = try await SupabaseService.shared.uploadShopPhoto(
                 shop: shop,
@@ -199,6 +204,10 @@ extension PhotosStore {
             photoError = "Comments are limited to 500 characters."
             return false
         }
+        if let message = ContentFilter.message(for: [trimmed]) {
+            photoError = message
+            return false
+        }
 
         let name = displayNameProvider()
         let author = name.isEmpty ? "Thrifter" : name
@@ -235,6 +244,11 @@ extension PhotosStore {
     func reportPhoto(_ photo: ShopPhoto,
                      reason: PhotoReportReason,
                      note: String?) async -> Bool {
+        if let message = ContentFilter.message(for: [note]) {
+            photoError = message
+            return false
+        }
+
         do {
             try await SupabaseService.shared.submitPhotoReport(
                 photoID: photo.id,

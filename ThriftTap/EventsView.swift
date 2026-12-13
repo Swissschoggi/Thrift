@@ -744,6 +744,11 @@ struct AddEventView: View {
             return
         }
 
+        if let message = ContentFilter.message(for: [title, details, locationName, address]) {
+            errorMessage = message
+            return
+        }
+
         let linkedShop = linkedShopID.flatMap { id in
             store.allKnownShops.first { $0.id == id }
         }

@@ -88,6 +88,7 @@
 		C5A2B3D4E5F60718293A4B02 /* SupabaseService+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */; };
 		C5A2B3D4E5F60718293A4B03 /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A2B3D4E5F60718293A4B13 /* EventsView.swift */; };
 		C6A2B3D4E5F60718293A4B01 /* AddChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A2B3D4E5F60718293A4B11 /* AddChooserView.swift */; };
+		C7A2B3D4E5F60718293A4B01 /* ContentFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A2B3D4E5F60718293A4B11 /* ContentFilter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -208,6 +209,7 @@
 		C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "SupabaseService+Events.swift"; sourceTree = "<group>"; };
 		C5A2B3D4E5F60718293A4B13 /* EventsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
 		C6A2B3D4E5F60718293A4B11 /* AddChooserView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AddChooserView.swift; sourceTree = "<group>"; };
+		C7A2B3D4E5F60718293A4B11 /* ContentFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentFilter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -354,6 +356,7 @@
 				C5A2B3D4E5F60718293A4B12 /* SupabaseService+Events.swift */,
 				C5A2B3D4E5F60718293A4B13 /* EventsView.swift */,
 				C6A2B3D4E5F60718293A4B11 /* AddChooserView.swift */,
+				C7A2B3D4E5F60718293A4B11 /* ContentFilter.swift */,
 			);
 			name = ThriftTap;
 			path = ThriftTap;
@@ -569,6 +572,7 @@
 				C5A2B3D4E5F60718293A4B02 /* SupabaseService+Events.swift in Sources */,
 				C5A2B3D4E5F60718293A4B03 /* EventsView.swift in Sources */,
 				C6A2B3D4E5F60718293A4B01 /* AddChooserView.swift in Sources */,
+				C7A2B3D4E5F60718293A4B01 /* ContentFilter.swift in Sources */,
 				C1A2B3D4E5F60718293A4B0C /* FriendsView.swift in Sources */,
 				9583F6AFC0C216C0FDD6EE2B /* SharedImportStore.swift in Sources */,
 				B27F6517EECFAFAAB3FE191D /* SupabaseService+GoogleMapsImport.swift in Sources */,
