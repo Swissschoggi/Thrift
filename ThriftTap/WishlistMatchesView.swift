@@ -83,8 +83,8 @@ struct WishlistMatchesView: View {
 
                     Spacer()
 
-                    if let distance = store.distanceText(for: shop) {
-                        Text(distance)
+                    if !store.distanceText(for: shop).isEmpty {
+                        Text(store.distanceText(for: shop))
                             .font(.caption2)
                             .foregroundStyle(TTTheme.subtleInk)
                     }
