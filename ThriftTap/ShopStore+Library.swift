@@ -65,12 +65,14 @@ extension ShopStore {
     }
 
     func refreshWishlistMatches() {
-        let activeItems = wishlist.filter {
-            !$0.isFulfilled && ($0.categoryID != nil || $0.shopID != nil)
-        }
+        let activeItems = wishlist.filter { !$0.isFulfilled }
         guard !activeItems.isEmpty else {
             wishlistMatches = [:]
             return
+        }
+
+        let tokenizedItems = activeItems.map {
+            (item: $0, tokens: wishlistTokens(for: $0))
         }
 
         var matches: [String: [WishlistItem]] = [:]
@@ -83,10 +85,23 @@ extension ShopStore {
                     .map(\.id)
             )
 
-            let matchingItems = activeItems.filter { item in
-                if item.shopID == shop.id { return true }
-                guard let categoryID = item.categoryID else { return false }
-                return categoryIDs.contains(categoryID) || consensusIDs.contains(categoryID)
+            let categoryNames = availableCategories
+                .filter { categoryIDs.contains($0.id) || consensusIDs.contains($0.id) }
+                .map { $0.name.lowercased() }
+                .joined(separator: " ")
+
+            let matchingItems = tokenizedItems.compactMap { entry -> WishlistItem? in
+                let item = entry.item
+
+                if item.shopID == shop.id { return item }
+
+                if let categoryID = item.categoryID,
+                   categoryIDs.contains(categoryID) || consensusIDs.contains(categoryID) {
+                    return item
+                }
+
+                guard !entry.tokens.isEmpty, !categoryNames.isEmpty else { return nil }
+                return entry.tokens.contains { categoryNames.contains($0) } ? item : nil
             }
 
             if !matchingItems.isEmpty {
@@ -95,6 +110,22 @@ extension ShopStore {
         }
 
         wishlistMatches = matches
+    }
+
+    private static let wishlistStopwords: Set<String> = [
+        "the", "and", "for", "with", "from", "this", "that", "these", "those",
+        "your", "you", "our", "his", "her", "their", "please", "want", "need",
+        "looking", "find", "size", "color", "colour", "colors", "colours",
+        "shop", "store", "market", "thrift", "second", "hand", "vintage",
+        "used", "new", "good", "great", "cheap", "sale"
+    ]
+
+    private func wishlistTokens(for item: WishlistItem) -> [String] {
+        item.title
+            .lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+            .filter { $0.count >= 4 && !Self.wishlistStopwords.contains($0) }
     }
 
     var allKnownShops: [Shop] {

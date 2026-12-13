@@ -17,6 +17,9 @@ struct DiscoverView: View {
         case searchArea
         case account
         case addEvent
+        case event(ShopEvent)
+        case events
+        case wishlistMatches
 
         var id: String {
             switch self {
@@ -32,6 +35,9 @@ struct DiscoverView: View {
             case .searchArea: return "searchArea"
             case .account: return "account"
             case .addEvent: return "addEvent"
+            case .event(let event): return "event-\(event.id)"
+            case .events: return "events"
+            case .wishlistMatches: return "wishlistMatches"
             }
         }
     }
@@ -66,6 +72,11 @@ struct DiscoverView: View {
 
                 if store.wishlistMatchShopCount > 0 {
                     wishlistMatchBanner
+                        .padding(.bottom, 4)
+                }
+
+                if !store.activeEvents.isEmpty {
+                    eventsStrip
                         .padding(.bottom, 4)
                 }
 
@@ -113,6 +124,12 @@ struct DiscoverView: View {
                         AccountView()
                     case .addEvent:
                         AddEventView()
+                    case .event(let event):
+                        EventDetailView(event: event)
+                    case .events:
+                        EventsView()
+                    case .wishlistMatches:
+                        WishlistMatchesView()
                     }
                 }
                 .sheet(isPresented: $showingAddChooser, onDismiss: presentPendingAdd) {
@@ -428,28 +445,76 @@ struct DiscoverView: View {
     }
 
     private var wishlistMatchBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "sparkles")
-                .foregroundStyle(TTTheme.accent)
+        Button {
+            Haptics.tap()
+            activeSheet = .wishlistMatches
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(TTTheme.accent)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(store.wishlistMatchShopCount) shop\(store.wishlistMatchShopCount == 1 ? "" : "s") match your wishlist")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(TTTheme.ink)
-                if !wishlistMatchSummary.isEmpty {
-                    Text(wishlistMatchSummary)
-                        .font(.caption2)
-                        .foregroundStyle(TTTheme.subtleInk)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(store.wishlistMatchShopCount) shop\(store.wishlistMatchShopCount == 1 ? "" : "s") match your wishlist")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TTTheme.ink)
+                    if !wishlistMatchSummary.isEmpty {
+                        Text(wishlistMatchSummary)
+                            .font(.caption2)
+                            .foregroundStyle(TTTheme.subtleInk)
+                            .lineLimit(1)
+                    }
                 }
-            }
 
-            Spacer()
+                Spacer()
+
+                Text("View")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(TTTheme.accent)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(TTTheme.subtleInk)
+            }
+            .padding(10)
+            .background(TTTheme.accentSoft,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
         }
-        .padding(10)
-        .background(TTTheme.accentSoft,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .buttonStyle(TTPressableStyle(scale: 0.98))
         .padding(.horizontal)
+        .accessibilityLabel("View shops matching your wishlist")
+    }
+
+    private var eventsStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                TTSectionHeader(title: "Happening nearby",
+                                subtitle: "\(store.activeEvents.count) pop-up\(store.activeEvents.count == 1 ? "" : "s") and events")
+                Spacer()
+                Button("See all") {
+                    Haptics.tap()
+                    activeSheet = .events
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TTTheme.accent)
+            }
+            .padding(.horizontal)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(store.activeEvents.prefix(6)) { event in
+                        Button {
+                            Haptics.tap()
+                            activeSheet = .event(event)
+                        } label: {
+                            EventStripCard(event: event)
+                        }
+                        .buttonStyle(TTPressableStyle(scale: 0.97))
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
     }
 
     private func presentPendingAdd() {
@@ -655,5 +720,55 @@ struct CustomCategoryChipRow: View {
                       isActive: Bool,
                       action: @escaping () -> Void) -> some View {
         TTPill(title, systemImage: systemImage, isSelected: isActive, action: action)
+    }
+}
+
+private struct EventStripCard: View {
+    let event: ShopEvent
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(TTTheme.accentSoft)
+                .frame(width: 40, height: 40)
+                .overlay(
+                    Image(systemName: event.kind.icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TTTheme.accent)
+                )
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(event.isLive ? "LIVE" : "SOON")
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(0.4)
+                        .foregroundStyle(event.isLive ? TTTheme.accent : TTTheme.subtleInk)
+                    Text(event.dateRangeText)
+                        .font(.caption2)
+                        .foregroundStyle(TTTheme.subtleInk)
+                        .lineLimit(1)
+                }
+
+                Text(event.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(TTTheme.ink)
+                    .lineLimit(1)
+
+                Text(event.locationName)
+                    .font(.caption2)
+                    .foregroundStyle(TTTheme.subtleInk)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(width: 230, alignment: .leading)
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.05), radius: 10, y: 5)
     }
 }

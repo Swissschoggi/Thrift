@@ -4,12 +4,24 @@ import CoreLocation
 import UIKit
 
 struct MapScreen: View {
+    private enum MapSelection: Identifiable, Hashable {
+        case shop(Shop)
+        case event(ShopEvent)
+
+        var id: String {
+            switch self {
+            case .shop(let shop): return "shop-\(shop.id)"
+            case .event(let event): return "event-\(event.id)"
+            }
+        }
+    }
+
     @EnvironmentObject var store: ShopStore
     @EnvironmentObject var location: LocationStore
     @EnvironmentObject var session: UserSession
     @Environment(\.openURL) private var openURL
     @State private var cameraPosition: MapCameraPosition = .automatic
-    @State private var selectedShop: Shop?
+    @State private var selection: MapSelection?
     @State private var showingAddShop = false
     @State private var showingAddEvent = false
     @State private var showingEvents = false
@@ -29,15 +41,16 @@ struct MapScreen: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                Map(position: $cameraPosition, selection: $selectedShop) {
+                Map(position: $cameraPosition, selection: $selection) {
                     ForEach(store.visibleShops) { shop in
                         Marker(shop.name, systemImage: "bag", coordinate: shop.coordinate)
                             .tint(.brown)
-                            .tag(shop)
+                            .tag(MapSelection.shop(shop))
                     }
-                    ForEach(store.liveEvents) { event in
+                    ForEach(store.activeEvents) { event in
                         Marker(event.title, systemImage: event.kind.icon, coordinate: event.coordinate)
-                            .tint(TTTheme.accent)
+                            .tint(event.isLive ? TTTheme.accent : .orange)
+                            .tag(MapSelection.event(event))
                     }
                     UserAnnotation()
                 }
@@ -104,9 +117,14 @@ struct MapScreen: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle("Map")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $selectedShop) { shop in
-                ShopDetailView(shop: shop)
-                    .presentationDetents([.medium, .large])
+            .sheet(item: $selection) { selection in
+                switch selection {
+                case .shop(let shop):
+                    ShopDetailView(shop: shop)
+                        .presentationDetents([.medium, .large])
+                case .event(let event):
+                    EventDetailView(event: event)
+                }
             }
             .sheet(isPresented: $showingAddShop) {
                 AddShopView(onSaved: { shop in
