@@ -14,6 +14,7 @@ struct MapScreen: View {
     @State private var showingAddEvent = false
     @State private var showingEvents = false
     @State private var showingAddChooser = false
+    @State private var pendingAdd: AddTarget?
     @State private var showingFilters = false
     @State private var showingTrip = false
     @State private var showingTripGenerator = false
@@ -144,14 +145,8 @@ struct MapScreen: View {
                     LoginView()
                 }
             }
-            .confirmationDialog("What are you adding?",
-                                isPresented: $showingAddChooser,
-                                titleVisibility: .visible) {
-                Button("Shop") { startAdding(.shop) }
-                Button("Pop-up or event") { startAdding(.event) }
-                Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("Shops stay on the map. Pop-ups disappear when they end.")
+            .sheet(isPresented: $showingAddChooser, onDismiss: presentPendingAdd) {
+                AddChooserView { pendingAdd = $0 }
             }
             .task {
                 store.start()
@@ -305,9 +300,10 @@ struct MapScreen: View {
         .padding(.bottom, 18)
     }
 
-    private enum AddTarget {
-        case shop
-        case event
+    private func presentPendingAdd() {
+        guard let target = pendingAdd else { return }
+        pendingAdd = nil
+        startAdding(target)
     }
 
     private func startAdding(_ target: AddTarget) {

@@ -36,11 +36,6 @@ struct DiscoverView: View {
         }
     }
 
-    private enum AddTarget {
-        case shop
-        case event
-    }
-
     @EnvironmentObject var store: ShopStore
     @EnvironmentObject var location: LocationStore
     @Environment(\.openURL) private var openURL
@@ -48,6 +43,7 @@ struct DiscoverView: View {
 
     @State private var activeSheet: ActiveSheet?
     @State private var showingAddChooser = false
+    @State private var pendingAdd: AddTarget?
     @State private var showingOnboarding = false
     @State private var searchAreaCoordinate: CLLocationCoordinate2D?
     @State private var searchAreaLabel = ""
@@ -119,14 +115,8 @@ struct DiscoverView: View {
                         AddEventView()
                     }
                 }
-                .confirmationDialog("What are you adding?",
-                                    isPresented: $showingAddChooser,
-                                    titleVisibility: .visible) {
-                    Button("Shop") { startAdding(.shop) }
-                    Button("Pop-up or event") { startAdding(.event) }
-                    Button("Cancel", role: .cancel) { }
-                } message: {
-                    Text("Shops stay on the map. Pop-ups disappear when they end.")
+                .sheet(isPresented: $showingAddChooser, onDismiss: presentPendingAdd) {
+                    AddChooserView { pendingAdd = $0 }
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -473,6 +463,12 @@ struct DiscoverView: View {
         .background(TTTheme.accentSoft,
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal)
+    }
+
+    private func presentPendingAdd() {
+        guard let target = pendingAdd else { return }
+        pendingAdd = nil
+        startAdding(target)
     }
 
     private func startAdding(_ target: AddTarget) {

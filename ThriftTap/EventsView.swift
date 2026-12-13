@@ -267,6 +267,8 @@ struct AddEventView: View {
     @EnvironmentObject var session: UserSession
     @Environment(\.dismiss) private var dismiss
 
+    @StateObject private var searchService = PlaceSearchService()
+
     @State private var title = ""
     @State private var details = ""
     @State private var kind: ShopEventKind = .popUp
@@ -278,21 +280,25 @@ struct AddEventView: View {
     @State private var linkedShopID: String?
     @State private var showingLocationPicker = false
     @State private var showingLogin = false
+    @State private var isResolving = false
     @State private var isSaving = false
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    detailsCard
-                    typeCard
-                    whenCard
-                    whereCard
-                    linkCard
+            VStack(spacing: 0) {
+                searchBar
+
+                if isResolving {
+                    TTLoadingView(message: "Looking up place…")
+                        .padding()
+                } else if !searchService.results.isEmpty {
+                    resultsList
+                } else if coordinate == nil {
+                    choosePrompt
+                } else {
+                    eventContent
                 }
-                .padding()
-                .padding(.bottom, 12)
             }
             .background(TTBackground())
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -319,7 +325,189 @@ struct AddEventView: View {
                     endDate = newValue.addingTimeInterval(3600)
                 }
             }
+            .onAppear {
+                if let center = location.searchCenter ?? location.userLocation?.coordinate {
+                    searchService.setRegion(
+                        MKCoordinateRegion(center: center,
+                                           latitudinalMeters: 40_000,
+                                           longitudinalMeters: 40_000)
+                    )
+                }
+            }
         }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(TTTheme.accent)
+
+            TextField("Search for an address or place", text: Binding(
+                get: { searchService.query },
+                set: { searchService.updateQuery($0) }
+            ))
+            .textInputAutocapitalization(.words)
+            .autocorrectionDisabled()
+
+            if !searchService.query.isEmpty {
+                Button {
+                    searchService.clearResults()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .strokeBorder(TTTheme.stroke, lineWidth: 1)
+        )
+        .padding()
+    }
+
+    private var resultsList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(searchService.results, id: \.self) { result in
+                    Button {
+                        select(result)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "mappin.circle.fill")
+                                .foregroundStyle(TTTheme.accent)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(result.title)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                Text(result.subtitle)
+                                    .font(.subheadline)
+                                    .foregroundStyle(TTTheme.subtleInk)
+                                    .lineLimit(2)
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal)
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider()
+                        .padding(.leading, 48)
+                }
+            }
+        }
+    }
+
+    private var choosePrompt: some View {
+        VStack(spacing: 14) {
+            Spacer()
+
+            Image(systemName: "mappin.and.ellipse")
+                .font(.system(size: 44))
+                .foregroundStyle(TTTheme.accent)
+
+            Text("Choose a location")
+                .font(.headline)
+
+            Text("Search for an address above, or pick the spot on the map.")
+                .font(.subheadline)
+                .foregroundStyle(TTTheme.subtleInk)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+
+            Button {
+                Haptics.tap()
+                showingLocationPicker = true
+            } label: {
+                Label("Pick a Location on the Map", systemImage: "mappin.and.ellipse")
+            }
+            .buttonStyle(TTPrimaryButtonStyle())
+            .padding(.horizontal, 32)
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var eventContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                detailsCard
+                typeCard
+                whenCard
+                whereCard
+                linkCard
+            }
+            .padding()
+            .padding(.bottom, 12)
+        }
+    }
+
+    private func select(_ completion: MKLocalSearchCompletion) {
+        searchService.clearResults()
+        errorMessage = nil
+        isResolving = true
+
+        let request = MKLocalSearch.Request(completion: completion)
+        MKLocalSearch(request: request).start { response, error in
+            DispatchQueue.main.async {
+                isResolving = false
+
+                guard error == nil, let item = response?.mapItems.first else {
+                    errorMessage = "Could not find that place. Try another result."
+                    return
+                }
+
+                apply(item: item, fallbackName: completion.title)
+            }
+        }
+    }
+
+    private func apply(item: MKMapItem, fallbackName: String) {
+        let placemark = item.placemark
+        let label = formattedAddress(from: placemark)
+
+        coordinate = placemark.coordinate
+        locationName = item.name ?? fallbackName
+        address = label.isEmpty ? (item.name ?? fallbackName) : label
+    }
+
+    private func formattedAddress(from placemark: CLPlacemark) -> String {
+        var parts: [String] = []
+
+        if let street = placemark.thoroughfare {
+            if let number = placemark.subThoroughfare {
+                parts.append("\(number) \(street)")
+            } else {
+                parts.append(street)
+            }
+        } else if let name = placemark.name {
+            parts.append(name)
+        }
+
+        if let city = placemark.locality {
+            parts.append(city)
+        }
+        if let area = placemark.administrativeArea {
+            parts.append(area)
+        }
+        if let postal = placemark.postalCode {
+            parts.append(postal)
+        }
+
+        return parts.joined(separator: ", ")
     }
 
     private var detailsCard: some View {
