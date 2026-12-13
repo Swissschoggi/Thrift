@@ -11,13 +11,15 @@ struct MapScreen: View {
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var selectedShop: Shop?
     @State private var showingAddShop = false
+    @State private var showingAddEvent = false
+    @State private var showingEvents = false
+    @State private var showingAddChooser = false
     @State private var showingFilters = false
     @State private var showingTrip = false
     @State private var showingTripGenerator = false
     @State private var showingPhotoFeed = false
     @State private var showingBoards = false
     @State private var showingLists = false
-    @State private var showingLogin = false
     @State private var showingAccount = false
     @State private var showingQuickFilters = false
     @State private var pendingLocate = false
@@ -111,6 +113,12 @@ struct MapScreen: View {
                     centerCamera(on: shop.coordinate, meters: 800)
                 })
             }
+            .sheet(isPresented: $showingAddEvent) {
+                AddEventView()
+            }
+            .sheet(isPresented: $showingEvents) {
+                EventsView()
+            }
             .sheet(isPresented: $showingFilters) {
                 FiltersView()
             }
@@ -129,15 +137,21 @@ struct MapScreen: View {
             .sheet(isPresented: $showingLists) {
                 ListsView()
             }
-            .sheet(isPresented: $showingLogin) {
-                LoginView()
-            }
             .sheet(isPresented: $showingAccount) {
                 if session.isLoggedIn {
                     AccountView()
                 } else {
                     LoginView()
                 }
+            }
+            .confirmationDialog("What are you adding?",
+                                isPresented: $showingAddChooser,
+                                titleVisibility: .visible) {
+                Button("Shop") { startAdding(.shop) }
+                Button("Pop-up or event") { startAdding(.event) }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("Shops stay on the map. Pop-ups disappear when they end.")
             }
             .task {
                 store.start()
@@ -239,11 +253,8 @@ struct MapScreen: View {
     private var mapActionButtons: some View {
         VStack(spacing: 10) {
             Button {
-                if session.isLoggedIn {
-                    showingAddShop = true
-                } else {
-                    showingLogin = true
-                }
+                Haptics.tap()
+                showingAddChooser = true
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 20, weight: .semibold))
@@ -259,7 +270,22 @@ struct MapScreen: View {
                     .shadow(color: TTTheme.accent.opacity(0.35), radius: 12, y: 6)
             }
             .buttonStyle(TTPressableStyle(scale: 0.9))
-            .accessibilityLabel("Add shop")
+            .accessibilityLabel("Add a shop or pop-up")
+
+            Button {
+                Haptics.tap()
+                showingEvents = true
+            } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(TTTheme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(.regularMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(TTTheme.stroke, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
+            }
+            .buttonStyle(TTPressableStyle(scale: 0.9))
+            .accessibilityLabel("Browse pop-ups and events")
 
             Button {
                 locateMe()
@@ -277,6 +303,20 @@ struct MapScreen: View {
         }
         .padding(.trailing, 18)
         .padding(.bottom, 18)
+    }
+
+    private enum AddTarget {
+        case shop
+        case event
+    }
+
+    private func startAdding(_ target: AddTarget) {
+        Haptics.tap()
+        if target == .shop {
+            showingAddShop = true
+        } else {
+            showingAddEvent = true
+        }
     }
 
     private func locateMe() {

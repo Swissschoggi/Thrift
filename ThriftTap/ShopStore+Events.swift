@@ -20,18 +20,6 @@ extension ShopStore {
         activeEvents.filter(\.isUpcoming)
     }
 
-    var featuredEvent: ShopEvent? {
-        let candidates = liveEvents.isEmpty ? upcomingEvents : liveEvents
-        guard let origin = searchOrigin else { return candidates.first }
-        return candidates.min {
-            $0.distance(from: origin) < $1.distance(from: origin)
-        }
-    }
-
-    var myActiveEvents: [ShopEvent] {
-        activeEvents.filter(\.isOwnedByCurrentUser)
-    }
-
     func events(for shop: Shop) -> [ShopEvent] {
         activeEvents.filter { $0.shopID == shop.id }
     }

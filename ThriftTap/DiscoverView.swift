@@ -15,9 +15,8 @@ struct DiscoverView: View {
         case lists
         case settings
         case searchArea
-        case login
         case account
-        case events
+        case addEvent
 
         var id: String {
             switch self {
@@ -31,20 +30,24 @@ struct DiscoverView: View {
             case .lists: return "lists"
             case .settings: return "settings"
             case .searchArea: return "searchArea"
-            case .login: return "login"
             case .account: return "account"
-            case .events: return "events"
+            case .addEvent: return "addEvent"
             }
         }
     }
 
+    private enum AddTarget {
+        case shop
+        case event
+    }
+
     @EnvironmentObject var store: ShopStore
     @EnvironmentObject var location: LocationStore
-    @EnvironmentObject var session: UserSession
     @Environment(\.openURL) private var openURL
     @AppStorage("thrifttap.onboardingComplete") private var onboardingComplete = false
 
     @State private var activeSheet: ActiveSheet?
+    @State private var showingAddChooser = false
     @State private var showingOnboarding = false
     @State private var searchAreaCoordinate: CLLocationCoordinate2D?
     @State private var searchAreaLabel = ""
@@ -62,17 +65,13 @@ struct DiscoverView: View {
                     recentSearchesBar
                 }
 
-                CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters },
-                                      onOpenEvents: { activeSheet = .events })
+                CustomCategoryChipRow(onOpenFilters: { activeSheet = .filters })
                     .padding(.vertical, 6)
 
                 if store.wishlistMatchShopCount > 0 {
                     wishlistMatchBanner
                         .padding(.bottom, 4)
                 }
-
-                eventsEntry
-                    .padding(.bottom, 4)
 
                 content
                     .refreshable {
@@ -114,13 +113,20 @@ struct DiscoverView: View {
                                 store.setSearchCenter(coordinate: coordinate, label: label)
                             }
                         )
-                    case .login:
-                        LoginView()
                     case .account:
                         AccountView()
-                    case .events:
-                        EventsView()
+                    case .addEvent:
+                        AddEventView()
                     }
+                }
+                .confirmationDialog("What are you adding?",
+                                    isPresented: $showingAddChooser,
+                                    titleVisibility: .visible) {
+                    Button("Shop") { startAdding(.shop) }
+                    Button("Pop-up or event") { startAdding(.event) }
+                    Button("Cancel", role: .cancel) { }
+                } message: {
+                    Text("Shops stay on the map. Pop-ups disappear when they end.")
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -131,21 +137,14 @@ struct DiscoverView: View {
                         }
                         .accessibilityLabel("Search a different area")
                     }
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            activeSheet = .events
-                        } label: {
-                            Image(systemName: "calendar")
-                        }
-                        .accessibilityLabel("Pop-ups and events")
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            activeSheet = session.isLoggedIn ? .addShop : .login
+                            Haptics.tap()
+                            showingAddChooser = true
                         } label: {
                             Image(systemName: "plus")
                         }
-                        .accessibilityLabel("Add shop")
+                        .accessibilityLabel("Add a shop or pop-up")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -476,111 +475,9 @@ struct DiscoverView: View {
         .padding(.horizontal)
     }
 
-    @ViewBuilder
-    private var eventsEntry: some View {
-        if let featuredEvent = store.featuredEvent {
-            eventBanner(featuredEvent)
-        } else {
-            eventsDiscoverCard
-        }
-    }
-
-    private var eventsDiscoverCard: some View {
-        Button {
-            Haptics.tap()
-            activeSheet = .events
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(TTTheme.accent)
-                    .frame(width: 30, height: 30)
-                    .background(TTTheme.accentSoft, in: Circle())
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Pop-ups & events")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(TTTheme.ink)
-                    Text("Flea markets, sales and one-day pop-ups")
-                        .font(.caption2)
-                        .foregroundStyle(TTTheme.subtleInk)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 6)
-
-                Text("Add one")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(TTTheme.accent)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(TTTheme.subtleInk)
-            }
-            .padding(10)
-            .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
-            )
-        }
-        .buttonStyle(TTPressableStyle(scale: 0.98))
-        .padding(.horizontal)
-        .accessibilityLabel("Pop-ups and events. Add one or browse what's happening.")
-    }
-
-    private func eventBanner(_ event: ShopEvent) -> some View {
-        Button {
-            Haptics.tap()
-            activeSheet = .events
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: event.kind.icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(TTTheme.accent)
-                    .frame(width: 30, height: 30)
-                    .background(TTTheme.accentSoft, in: Circle())
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(event.isLive ? "Happening now" : "Coming up")
-                        .font(.caption2.weight(.bold))
-                        .tracking(0.4)
-                        .foregroundStyle(TTTheme.accent)
-                    Text(event.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(TTTheme.ink)
-                        .lineLimit(1)
-                    Text("\(event.dateRangeText) · \(event.locationName)")
-                        .font(.caption2)
-                        .foregroundStyle(TTTheme.subtleInk)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 6)
-
-                if store.activeEvents.count > 1 {
-                    Text("\(store.activeEvents.count)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(TTTheme.accent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(TTTheme.accentSoft, in: Capsule(style: .continuous))
-                }
-
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(TTTheme.subtleInk)
-            }
-            .padding(10)
-            .background(TTTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(TTTheme.stroke, lineWidth: 1)
-            )
-        }
-        .buttonStyle(TTPressableStyle(scale: 0.98))
-        .padding(.horizontal)
-        .accessibilityLabel("Pop-ups and events. \(event.title). \(event.dateRangeText)")
+    private func startAdding(_ target: AddTarget) {
+        Haptics.tap()
+        activeSheet = target == .shop ? .addShop : .addEvent
     }
 
     private var wishlistMatchSummary: String {
@@ -700,7 +597,6 @@ struct LocationPermissionView: View {
 struct CustomCategoryChipRow: View {
     @EnvironmentObject var store: ShopStore
     var onOpenFilters: (() -> Void)? = nil
-    var onOpenEvents: (() -> Void)? = nil
 
     private var orderedCategories: [(tag: ShopTag, count: Int)] {
         store.availableCategories
@@ -721,13 +617,6 @@ struct CustomCategoryChipRow: View {
                          systemImage: "line.3.horizontal.decrease.circle",
                          isActive: store.activeFilterCount > 0,
                          action: onOpenFilters)
-                }
-
-                if let onOpenEvents {
-                    chip(title: store.activeEvents.isEmpty ? "Events" : "Events \(store.activeEvents.count)",
-                         systemImage: "calendar",
-                         isActive: false,
-                         action: onOpenEvents)
                 }
 
                 chip(title: "All",
