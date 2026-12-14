@@ -72,32 +72,21 @@ extension ShopStore {
         Haptics.success()
     }
 
-    func optimizeTripOrder() {
+    /// Reorders the current trip with nearest-neighbour construction followed
+    /// by 2-opt refinement. Returns true when the stop order changed.
+    @discardableResult
+    func optimizeTripOrder() -> Bool {
         let stops = tripShops
-        guard stops.count > 1 else { return }
+        guard stops.count > 1 else { return false }
 
-        let start = searchOrigin?.coordinate ?? stops[0].coordinate
-        var remaining = stops
-        var ordered: [Shop] = []
-        var current = CLLocation(latitude: start.latitude, longitude: start.longitude)
-
-        while !remaining.isEmpty {
-            let nextIndex = remaining.indices.min { lhs, rhs in
-                let left = CLLocation(latitude: remaining[lhs].latitude,
-                                      longitude: remaining[lhs].longitude)
-                let right = CLLocation(latitude: remaining[rhs].latitude,
-                                       longitude: remaining[rhs].longitude)
-                return left.distance(from: current) < right.distance(from: current)
-            } ?? remaining.startIndex
-
-            let next = remaining.remove(at: nextIndex)
-            ordered.append(next)
-            current = CLLocation(latitude: next.latitude, longitude: next.longitude)
-        }
+        let origin = searchOrigin?.coordinate
+        let ordered = TripRouteOptimizer.optimize(stops, startingAt: origin)
+        guard ordered.map(\.id) != stops.map(\.id) else { return false }
 
         tripShopIDs = ordered.map(\.id)
         persistTrip()
         Haptics.success()
+        return true
     }
 
     func removeFromTrip(_ shop: Shop) {
@@ -121,5 +110,93 @@ extension ShopStore {
     func clearTrip() {
         tripShopIDs = []
         persistTrip()
+    }
+}
+
+
+enum TripRouteOptimizer {
+    static func optimize(_ shops: [Shop], startingAt origin: CLLocationCoordinate2D? = nil) -> [Shop] {
+        guard shops.count > 1 else { return shops }
+
+        let originLocation = origin.map { location(latitude: $0.latitude, longitude: $0.longitude) }
+        var ordered: [Shop] = []
+        var remaining = shops
+
+        if originLocation == nil {
+            ordered.append(shops[0])
+            remaining = Array(shops.dropFirst())
+        }
+
+        var current = originLocation ?? location(for: shops[0])
+        while !remaining.isEmpty {
+            let nextIndex = remaining.indices.min { lhs, rhs in
+                distance(location(for: remaining[lhs]), current)
+                    < distance(location(for: remaining[rhs]), current)
+            } ?? remaining.startIndex
+            let next = remaining.remove(at: nextIndex)
+            ordered.append(next)
+            current = location(for: next)
+        }
+
+        return twoOpt(ordered,
+                      origin: originLocation,
+                      lockedPrefix: originLocation == nil ? 1 : 0)
+    }
+
+    static func distance(_ shops: [Shop], startingAt origin: CLLocationCoordinate2D? = nil) -> CLLocationDistance {
+        guard !shops.isEmpty else { return 0 }
+
+        let originLocation = origin.map { location(latitude: $0.latitude, longitude: $0.longitude) }
+        var total: CLLocationDistance = 0
+        var previous = originLocation ?? location(for: shops[0])
+        let startIndex = originLocation == nil ? 1 : 0
+
+        for shop in shops[startIndex...] {
+            let next = location(for: shop)
+            total += distance(previous, next)
+            previous = next
+        }
+        return total
+    }
+
+    private static func twoOpt(_ initial: [Shop],
+                               origin: CLLocation?,
+                               lockedPrefix: Int) -> [Shop] {
+        guard initial.count > 2 else { return initial }
+        var best = initial
+        var bestDistance = distance(best, startingAt: origin?.coordinate)
+        var improved = true
+
+        while improved {
+            improved = false
+            let firstMovableIndex = min(max(lockedPrefix, 0), best.count - 2)
+            for i in firstMovableIndex..<(best.count - 1) {
+                for j in (i + 1)..<best.count {
+                    var candidate = best
+                    let reversed = Array(candidate[i...j].reversed())
+                    candidate.replaceSubrange(i...j, with: reversed)
+                    let candidateDistance = distance(candidate, startingAt: origin?.coordinate)
+                    if candidateDistance + 0.5 < bestDistance {
+                        best = candidate
+                        bestDistance = candidateDistance
+                        improved = true
+                    }
+                }
+            }
+        }
+
+        return best
+    }
+
+    private static func location(for shop: Shop) -> CLLocation {
+        location(latitude: shop.latitude, longitude: shop.longitude)
+    }
+
+    private static func location(latitude: Double, longitude: Double) -> CLLocation {
+        CLLocation(latitude: latitude, longitude: longitude)
+    }
+
+    private static func distance(_ lhs: CLLocation, _ rhs: CLLocation) -> CLLocationDistance {
+        lhs.distance(from: rhs)
     }
 }

@@ -216,7 +216,7 @@ enum TripPlanner {
             previous = CLLocation(latitude: picked.latitude, longitude: picked.longitude)
         }
 
-        return ordered
+        return TripRouteOptimizer.optimize(ordered, startingAt: start)
     }
 
     private static func fetchOSMShops(latitude: Double,

@@ -59,6 +59,7 @@ struct TripView: View {
     @State private var routeEstimateError: String?
     @State private var showingClearConfirmation = false
     @State private var showingAddStop = false
+    @State private var optimizationNotice: String?
     @State private var selectedShop: Shop?
     @State private var mapPosition: MapCameraPosition = .automatic
 
@@ -249,6 +250,12 @@ struct TripView: View {
                             .font(.caption2)
                             .foregroundStyle(TTTheme.subtleInk)
                     }
+
+                    if let optimizationNotice {
+                        Text(optimizationNotice)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(TTTheme.accent)
+                    }
                 }
                 Spacer()
                 Button {
@@ -262,7 +269,7 @@ struct TripView: View {
                 .accessibilityLabel("Add stop")
 
                 Button {
-                    store.optimizeTripOrder()
+                    optimizeRoute()
                 } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.subheadline.weight(.semibold))
@@ -433,6 +440,28 @@ struct TripView: View {
         return schedule.isOpen()
             ? ("Open now", .green)
             : ("Closed now", .red)
+    }
+
+    private func optimizeRoute() {
+        let origin = store.searchOrigin?.coordinate
+        let before = TripRouteOptimizer.distance(store.tripShops, startingAt: origin)
+        let changed = store.optimizeTripOrder()
+        let after = TripRouteOptimizer.distance(store.tripShops, startingAt: origin)
+
+        guard changed else {
+            Haptics.tap()
+            optimizationNotice = "Stops are already in the shortest order."
+            return
+        }
+
+        let saved = max(0, before - after)
+        if saved >= 1 {
+            let formatter = MKDistanceFormatter()
+            formatter.unitStyle = .abbreviated
+            optimizationNotice = "Route optimized — saved \(formatter.string(fromDistance: saved))."
+        } else {
+            optimizationNotice = "Route optimized."
+        }
     }
 
     private var totalDistance: CLLocationDistance {

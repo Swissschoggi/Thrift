@@ -125,6 +125,10 @@ struct ImportListReviewView: View {
         candidates.filter { selectedIDs.contains($0.id) }
     }
 
+    private var matchedCandidateCount: Int {
+        candidates.filter { $0.duplicate != nil }.count
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -197,9 +201,18 @@ struct ImportListReviewView: View {
             VStack(alignment: .leading, spacing: 8) {
                 TTSectionHeader(title: result.list.title,
                                 subtitle: "\(result.count) places from Google Maps")
-                Text("Every place starts unchecked. Select only the ones you want to add. Duplicate warnings are based on nearby shops.")
+                Text("Every place starts unchecked. Select only the ones you want to add. Matches use nearby shops and shop names.")
                     .font(.footnote)
                     .foregroundStyle(TTTheme.subtleInk)
+
+                if matchedCandidateCount > 0 {
+                    Label(matchedCandidateCount == 1
+                          ? "1 place matches a shop already in your library"
+                          : "\(matchedCandidateCount) places match shops already in your library",
+                          systemImage: "checkmark.seal.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TTTheme.accent)
+                }
             }
         }
     }
@@ -311,8 +324,8 @@ struct ImportListReviewView: View {
                             }
 
                             if let duplicate = candidate.duplicate {
-                                Label("Looks like an existing shop: \(duplicate.name)",
-                                      systemImage: "exclamationmark.triangle.fill")
+                                Label("Already in your library: \(duplicate.name)",
+                                      systemImage: "checkmark.seal.fill")
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.orange)
                             }
@@ -372,9 +385,9 @@ struct ImportListReviewView: View {
                             detailLine("OSM type", candidate.place.osmType ?? "Not verified")
 
                             if let duplicate = candidate.duplicate {
-                                Text("Nearby existing shop: \(duplicate.name)")
+                                Text("Matched existing shop: \(duplicate.name)")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(TTTheme.accent)
                                 if !duplicate.address.isEmpty {
                                     Text(duplicate.address)
                                         .font(.caption)
@@ -465,7 +478,9 @@ struct ImportListReviewView: View {
                 longitude: place.longitude,
                 address: place.address ?? ""
             )
-            let duplicate = store.nearbyShop(near: shop.coordinate)
+            let duplicate = store.matchExistingShop(name: place.name,
+                                                    address: place.address,
+                                                    near: shop.coordinate)
 
             return Candidate(
                 place: place,

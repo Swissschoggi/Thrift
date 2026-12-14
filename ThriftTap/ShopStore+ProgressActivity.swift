@@ -59,3 +59,92 @@ extension ShopStore {
         persistActivity()
     }
 }
+
+
+struct MonthlyVisitPoint: Identifiable, Equatable, Sendable {
+    let month: Date
+    let count: Int
+
+    var id: Date { month }
+}
+
+struct VisitInsights: Equatable, Sendable {
+    let totalVisits: Int
+    let uniqueShops: Int
+    let visitsThisMonth: Int
+    let visitsLastMonth: Int
+    let monthly: [MonthlyVisitPoint]
+    let topShopName: String?
+    let topShopVisits: Int
+
+    var monthOverMonthChange: Int {
+        visitsThisMonth - visitsLastMonth
+    }
+
+    var averagePerMonth: Double {
+        guard !monthly.isEmpty else { return 0 }
+        let total = monthly.reduce(0) { $0 + $1.count }
+        return Double(total) / Double(monthly.count)
+    }
+}
+
+enum VisitInsightsBuilder {
+    static func build(from visits: [Visit],
+                      now: Date = Date(),
+                      calendar: Calendar = .current,
+                      months: Int = 6) -> VisitInsights {
+        let monthCount = max(months, 1)
+        let currentMonth = startOfMonth(for: now, calendar: calendar)
+        let monthStarts: [Date] = (0..<monthCount).reversed().compactMap { offset in
+            calendar.date(byAdding: .month, value: -offset, to: currentMonth)
+        }
+        let monthSet = Set(monthStarts)
+
+        var countsByMonth: [Date: Int] = [:]
+        var shopCounts: [String: (name: String, count: Int)] = [:]
+        var uniqueShopIDs = Set<String>()
+
+        for visit in visits {
+            uniqueShopIDs.insert(visit.shop.id)
+
+            let month = startOfMonth(for: visit.date, calendar: calendar)
+            if monthSet.contains(month) {
+                countsByMonth[month, default: 0] += 1
+            }
+
+            var entry = shopCounts[visit.shop.id] ?? (visit.shop.name, 0)
+            entry.name = visit.shop.name
+            entry.count += 1
+            shopCounts[visit.shop.id] = entry
+        }
+
+        let monthly = monthStarts.map {
+            MonthlyVisitPoint(month: $0, count: countsByMonth[$0, default: 0])
+        }
+
+        let topShop = shopCounts.values.max { lhs, rhs in
+            if lhs.count == rhs.count {
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedDescending
+            }
+            return lhs.count < rhs.count
+        }
+
+        let thisMonth = countsByMonth[currentMonth, default: 0]
+        let lastMonth = monthStarts.count >= 2
+            ? countsByMonth[monthStarts[monthStarts.count - 2], default: 0]
+            : 0
+
+        return VisitInsights(totalVisits: visits.count,
+                             uniqueShops: uniqueShopIDs.count,
+                             visitsThisMonth: thisMonth,
+                             visitsLastMonth: lastMonth,
+                             monthly: monthly,
+                             topShopName: topShop?.name,
+                             topShopVisits: topShop?.count ?? 0)
+    }
+
+    private static func startOfMonth(for date: Date, calendar: Calendar) -> Date {
+        let components = calendar.dateComponents([.year, .month], from: date)
+        return calendar.date(from: components) ?? date
+    }
+}

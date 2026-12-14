@@ -134,6 +134,17 @@ extension ShopStore {
             .filter { seen.insert($0.id).inserted }
     }
 
+    func syncSharedImportIndex() {
+        let snapshot = allKnownShops.map {
+            SharedKnownShop(id: $0.id,
+                            name: $0.name,
+                            address: $0.address,
+                            latitude: $0.latitude,
+                            longitude: $0.longitude)
+        }
+        SharedImportStore.syncKnownShops(snapshot)
+    }
+
     func effectiveTagIDs(forShopID id: String) -> Set<String> {
         Set(shopTags[id] ?? []).union(externalShopTags[id] ?? [])
     }

@@ -8,6 +8,7 @@ struct ThriftApp: App {
     @State private var googleMapsImportResult: GoogleMapsImportResult?
     @State private var googleMapsImportAlert: GoogleMapsImportAlert?
     @State private var sharedStorageError: String?
+    @State private var deepLinkedShop: Shop?
 
     var body: some Scene {
         WindowGroup {
@@ -19,9 +20,13 @@ struct ThriftApp: App {
                 .environmentObject(session)
                 .tint(Color("AccentBrown"))
                 .task {
+                    store.syncSharedImportIndex()
                     await session.refreshProfile()
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    if phase == .active || phase == .background {
+                        store.syncSharedImportIndex()
+                    }
                     guard phase == .active else { return }
                     Task { await session.refreshProfile() }
                 }
@@ -43,6 +48,18 @@ struct ThriftApp: App {
                     }
                 }
                 .onOpenURL { url in
+                    if url.host == "shop" {
+                        let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                            .queryItems?
+                            .first(where: { $0.name == "id" })?
+                            .value ?? ""
+                        if let shop = store.shop(withID: id)
+                            ?? store.tripShopCache.first(where: { $0.id == id }) {
+                            deepLinkedShop = shop
+                        }
+                        return
+                    }
+
                     if url.host == "google-maps-import" {
                         switch SharedImportStore.consumePendingURL() {
                         case .success(let pendingURL):
@@ -103,6 +120,9 @@ struct ThriftApp: App {
                 .sheet(item: $googleMapsImportResult) { result in
                     ImportListReviewView(result: result)
                         .environmentObject(store)
+                }
+                .sheet(item: $deepLinkedShop) { shop in
+                    ShopDetailView(shop: shop)
                 }
         }
     }

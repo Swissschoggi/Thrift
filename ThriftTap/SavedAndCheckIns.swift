@@ -1,4 +1,6 @@
 import SwiftUI
+import Charts
+import Foundation
 
 struct SavedView: View {
     @EnvironmentObject var store: ShopStore
@@ -109,6 +111,10 @@ struct CheckInsView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 12) {
+                            if searchText.trimmed.isEmpty {
+                                visitInsightsCard
+                            }
+
                             ForEach(filteredVisits) { visit in
                                 VStack(alignment: .leading, spacing: 6) {
                                     ShopRow(shop: visit.shop)
@@ -184,5 +190,87 @@ struct CheckInsView: View {
                 Text("Add a note about this visit.")
             }
         }
+    }
+
+    private var visitInsights: VisitInsights {
+        VisitInsightsBuilder.build(from: store.visits)
+    }
+
+    private var visitInsightsCard: some View {
+        let insights = visitInsights
+        return TTCard {
+            VStack(alignment: .leading, spacing: 12) {
+                TTSectionHeader(title: "Visit history",
+                                subtitle: "Your check-ins over the last 6 months")
+
+                HStack(spacing: 10) {
+                    insightCell(title: "Total", value: "\(insights.totalVisits)")
+                    insightCell(title: "This month", value: "\(insights.visitsThisMonth)")
+                    insightCell(title: "Shops", value: "\(insights.uniqueShops)")
+                }
+
+                Chart(insights.monthly) { point in
+                    BarMark(
+                        x: .value("Month", point.month, unit: .month),
+                        y: .value("Visits", point.count)
+                    )
+                    .foregroundStyle(TTTheme.accent)
+                    .cornerRadius(4)
+                }
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .month)) { _ in
+                        AxisValueLabel(format: .dateTime.month(.abbreviated))
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading)
+                }
+                .frame(height: 130)
+
+                HStack(spacing: 8) {
+                    Text(visitTrendText(insights))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(insights.monthOverMonthChange >= 0
+                                         ? TTTheme.accent
+                                         : TTTheme.subtleInk)
+                    Spacer()
+                    Text(String(format: "%.1f per month", insights.averagePerMonth))
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
+
+                if let topName = insights.topShopName {
+                    Label("\(topName) · \(insights.topShopVisits) visit\(insights.topShopVisits == 1 ? "" : "s")",
+                          systemImage: "heart.fill")
+                        .font(.caption)
+                        .foregroundStyle(TTTheme.subtleInk)
+                }
+            }
+        }
+    }
+
+    private func insightCell(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(TTTheme.subtleInk)
+            Text(value)
+                .font(.title3.bold())
+                .foregroundStyle(TTTheme.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(TTTheme.canvas.opacity(0.55),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func visitTrendText(_ insights: VisitInsights) -> String {
+        let change = insights.monthOverMonthChange
+        if change > 0 {
+            return "+\(change) vs last month"
+        } else if change < 0 {
+            return "\(change) vs last month"
+        }
+        return "Same as last month"
     }
 }

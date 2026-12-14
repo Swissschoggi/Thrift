@@ -217,11 +217,39 @@ extension ShopStore {
                     excludingID: String? = nil,
                     radius: CLLocationDistance = 120) -> Shop? {
         let target = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        let candidates = customShops + communityShops + externalShops + shops + taggedShops + savedShops
+        let candidates = allKnownShops + tripShopCache
         return candidates.first { shop in
             shop.id != excludingID
                 && CLLocation(latitude: shop.latitude, longitude: shop.longitude)
                     .distance(from: target) <= radius
         }
+    }
+
+    func matchExistingShop(name: String,
+                           address: String? = nil,
+                           near coordinate: CLLocationCoordinate2D) -> Shop? {
+        if let nearby = nearbyShop(near: coordinate, radius: 200) {
+            return nearby
+        }
+
+        let targetName = normalizedMatchText(name)
+        guard targetName.count >= 4 else { return nil }
+
+        return allKnownShops.first { shop in
+            let candidate = normalizedMatchText(shop.name)
+            guard candidate.count >= 4 else { return false }
+            if candidate == targetName { return true }
+            guard min(candidate.count, targetName.count) >= 6 else { return false }
+            return candidate.contains(targetName) || targetName.contains(candidate)
+        }
+    }
+
+    private func normalizedMatchText(_ text: String) -> String {
+        text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 }
